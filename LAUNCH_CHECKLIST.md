@@ -1,4 +1,4 @@
-# Ari release checklist —30 November2026
+# Ari release checklist â€”30 November2026
 
 The exact sources/builds and hosted results are recorded in
 [release-checkpoint.md](docs/audits/2026-11-30/release-checkpoint.md) and its manifest.
@@ -12,9 +12,10 @@ Ari stays free; do not require RevenueCat purchase setup for this free candidate
 - [x] Web6657140 passes143tests,7browser checks, types/lint/build/audit0.
 - [x] Mobilefea4119 passes764tests, release checks and all4 CI jobs.
 - [x] Later selected-language voice fix31f98f9 passes focused tests/types/lint.
-- [ ] Confirm final full mobile CI on the voice source.
+- [x] Voice source31f98f9 passes769tests/all4 CI46469743902 jobs.
 - [x] Signed iOS1.3.0(7) build6b0da88fae3def2365e72de5 succeeds on a4269a1.
-- [ ] Complete Android69 build6533fa3a and exact-source native acceptance.
+- [x] Android69 build6533fa3a FINISHED; bundletool validation passes.
+- [ ] Complete exact-source native acceptance and final permission rationale.
 - [ ] Accept latest chat/voice source on native artifacts or a verified compatible update.
 
 ## Auth, data and rollout
@@ -60,9 +61,9 @@ The app is useless without a working backend. Verify everything before touching 
 - [ ] Backend Flask app is deployed (Render, Railway, AWS, or similar)
 - [ ] Backend has a public HTTPS URL (e.g., `https://ari-api.onrender.com`)
 - [ ] Backend `.env` is configured:
-  - `SECRET_KEY` — random secure string
-  - `DATABASE_URL` — PostgreSQL or SQLite connection
-  - `OPENAI_API_KEY` — for Tomo AI chat (must be `gpt-4o-mini`, not `gpt-4.1-mini`)
+  - `SECRET_KEY` â€” random secure string
+  - `DATABASE_URL` â€” PostgreSQL or SQLite connection
+  - `OPENAI_API_KEY` â€” for Tomo AI chat (must be `gpt-4o-mini`, not `gpt-4.1-mini`)
 - [ ] Backend is running and accessible (visit URL in browser, should return JSON)
 
 ### 1.2 Test Every API Endpoint
@@ -144,7 +145,7 @@ curl $BASE/insights -H "Authorization: Bearer $TOKEN"
 Every endpoint must return valid JSON with correct data. If any fails, fix the backend before proceeding.
 
 - [ ] All 13 endpoints return expected responses
-- [ ] Demo account works (demo@ari.app / demo123) — create it manually if needed
+- [ ] Demo account works (demo@ari.app / demo123) â€” create it manually if needed
 
 ---
 
@@ -200,7 +201,7 @@ npm run android
 # OR scan QR code with Expo Go on physical device: npm start
 ```
 
-### 3.2 Test Every Screen — Mark Each as Passed
+### 3.2 Test Every Screen â€” Mark Each as Passed
 
 **Onboarding (first launch only)**
 - [ ] 4 slides swipe correctly
@@ -279,7 +280,7 @@ npm run android
 - [ ] Pull-to-refresh works
 
 **Tomo AI**
-- [ ] Header shows "Tomo — Your AI Finance Coach"
+- [ ] Header shows "Tomo â€” Your AI Finance Coach"
 - [ ] Initial message "Namaste!" displays
 - [ ] Quick prompts show for first-time users
 - [ ] Tapping quick prompt sends message
@@ -314,14 +315,14 @@ npm run android
 
 ### 3.3 Test Edge Cases
 
-- [ ] Kill app and reopen — session restores (auto-login)
-- [ ] Turn off WiFi — app shows cached data, doesn't crash
-- [ ] Turn WiFi back on — pull-to-refresh loads fresh data
-- [ ] Add transaction with very large amount (9,99,99,999) — displays correctly
-- [ ] Add transaction with empty description — uses category name as fallback
-- [ ] Very long transaction description — truncates with ellipsis
-- [ ] Rotate device (if unlocked) — layout doesn't break
-- [ ] Open keyboard on every input field — no overlap, content scrolls correctly
+- [ ] Kill app and reopen â€” session restores (auto-login)
+- [ ] Turn off WiFi â€” app shows cached data, doesn't crash
+- [ ] Turn WiFi back on â€” pull-to-refresh loads fresh data
+- [ ] Add transaction with very large amount (9,99,99,999) â€” displays correctly
+- [ ] Add transaction with empty description â€” uses category name as fallback
+- [ ] Very long transaction description â€” truncates with ellipsis
+- [ ] Rotate device (if unlocked) â€” layout doesn't break
+- [ ] Open keyboard on every input field â€” no overlap, content scrolls correctly
 
 ---
 
