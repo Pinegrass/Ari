@@ -41,7 +41,7 @@ Physical personal-phone tests remain paused; cloud simulator checks are allowed.
 The release-acceptance profile creates internal APKs/unsigned iOS simulator builds
 against isolated staging services. Its anon JWT is deliberately public, limited to
 the staging project's anon role and subject to RLS; no service credential is embedded.
-It inherits existing production Google/Firebase public configuration for provider
+It uses the existing preview Google/Firebase public configuration for provider
 bindings, but overrides both data endpoints, disables Sentry and disables OTA loading.
 The pre-install guard rejects production endpoints, privileged/wrong-project keys,
 paid mode and test entitlement overrides. Production/native artifact workflows are

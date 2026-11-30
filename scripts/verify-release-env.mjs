@@ -43,11 +43,16 @@ for (const name of ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_SUPABASE_URL']) {
 }
 
 if (acceptance) {
-  if (process.env.APP_VARIANT !== 'release-acceptance'
-      || process.env.EXPO_PUBLIC_API_URL !== 'https://ari-release-api-ari-release-staging-2026-11-28.up.railway.app/api'
-      || process.env.EXPO_PUBLIC_SUPABASE_URL !== 'https://fzrlbodokgisxcyblmhm.supabase.co'
-      || paidPlansEnabled) {
-    throw new Error('[release-env] Acceptance builds must use the isolated staging services and free plan.');
+  const expected = {
+    APP_VARIANT: 'release-acceptance',
+    EXPO_PUBLIC_API_URL: 'https://ari-release-api-ari-release-staging-2026-11-28.up.railway.app/api',
+    EXPO_PUBLIC_SUPABASE_URL: 'https://fzrlbodokgisxcyblmhm.supabase.co',
+    EXPO_PUBLIC_PAYWALL_ENABLED: 'false',
+    EXPO_PUBLIC_SENTRY_DISABLED: 'true',
+  };
+  const mismatches = Object.keys(expected).filter((name) => process.env[name] !== expected[name]);
+  if (mismatches.length) {
+    throw new Error(`[release-env] Acceptance staging configuration mismatch: ${mismatches.join(', ')}`);
   }
   let keyScope;
   try {

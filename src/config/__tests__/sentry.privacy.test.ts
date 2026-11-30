@@ -1,4 +1,4 @@
-import { initSentry, scrubSentryEvent } from '../sentry';
+import { scrubSentryEvent } from '../sentry';
 import type * as Sentry from '@sentry/react-native';
 
 jest.mock('@sentry/react-native', () => ({ init: jest.fn() }));
@@ -6,9 +6,18 @@ jest.mock('expo-constants', () => ({ expoConfig: {} }));
 
 it('does not initialize telemetry for isolated acceptance artifacts', () => {
   const previous = process.env.EXPO_PUBLIC_SENTRY_DISABLED;
+  const previousDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
   process.env.EXPO_PUBLIC_SENTRY_DISABLED = 'true';
-  try { initSentry(); expect(jest.requireMock('@sentry/react-native').init).not.toHaveBeenCalled(); }
-  finally { if (previous === undefined) delete process.env.EXPO_PUBLIC_SENTRY_DISABLED; else process.env.EXPO_PUBLIC_SENTRY_DISABLED = previous; }
+  process.env.EXPO_PUBLIC_SENTRY_DSN = 'https://public@example.test/1';
+  try {
+    jest.isolateModules(() => {
+      require('../sentry').initSentry();
+      expect(jest.requireMock('@sentry/react-native').init).not.toHaveBeenCalled();
+    });
+  } finally {
+    if (previous === undefined) delete process.env.EXPO_PUBLIC_SENTRY_DISABLED; else process.env.EXPO_PUBLIC_SENTRY_DISABLED = previous;
+    if (previousDsn === undefined) delete process.env.EXPO_PUBLIC_SENTRY_DSN; else process.env.EXPO_PUBLIC_SENTRY_DSN = previousDsn;
+  }
 });
 
 it('keeps stack frames but strips financial and authentication data', () => {

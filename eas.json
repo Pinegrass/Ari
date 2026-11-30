@@ -6,7 +6,7 @@
   "build": {
     "release-acceptance": {
       "extends": "production",
-      "environment": "production",
+      "environment": "preview",
       "distribution": "internal",
       "channel": "release-acceptance",
       "android": { "buildType": "apk", "autoIncrement": false },
