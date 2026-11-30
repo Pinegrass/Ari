@@ -2,9 +2,11 @@ import { apiRequest } from './client';
 import type { ChatMessage, Nudge, Insight } from '../types';
 import { scrubPII } from '../utils/piiFilter';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isLanguage } from '../i18n/languages';
 
 export const chatWithTomo = async (message: string, history: ChatMessage[]) => {
-  const language = await AsyncStorage.getItem('ari_language').catch(() => null) === 'hi' ? 'hi' : 'en';
+  const savedLanguage = await AsyncStorage.getItem('ari_language').catch(() => null);
+  const language = isLanguage(savedLanguage) ? savedLanguage : 'en';
   // Spec §7 — MANDATORY: strip cards/accounts/OTPs/passwords before any AI call.
   const scrubbedMessage = scrubPII(message);
   const scrubbedHistory = history.slice(-8).map((m) =>

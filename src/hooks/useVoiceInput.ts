@@ -4,6 +4,7 @@ import {
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition';
 import { useLanguage } from '../i18n/LanguageContext';
+import { displayLocale } from '../i18n/languages';
 import { useLocale } from './useLocale';
 
 /**
@@ -98,7 +99,7 @@ export function useVoiceInput(): VoiceInputState {
         return;
       }
       ExpoSpeechRecognitionModule.start({
-        lang: language === 'hi' ? 'hi-IN' : locale.localeTag,
+        lang: displayLocale(language, locale.localeTag),
         interimResults: true,
         // en-IN + noun biasing for Indian merchants could go here later.
       });
