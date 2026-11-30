@@ -118,3 +118,39 @@ Issue19 was closed on this actual evidence. Empty batches prove scheduling and
 completion, not device receipt delivery. Issue16 remains open for December1 at
 09IST monthly cron acceptance. No all-user send/review was replayed. Full evidence:
 backend docs/receipt-readiness-2026-11-30.md and private safe observation JSON.
+
+
+## Latest SMTP/coaching/native checkpoint
+
+Mobile31f98f9 PR14 passes769tests/80suites and all4 CI46469743902 jobs. Backend6bbf6df
+PR27 passes760tests and all5 CI46467692502 jobs; docs5e13172. Staging deployment
+53f51e8a-5f27-429f-8c35-e5e27fd7c686 pins6bbf6df;60 hosted checks pass without email
+or AI calls; owned fixtures all zero. Fixed chat/voice language forwarding and
+historical-goal denomination in AI context; quotas/cost guards stay intact.
+
+Android69 build6533fa3a FINISHED and iOS7 build6b0da88fae3def2365e72de5 SUCCESS,
+both on a4269a1 (ledger/goals, before chat/voice JS). Android runtime361b0b2c231df2a48cb3a2be83a989ecd333e553,
+AAB88815766bytes SHA256b30ee221b686189220a62500d611139789a9a6fb547a8a564b7fe11ed231a64d.
+Google bundletool1.18.3 (release SHA verified) validate exits0; JAR signature verifies,
+with self-signed/manifest-order warnings. Upload certificateSHA256BB96A3A1AB99AE9857BE3EE087D234C19A470652D426DE4B94FAC95A86D927F0.
+Manifest packagecom.pinegrass.ari/version1.3.0(69), minSDK24/target36. Review unnecessary
+release permissions (SYSTEM_ALERT_WINDOW/external-storage), then Play acceptance.
+
+iOS IPA35169518bytes SHA256e1a1956fc82ede07110483b8b52ff7b61929aa74f4b0ca9dd4d7e9a9fe2d7448;
+both app/extension1.3.0(7), minimum16.4, production channel, runtime08fc4be8f77eddc0d66a07dba27981ba926d94a5.
+Local artifacts and metadata under D:/Codex/Artifacts/Ari/2026-11-30; IPA Downloads/Ari (2).ipa.
+No exact-source native install acceptance, TestFlight upload, store submission or public OTA.
+
+Resend logindev@ via existing Google session succeeds, but existing team domain limit
+requires displayed20USD/month Pro forauth.pinegrass.in. Owner asked why SMTP; no
+subscription approval. Check existing services before new spend. Owner supplied the
+Hostinger DNS-owner identity in chat; correct login page is prepared and awaits
+password/2FA entered directly by owner. No credentials copied to Git, SMTP changed,
+keys created or DNS records altered. Signup confirmation and reset email delivery
+remain required; do not disable confirmation to bypass this blocker.
+
+Store draft PR15 replaces stale India-only, on-device-only speech and blanket legal/
+privacy claims with six-language bounded copy and current review notes. All text
+lengths validated; fluent/market/privacy/contact/actual-screenshot acceptance remains.
+Financial profiles stayIN/US/GB/AU. Issue19 closed; issue16 scheduled monthly proof
+pending. Earlier native/staging entries above are history, not the latest candidates.

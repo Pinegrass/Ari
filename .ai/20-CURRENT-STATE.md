@@ -1,34 +1,38 @@
-# Current state — 30 November 2026
+# Current release state
 
-Ari stays free; mobile EN/HI/ES/FR/PT-BR/AR. Git author/committer dev@pinegrass.in;
-gh actor dev-pinegrass. Canonical dirty repositories remain preserved. No public
-OTA, TestFlight upload, store submission or production DDL/deployment this phase.
+Ari stays free. Git author/committer dev@pinegrass.in and gh dev-pinegrass only.
+No public OTA, store upload/submission or production DDL/API deployment this phase.
 
-Codemagic dev-pinegrass access and strict signing are fixed. Signed iOS1.3.0(7)
-build6b0d9d6eae3def2365e72861 SUCCESS on c61d12b, completion check141990178108.
-IPA SHA256006688c5a1f3e2722186e1cb3162e4d8fc5f588323eb9ad98c53f874e086c048.
-Main app/ShareExtension identifiers, App Group, associated domain and production
-push entitlements inspected; resolved iOS OTA runtime08fc4be8f77eddc0d66a07dba27981ba926d94a5.
-This predates goal-client changes. Android68/c332d84 predates ledger and goals.
-Neither artifact establishes native acceptance of latest source.
+Latest mobile application31f98f9d0b10bd8a3f4bfde1e32b3dd4b0881369 PR14 extends
+goalPR13:769tests/80suites and all4 CI46469743902 jobs pass (one existing skip).
+Chat and voice now retain EN/HI/ES/FR/PT-BR/AR. Backend6bbf6df30bf6af404aec527bd8749b70ed2ed06b
+PR27 extends goalPR26;760tests/all5 CI46467692502 pass; docs head5e13172. Goal
+context omits unconfirmed denomination amounts and preserves different ISO currencies.
+Free quotas/cost guards remain; quota copy no longer promotes a paid plan.
+Web6657140 PR7 remains143tests/7browser checks/all CI46461922598 pass.
 
-Goal candidates: mobile a9612b0 PR13 (757tests/79suites; CI46461935915 all4 pass),
-backend ea085cd PR26 (743tests; CI46456365002 all5 pass), web6657140 PR7
-(143tests/7Chromium checks; CI46461922598 all checks pass).
-Secure owner-bound retries, explicit immutable recovery IDs and historical currency
-confirmation cover both clients. No different currencies are converted or summed.
+Staging deployment53f51e8a-5f27-429f-8c35-e5e27fd7c686 pins6bbf6df.60 hosted
+checks pass without email/AI calls; aggregate owned-fixture cleanup is zero.
+Seven prior ledger/goal migrations remain staging-only; no new migration.
 
-Staging deployment c0993a5c-d530-42f7-9f3f-9f248ab5c6a0 pins backend ea085cd.
-Seven ledger/goal migrations applied only to staging;54 hosted checks pass, with
-zero owned auth/profile/financial/receipt fixtures after cleanup. Production still
-fdd03c4. Native/browser provider integration and legacy-client rollout remain gates.
+Android1.3.0(69) build6533fa3a-5d97-478e-8c67-8b51dd8f1c54 FINISHED on a4269a1,
+runtime361b0b2c231df2a48cb3a2be83a989ecd333e553. Signed iOS1.3.0(7) Codemagic
+6b0da88fae3def2365e72de5 SUCCESS on a4269a1, runtime08fc4be8f77eddc0d66a07dba27981ba926d94a5.
+Both contain ledger/goals and predate later chat/voice JS. Metadata/hash evidence
+is under D:/Codex/Artifacts/Ari/2026-11-30; install/native acceptance remains open.
+Android bundletool validation passes; release manifest permission review remains.
 
-Both Supabase projects still lack all six SMTP settings; confirmation stays on.
-Owner needs SMTP setup; no new mail attempted. OTA5865742/PR11 retains exact public57
-runtime84cc2859 and XML-advisory/native-canary blocker. Monthly scheduled acceptance
-December1 at09IST is future. Daily/outbox sends stay off. Financial countries remain
-IN/US/GB/AU; six UI languages do not certify every market. Evidence: release-checkpoint.md.
+SMTP not configured. Resend dev@ login via existing Google session succeeded;
+team domain limit blocks auth.pinegrass.in; displayed Pro20USD/month not authorized
+or purchased. Owner asked why SMTP is needed: signup confirmation/password reset.
+Check existing services before another subscription. Owner supplied Hostinger DNS
+login in chat; dev@ account had no domains. Correct owner login UI is prepared,
+awaiting password/2FA entry by owner. Do not copy credentials or login identity to Git.
+Existing DNS/root Google Workspace MX and all SMTP credentials remain unchanged.
 
-Issue19 is now CLOSED:48 actual scheduled receipt completions, max gap34.4min;
-read-only readiness46462735202 passes all4 checks. Issue16 remains OPEN for the
-December1 09IST scheduled monthly-review acceptance; no send job was replayed.
+Six-language store-copy draft PR15 replaces obsolete India-only/blanket compliance
+and on-device-only voice claims; lengths validated, fluent/privacy/contact/market
+review and actual screenshots remain. Financial countries still IN/US/GB/AU.
+Issue19 CLOSED from48 receipt completions/readiness46462735202. Issue16 awaits
+December1 09IST scheduled monthly evidence; no all-user replay. Public57 OTA5865742
+remains XML-advisory/native-canary blocked. Production backend remainsfdd03c4.
