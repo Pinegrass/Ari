@@ -198,3 +198,19 @@ Email verification requires a client-first contract rollout; pending registratio
 never grants a session. Separate schema-only staging is required before production.
 Preserve existing profiles, financial currencies and backend entitlement truth.
 Never hide a failed migration replay by overriding its branch status.
+
+
+## 30 November — free native release and staged ledger reliability
+
+Owner resumed iOS preparation and selected Codemagic browser use. Preserve the
+existing signing assets; no EAS Apple-password workaround. New Git operations
+remain dev@pinegrass.in. Free mode defaults off for paid plans and RevenueCat;
+production build configuration pins the flag false. Six UI languages do not
+expand the financial country/currency contract automatically.
+
+Encrypted account ledgers retain pending work across logout and use immutable
+operation receipts, revisions and a deletion-aware owner change feed. Backend
+v2 and staged database migration acceptance precede the matching client rollout.
+Test fixtures must exercise actual ORM types, not replace them: hosted UUID
+receipt serialization failed despite a green type-substituted PostgreSQL proof.
+Never force a runtime or treat local/cloud build success as native acceptance.
