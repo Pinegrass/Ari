@@ -32,6 +32,7 @@ export interface Transaction {
   month: string;
   createdAt: string;
   updatedAt?: string;  // server-authoritative; used as LWW baseline for edit path
+  serverRevision?: number | null;
   // Accountant: Smart Ledger fields
   isRecurring?: boolean;
   recurrenceRule?: 'monthly' | 'weekly' | 'biweekly' | 'quarterly' | 'yearly';
@@ -159,6 +160,7 @@ export interface SavingsGoal {
   name: string;
   targetAmount: number;
   currentAmount: number;
+  currency?: string | null;
   targetDate: string | null;
   icon: string;
   color: string;

@@ -6,16 +6,33 @@ export const getTransactions = (month?: string) =>
     `/transactions${month ? `?month=${month}` : ''}`
   );
 
+export interface TransactionChange {
+  cursor: number;
+  id: string;
+  deleted: boolean;
+  record: Transaction | null;
+}
+
+export interface TransactionChangePage {
+  changes: TransactionChange[];
+  nextCursor: number;
+  hasMore: boolean;
+}
+
+export const getTransactionChanges = (cursor: number) =>
+  apiRequest<TransactionChangePage>(`/transactions/changes?cursor=${cursor}&limit=200`);
+
 export const getSummary = (month?: string) =>
   apiRequest<Summary>(
     `/transactions/summary${month ? `?month=${month}` : ''}`
   );
 
 export const addTransaction = (data: {
-  // Client-generated UUID (offline-first, ID model A). When present the backend
-  // upserts on it, so a retried create lands exactly once. Omit for the legacy
-  // path and the server mints an id.
+  // Client-generated UUID for an offline record. The backend reserves this
+  // identity; an operationId permits immutable replay after a lost response.
+  // Omit the id only for the legacy path where the server mints one.
   id?: string;
+  operationId?: string;
   type: string;
   amount: number;
   category: string;
@@ -67,6 +84,8 @@ export const updateTransaction = (
     // server has moved past it, the PUT returns 409 (ApiError 409) and the
     // sync engine reconciles by taking the server's version.
     updatedAt?: string;
+    operationId?: string;
+    baseRevision?: number;
   }
 ) =>
   apiRequest<Transaction>(`/transactions/${id}`, {
@@ -74,7 +93,8 @@ export const updateTransaction = (
     body: JSON.stringify(patch),
   });
 
-export const deleteTransaction = (id: string) =>
-  apiRequest<{ message: string }>(`/transactions/${id}`, {
+export const deleteTransaction = (id: string, operation?: { operationId: string; baseRevision: number }) =>
+  apiRequest<{ message: string; serverRevision?: number }>(`/transactions/${id}`, {
     method: 'DELETE',
+    ...(operation && { body: JSON.stringify(operation) }),
   });

@@ -25,6 +25,20 @@ export function buildTransactionsCsv(transactions: Transaction[]): string {
   return [header, ...rows].join('\n');
 }
 
+/** Only account-verified legacy rows reach this builder. Currency is left
+ * explicit as unknown; old profile settings cannot determine denomination. */
+export function buildLegacyRecoveryCsv(rows: {
+  id: string; date: string; type: string; category: string | null;
+  description: string; amount: number; note: string;
+}[]): string {
+  const header = 'Record ID,Date,Type,Category,Description,Amount,Currency status,Note';
+  return [header, ...rows.map(row => [
+    escapeCell(row.id), escapeCell(row.date), escapeCell(row.type),
+    escapeCell(row.category ?? ''), escapeCell(row.description), row.amount,
+    escapeCell('Unverified legacy denomination'), escapeCell(row.note),
+  ].join(','))].join('\n');
+}
+
 export function buildPnlCsv(report: PnlReport): string {
   const lines = ['Month,Income,Expenses,Net,Savings Rate %'];
 

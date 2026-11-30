@@ -1,5 +1,17 @@
 import type { PnlReport, Transaction } from '../../types';
-import { buildPnlCsv, buildTransactionsCsv } from '../exportFiles';
+import { buildLegacyRecoveryCsv, buildPnlCsv, buildTransactionsCsv } from '../exportFiles';
+
+it('labels legacy denomination as unverified and neutralizes export formulas', () => {
+  const csv = buildLegacyRecoveryCsv([{
+    id: 'local-1', date: '2026-10-02', type: 'expense', category: '@custom',
+    description: '=HYPERLINK("bad")', amount: 500, note: '+1+1',
+  }]);
+  expect(csv).toContain('Currency status');
+  expect(csv).toContain('Unverified legacy denomination');
+  expect(csv).toContain('"\'=HYPERLINK(""bad"")"');
+  expect(csv).toContain('"\'@custom"');
+  expect(csv).toContain('"\'+1+1"');
+});
 
 const transaction = (overrides: Partial<Transaction> = {}): Transaction => ({
   id: 't1',

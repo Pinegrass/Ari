@@ -373,10 +373,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await signOutGoogle();
     await secureStorage.removeItem('ari_token');
     await cacheUser(null);
-    // Wipe the offline transaction store so the next account that signs in on
-    // this device starts clean instead of inheriting these rows.
+    // Detach memory while retaining encrypted work under its original owner.
+    // Logging out offline must not discard pending financial corrections.
     try {
-      await localStore.clear();
+      await localStore.detach();
     } catch {
       /* noop */
     }

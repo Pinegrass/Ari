@@ -4,6 +4,7 @@ import React, {
   useState,
   useCallback,
   useEffect,
+  useRef,
 } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { ApiError } from '../api/client';
@@ -17,6 +18,7 @@ import type { UserCategoryData } from '../api/categories';
 import { getCurrentMonth } from '../utils/dateHelpers';
 import { useOfflineCache } from '../hooks/useOfflineCache';
 import { localStore } from '../lib/localStore';
+import { requestAccountId, requestSessionRevision } from '../lib/requestSession';
 import { flushPending as engineFlush, startAutoFlush } from '../lib/syncEngine';
 import { checkAndGenerateDue } from '../lib/recurringEngine';
 import { refreshAriWidget } from '../widgets/updateWidget';
@@ -146,6 +148,9 @@ function normalizeNudge(data: Nudge): Nudge {
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { fetchWithCache } = useOfflineCache();
+  const pullBusy = useRef(false);
+  const continuationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fetchTransactionsRef = useRef<() => Promise<void>>(async () => {});
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -203,13 +208,29 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const fetchTransactions = useCallback(async () => {
+    if (pullBusy.current) return;
+    pullBusy.current = true;
     try {
       // Render cached data first, then pull changes made on other devices.
       await refreshFromLocal();
-      const startedAt = await localStore.beginRefresh();
+      const accountId = requestAccountId();
+      const sessionRevision = requestSessionRevision();
+      let hasMore = false;
       try {
-        const server = await txnApi.getTransactions();
-        await localStore.reconcile(server, startedAt);
+        if (accountId) {
+          // Each page is durable before its cursor advances. A bounded pass
+          // avoids an unbounded foreground request on very large histories.
+          for (let pageNumber = 0; pageNumber < 20; pageNumber++) {
+            const startedAt = await localStore.beginRefresh();
+            const cursor = await localStore.getChangeCursor();
+            const page = await txnApi.getTransactionChanges(cursor);
+            const applied = await localStore.applyChanges(
+              page.changes, page.nextCursor, accountId, sessionRevision, startedAt);
+            if (!applied) break;
+            hasMore = page.hasMore;
+            if (!hasMore) break;
+          }
+        }
       } catch (err) {
         handleError(err);
       }
@@ -217,10 +238,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       // Generate any due recurring instances (idempotent — safe to call often).
       void runRecurringCheck();
       void syncTransactions();
+      if (hasMore && accountId === requestAccountId()
+          && sessionRevision === requestSessionRevision()
+          && continuationTimer.current === null) {
+        continuationTimer.current = setTimeout(() => {
+          continuationTimer.current = null;
+          void fetchTransactionsRef.current();
+        }, 1_000);
+      }
     } catch (err) {
       handleError(err);
+    } finally {
+      pullBusy.current = false;
     }
   }, [handleError, refreshFromLocal, syncTransactions, runRecurringCheck]);
+
+  useEffect(() => {
+    fetchTransactionsRef.current = fetchTransactions;
+  }, [fetchTransactions]);
 
   // Start the recurring background flush once for the provider's lifetime.
   useEffect(
@@ -234,7 +269,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (state === 'active') void fetchTransactions();
     };
     const sub = AppState.addEventListener('change', onAppState);
-    return () => sub.remove();
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') void fetchTransactions();
+    }, 60_000);
+    return () => {
+      sub.remove();
+      clearInterval(interval);
+      if (continuationTimer.current) clearTimeout(continuationTimer.current);
+      continuationTimer.current = null;
+    };
   }, [fetchTransactions]);
 
   // Keep the Android home-screen widget (D6) in sync with every change to
@@ -446,61 +489,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         has_note: !!data.note?.trim(),
       });
 
-      // Opportunistic flush of this one live create (alerts ON — it's a
-      // foreground spend). Offline: it stays pending and the engine flushes it
-      // later. The backend upserts on the client id, so a retry never dupes.
-      try {
-        const server = await txnApi.addTransaction({ ...data, id: record.id });
-        await localStore.markSynced(record.id, {
-          updatedAt: (server as { updatedAt?: string }).updatedAt,
-          userId: server.userId,
-        });
-        setTransactions(await localStore.getAll());
-        await refreshDerivedFinancialData();
-        return { ok: true, queued: false };
-      } catch (err) {
-        handleError(err);
-        // A 4xx (other than 401 session-expiry) is a permanent rejection — the
-        // server will never accept this row, so the engine won't retry it.
-        // Mark it failed AND tell the caller so the user sees it didn't save
-        // instead of a false success toast (B1 — the silent-swallow bug).
-        if (
-          err instanceof ApiError &&
-          err.status !== 401 &&
-          err.status >= 400 &&
-          err.status < 500
-        ) {
-          await localStore.markFailed(
-            record.id,
-            err.message ?? 'Validation error — tap to retry'
-          );
-          setTransactions(await localStore.getAll());
-          track('transaction_save_failed', {
-            reason: 'rejected',
-            queued: false,
-            status: err.status,
-            type: data.type,
-            category: data.category,
-          });
-          return {
-            ok: false,
-            message:
-              err.message || "That entry was rejected. Please check it and try again.",
-          };
-        }
-        // Network / 5xx / 401 → the row stays pending and the sync engine will
-        // retry it. The entry is durably queued, so the caller may confirm the
-        // save — that's the offline-first contract. Flag it for observability.
-        track('transaction_save_failed', {
-          reason: 'queued_retry',
-          queued: true,
-          status: err instanceof ApiError ? err.status : null,
-          type: data.type,
-        });
-        return { ok: true, queued: true };
+      await engineFlush();
+      setTransactions(await localStore.getAll());
+      const pending = (await localStore.getPending()).find((r) => r.id === record.id);
+      if (pending?.syncStatus === 'failed' && !pending.retryableFailure) {
+        return { ok: false, message: pending.lastError || 'That entry needs review.' };
       }
+      if (!pending) await refreshDerivedFinancialData();
+      return { ok: true, queued: !!pending };
     },
-    [refreshDerivedFinancialData, handleError]
+    [refreshDerivedFinancialData]
   );
 
   const deleteTransaction = useCallback(
@@ -511,18 +509,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       await localStore.softDelete(id);
       setTransactions(await localStore.getAll());
 
-      // Opportunistic flush. DELETE is idempotent server-side (G3), so a row
-      // we never synced or a retried delete both just return 200. Offline: the
-      // tombstone stays pending and the engine retries; the UI never blocks.
-      try {
-        await txnApi.deleteTransaction(id);
-        await localStore.removeRow(id);
-        await refreshDerivedFinancialData();
-      } catch (err) {
-        handleError(err);
-      }
+      await engineFlush();
+      await refreshDerivedFinancialData();
     },
-    [refreshDerivedFinancialData, handleError]
+    [refreshDerivedFinancialData]
   );
 
   const updateTransaction = useCallback(
@@ -540,11 +530,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         resumeFrom?: string | null;
       }
     ): Promise<SaveOutcome> => {
-      // Read the current updatedAt BEFORE patching — it's the LWW baseline we
-      // send to the server. After localStore.update() the field is nowISO().
-      const existing = transactions.find((t) => t.id === id);
-      const lwwBaseline = existing?.updatedAt;
-
       // Optimistic local update — instant UI, survives app kill.
       const updated = await localStore.update(id, {
         type: patch.type as Transaction['type'] | undefined,
@@ -567,68 +552,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         category: patch.category,
       });
 
-      // Inline flush: PUT with the pre-edit updatedAt as the LWW baseline.
-      try {
-        const server = await txnApi.updateTransaction(id, {
-          ...patch,
-          updatedAt: lwwBaseline,
-        });
-        await localStore.markSynced(id, {
-          updatedAt: (server as Transaction & { updatedAt?: string }).updatedAt,
-          userId: server.userId,
-        });
-        setTransactions(await localStore.getAll());
-        await refreshDerivedFinancialData();
-        return { ok: true, queued: false };
-      } catch (err) {
-        handleError(err);
-        const status = err instanceof ApiError ? err.status : null;
-        // 409 = stale LWW baseline: the sync engine's conflict pass reconciles
-        // it, so flag the row for that pass but keep the UI calm (not a
-        // user-facing failure).
-        if (status === 409) {
-          await localStore.markFailed(id, err instanceof ApiError ? err.message : 'Update conflict');
-          setTransactions(await localStore.getAll());
-          track('transaction_save_failed', { reason: 'conflict', path: 'edit', queued: true, status });
-          return { ok: true, queued: true };
-        }
-        // Any other 4xx (non-401) is a permanent rejection — the server will
-        // never accept this edit, so surface it instead of a false toast (B1,
-        // symmetric with addTransaction).
-        if (
-          err instanceof ApiError &&
-          status !== 401 &&
-          status !== null &&
-          status >= 400 &&
-          status < 500
-        ) {
-          await localStore.markFailed(id, err.message ?? 'Update failed');
-          setTransactions(await localStore.getAll());
-          track('transaction_save_failed', {
-            reason: 'rejected',
-            path: 'edit',
-            queued: false,
-            status,
-            type: patch.type,
-          });
-          return {
-            ok: false,
-            message: err.message || 'That change was rejected. Please check it and try again.',
-          };
-        }
-        // Network / 5xx / 401 → the row stays pending and the sync engine will
-        // retry it. The local edit is durable — the caller may confirm.
-        track('transaction_save_failed', {
-          reason: 'queued_retry',
-          path: 'edit',
-          queued: true,
-          status,
-          type: patch.type,
-        });
-        return { ok: true, queued: true };
+      await engineFlush();
+      setTransactions(await localStore.getAll());
+      const pending = (await localStore.getPending()).find((r) => r.id === id);
+      if (pending?.syncStatus === 'failed' && !pending.retryableFailure) {
+        return { ok: false, message: pending.lastError || 'That edit needs review.' };
       }
+      if (!pending) await refreshDerivedFinancialData();
+      return { ok: true, queued: !!pending };
     },
-    [refreshDerivedFinancialData, handleError, transactions]
+    [refreshDerivedFinancialData]
   );
 
   const saveBudget = useCallback(

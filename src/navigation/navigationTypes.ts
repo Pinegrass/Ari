@@ -44,6 +44,7 @@ export type MainStackParamList = {
   // Accountant feature
   Accountant: undefined;
   SmartLedger: { start: string; end: string } | undefined;
+  SyncReview: undefined;
   BudgetPlanner: undefined;
   SavingsGoals: undefined;
   TaxEstimator: undefined;

@@ -15,6 +15,7 @@ import AddTransactionScreen from '../screens/AddTransactionScreen';
 // Accountant screens
 import AccountantScreen from '../screens/AccountantScreen';
 import SmartLedgerScreen from '../screens/accountant/SmartLedgerScreen';
+import SyncReviewScreen from '../screens/accountant/SyncReviewScreen';
 import BudgetPlannerScreen from '../screens/accountant/BudgetPlannerScreen';
 import SavingsGoalsScreen from '../screens/accountant/SavingsGoalsScreen';
 import TaxEstimatorScreen from '../screens/accountant/TaxUnavailableScreen';
@@ -188,6 +189,7 @@ export default function MainNavigator() {
       {/* Accountant screens */}
       <Stack.Screen name="Accountant" component={AccountantScreen} />
       <Stack.Screen name="SmartLedger" component={SmartLedgerScreen} />
+      <Stack.Screen name="SyncReview" component={SyncReviewScreen} />
       <Stack.Screen name="BudgetPlanner" component={BudgetPlannerScreen} />
       <Stack.Screen name="SavingsGoals" component={SavingsGoalsScreen} />
       <Stack.Screen name="TaxEstimator" component={TaxEstimatorScreen} />
