@@ -1,23 +1,20 @@
 /**
- * syncEngine — flushes the local store's pending writes to the server
- * (Sprint 2, Commit 4). Builds on localStore's getPending/markSynced/
- * markFailed/removeRow. See docs/sprint-2-offline-sync-design.md.
+ * syncEngine — the sole sender of durable transaction operations.
  *
  * Triggers (D8 — no NetInfo, to keep the sprint OTA-able; NetInfo is a native
  * module and D7 deliberately avoided native deps):
  *   - app foreground (AppState 'active') — JS-only, no native module
  *   - a 60s safety interval while foregrounded
  *   - an exponential-backoff retry while pending work remains
- *   - plus the per-write opportunistic flush DataContext already does inline
+ *   - plus the per-write opportunistic flush requested by DataContext
  * Online-ness is detected implicitly: a write either succeeds or it doesn't.
  *
- * Single-flight: only one flush runs at a time. Rows go oldest-first so a
- * create always precedes its later update/delete. Because the backend upserts
- * on the client id and DELETE is idempotent, a row sent twice (e.g. the inline
- * live flush racing this one) lands exactly once — no dedupe needed here.
+ * Single-flight: only one flush runs at a time. An immutable operation ID and
+ * snapshot survive lost responses. The backend stores its receipt atomically.
  */
 import { AppState, type AppStateStatus } from 'react-native';
 import { localStore, type LocalTxn } from './localStore';
+import { requestAccountId } from './requestSession';
 import * as txnApi from '../api/transactions';
 import { ApiError } from '../api/client';
 import { addBreadcrumb, captureError } from '../config/sentry';
@@ -32,6 +29,9 @@ const GIVE_UP_AFTER = 6; // stop auto-retrying a row that keeps failing (likely 
 // Older installs did not persist the failure class. Recover their known
 // offline failures as well, without re-enabling exhausted validation errors.
 function exhausted(r: LocalTxn): boolean {
+  if (r.conflict) return true;
+  if (r.syncStatus === 'failed' && r.retryableFailure === false
+      && r.lastError !== 'Network unavailable') return true;
   return r.syncStatus === 'failed' && r.retryCount >= GIVE_UP_AFTER
     && !r.retryableFailure && r.lastError !== 'Network unavailable';
 }
@@ -44,6 +44,7 @@ let flushing = false;
  * the row and the pass stops/continues per error class.
  */
 export async function flushPending(): Promise<{ changed: boolean }> {
+  if (!requestAccountId()) return { changed: false };
   if (flushing) return { changed: false };
   flushing = true;
   let changed = false;
@@ -54,93 +55,37 @@ export async function flushPending(): Promise<{ changed: boolean }> {
       // (4xx) error — stop hammering it; it stays visible as 'failed'.
       if (exhausted(r)) continue;
 
+      const operation = await localStore.prepareOperation(r.id);
+      if (!operation) { changed = true; continue; }
+
       try {
-        if (r.op === 'delete') {
-          await txnApi.deleteTransaction(r.id);
-          await localStore.removeRow(r.id);
-        } else if (r.op === 'update') {
-          // LWW: send the baseline the client edited from. If the server has
-          // moved past it (another device / concurrent edit) it returns 409 +
-          // the current row. Server wins: overwrite local with the server's
-          // version and mark synced — no infinite retry.
-          try {
-            const server = await txnApi.updateTransaction(r.id, {
-              type: r.type,
-              amount: r.amount,
-              category: r.category ?? 'uncategorized',
-              description: r.description,
-              note: r.note,
-              date: r.date,
-              ...(r.recurrenceRule !== undefined && { recurrenceRule: r.recurrenceRule }),
-              ...(r.isPaused !== undefined && { isPaused: r.isPaused }),
-              ...(r.resumeFrom !== undefined && { resumeFrom: r.resumeFrom }),
-              updatedAt: r.updatedAt,
-            });
-            await localStore.markSynced(r.id, {
-              updatedAt: (server as Transaction & { updatedAt?: string }).updatedAt,
-              userId: server.userId,
-            });
-          } catch (conflictErr) {
-            if (conflictErr instanceof ApiError && conflictErr.status === 409) {
-              // Server wins — reconcile to its version and mark synced.
-              const body = conflictErr.body as { current?: Transaction } | undefined;
-              const current = body?.current;
-              if (current) {
-                await localStore.markSynced(r.id, {
-                  updatedAt: (current as Transaction & { updatedAt?: string }).updatedAt,
-                  userId: current.userId,
-                });
-                await localStore.update(r.id, {
-                  type: current.type,
-                  amount: current.amount,
-                  category: current.category,
-                  description: current.description,
-                  note: current.note,
-                  date: current.date,
-                });
-                // Re-mark synced — update() re-pends it.
-                await localStore.markSynced(r.id);
-              } else {
-                await localStore.markSynced(r.id);
-              }
-            } else {
-              throw conflictErr; // re-raise for the outer catch
-            }
-          }
+        if (operation.op === 'delete') {
+          const server = await txnApi.deleteTransaction(r.id, {
+            operationId: operation.operationId,
+            baseRevision: operation.baseServerRevision as number,
+          });
+          await localStore.acknowledgeOperation(r.id, operation.operationId, server, operation.sessionRevision);
+        } else if (operation.op === 'update') {
+          const server = await txnApi.updateTransaction(r.id, {
+            ...operation.payload,
+            operationId: operation.operationId,
+            baseRevision: operation.baseServerRevision as number,
+          } as Parameters<typeof txnApi.updateTransaction>[1]);
+          await localStore.acknowledgeOperation(r.id, operation.operationId, server, operation.sessionRevision);
         } else {
-          // op === 'create'
           const server = await txnApi.addTransaction({
-            id: r.id,
-            type: r.type,
-            amount: r.amount,
-            category: r.category ?? 'uncategorized',
-            description: r.description,
-            note: r.note,
-            date: r.date,
-            parseSource: r.parseSource === 'aa' ? undefined : r.parseSource,
-            confidence: r.confidence ?? undefined,
-            merchant: r.merchant,
-            rawInput: r.rawInput ?? undefined,
-            entryType: r.entryType,
-            // Recurring template fields — without these an offline-created
-            // template lands on the server as a plain transaction.
-            ...(r.isRecurring !== undefined && { isRecurring: r.isRecurring }),
-            ...(r.recurrenceRule !== undefined && { recurrenceRule: r.recurrenceRule }),
-            ...(r.isPaused !== undefined && { isPaused: r.isPaused }),
-            ...(r.resumeFrom !== undefined && { resumeFrom: r.resumeFrom }),
-            suppressAlerts: true, // backlog — don't fire stale budget pushes (G7)
-          });
-          await localStore.markSynced(r.id, {
-            updatedAt: (server as Transaction & { updatedAt?: string }).updatedAt,
-            userId: server.userId,
-          });
+            ...operation.payload,
+            operationId: operation.operationId,
+          } as Parameters<typeof txnApi.addTransaction>[0]);
+          await localStore.acknowledgeOperation(r.id, operation.operationId, server, operation.sessionRevision);
         }
         changed = true;
       } catch (err) {
         const status = err instanceof ApiError ? err.status : 0;
         const msg = err instanceof Error ? err.message : 'sync failed';
         const retryable = status === 0 || status >= 500 || [401, 408, 425, 429].includes(status);
-        await localStore.markFailed(r.id, msg, retryable);
+        const current = status === 409 ? (err as ApiError).body as { current?: Transaction } : undefined;
+        await localStore.failOperation(r.id, operation.operationId, msg, retryable, current?.current, operation.sessionRevision);
         changed = true; // status flip is a change worth reflecting
 
         // Telemetry — make silent sync rot visible (B6). Every failure leaves a
@@ -148,7 +93,7 @@ export async function flushPending(): Promise<{ changed: boolean }> {
         // stuck write (usually a persistent 4xx) and is escalated to Sentry.
         addBreadcrumb('sync', `flush failed op=${r.op} status=${status}`, 'warning');
         track('sync_failed', { op: r.op, status });
-        if (!retryable && r.retryCount + 1 >= GIVE_UP_AFTER) {
+        if (!retryable) {
           captureError(new Error(`sync row stuck after ${GIVE_UP_AFTER} tries: ${msg}`), {
             area: 'sync',
             op: r.op,

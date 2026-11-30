@@ -222,7 +222,10 @@ definitions:
 
   use_profiles: &use_profiles
     name: Use profiles in Xcode project
-    script: xcode-project use-profiles
+    script: |
+      # Limit signing to generated app projects. The CLI's repository-wide
+      # default also picks up dependency projects under node_modules.
+      xcode-project use-profiles --project 'ios/*.xcodeproj' --archive-method app-store --code-signing-setup-verbose-logging
 
   increment_build: &increment_build
     name: Increment build number
@@ -261,15 +264,9 @@ definitions:
       submit_to_app_store: false
 
 workflows:
-  ari-ios-workflow:
-    name: Ari - iOS TestFlight verification
+  ari-ios-build-only: &ari_ios_build
+    name: Ari - iOS signed build (no upload)
     max_build_duration: 90
-    triggering:
-      events:
-        - tag
-      tag_patterns:
-        - pattern: 'v*'
-          include: true
     integrations:
       app_store_connect: Pinegrasscm
     environment:
@@ -323,5 +320,17 @@ workflows:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
       - /tmp/pinegrass_debug/*
+
+  # Keep TestFlight upload explicit. The build-only candidate is safe to verify
+  # while SMTP, client acceptance and the coordinated backend rollout are pending.
+  ari-ios-workflow:
+    <<: *ari_ios_build
+    name: Ari - iOS TestFlight verification
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'v*'
+          include: true
     publishing:
       <<: *publish_block

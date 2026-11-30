@@ -1,0 +1,80 @@
+{
+  "date": "2026-11-30",
+  "public_release": false,
+  "pricing": "free",
+  "mobile_source": "07ea6da1358e27ade90b26067ca3108ac39d71ee",
+  "mobile_pr": "https://github.com/Pinegrass/Ari/pull/12",
+  "mobile_ci": {
+    "id": 46399581027,
+    "result": "success",
+    "tests": 748,
+    "release_config_checks": 7
+  },
+  "backend_candidate": "e293074b05c7d9d44bec7e66deed3de9e6929c5e",
+  "backend_application": "8595ec120140d1bcdf4f1188c690dccf84b66bf4",
+  "backend_pr": "https://github.com/Pinegrass/ari-backend/pull/25",
+  "backend_ci": {
+    "id": 46399600408,
+    "result": "success",
+    "tests": 739,
+    "mobile_http_postgres_bridge": "pass"
+  },
+  "backend_schema_ci": {
+    "id": 46400652642,
+    "result": "success"
+  },
+  "staging": {
+    "supabase": "fzrlbodokgisxcyblmhm",
+    "railway_environment": "491faae0-506a-45e1-bf29-84e3652c2634",
+    "deployment": "a488e7eb-b64e-489b-9ca2-1d7e5ac3ae06",
+    "hosted_checks": 30,
+    "result": "pass",
+    "smtp_delivery": "not_exercised",
+    "fifth_migration_applied": true,
+    "fixture_cleanup": "all_owned_tables_zero"
+  },
+  "web_source": "5611f643bc57ca739720b66f4a0a0c94f393b4a8",
+  "ota_source": "58657425b14a2201f623e413cfc1bf6d94129ecc",
+  "ota_published": false,
+  "android": {
+    "version": "1.3.0",
+    "build": 68,
+    "id": "ab3b6f9f-b9fd-41b4-8c8d-75be6c781e75",
+    "source": "c332d840eadd71742d300ca83c053fb6bd2fd922",
+    "runtime": "361b0b2c231df2a48cb3a2be83a989ecd333e553",
+    "status": "FINISHED",
+    "native_acceptance": "pending"
+  },
+  "ios": {
+    "provider": "Codemagic",
+    "app": "6a508855952b7fd937e1b647",
+    "build": "not_started",
+    "github_actor": "dev-pinegrass",
+    "repository_access": "verified_Pinegrass_Ari",
+    "workflow_branch": "codex/ari-ledger-client",
+    "workflow_load": "verified"
+  },
+  "migrations": [
+    {
+      "file": "20261002053827_transaction_sync_v2.sql",
+      "sha256": "1c9006989b13801b71af8cbc8f68174c2003924e742be5a09962b616e9a7eeb0"
+    },
+    {
+      "file": "20261002055338_archive_user_categories.sql",
+      "sha256": "23d65e3ba4bc5552bb48df7cb8a5faa551a42cf22137d3e950113f75910bb16e"
+    },
+    {
+      "file": "20261002123000_transaction_change_feed.sql",
+      "sha256": "63a1f859ee2d9d660ab4b32725907ee29aa986b65665372ca8473d4f2b2d33ed"
+    },
+    {
+      "file": "20261130095722_server_owned_ledger_writes.sql",
+      "sha256": "4561509c080ab2f6301bf1688b47fd47544c3e2a31851c14bb835728bf440460"
+    },
+    {
+      "file": "20261130102952_restrict_client_ledger_schema_privileges.sql",
+      "sha256": "99e2c36fece3d48957cbdc95c44cc21dd6b5718773b96a4d5702c4cfd3aa534f"
+    }
+  ],
+  "backend_review_head": "0bbe1c399328172680f6daaa67a97359a8b9415a"
+}

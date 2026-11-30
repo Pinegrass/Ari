@@ -1,56 +1,28 @@
-# Latest handoff - 28 November 2026
+# Latest checkpoint — 30 November 2026
 
-Worldwide source66de4ce passes720tests/74suites, TypeScript, lint and audit0.
-New signup UI still needs native acceptance; earlier native flows remain historical.
+Read current state and docs/audits/2026-11-30/release-checkpoint.md. Continue cloud
+checks; do not retry rejected disk cleanup or download large native artifacts.
 
-Read docs/audits/2026-11-28/verified-registration-release.md for exact commits,
-artifacts, staging repair and release gates. Read the passed hosted isolated API acceptance,
-record deployment/artifact IDs and CI, then client-first rollout. Never deploy strict
-registration before compatible mobile/web clients are available. Do not use the old
-QA group as acceptance for new signup changes.
+1. Backend application8595ec1 and schema/reviewe293074 pass all five CI jobs
+   (46399600408/46400652642), including real mobile-store HTTP/PostgreSQL proof.
+2. Corrected staging deploymenta488e7eb-b64e-489b-9ca2-1d7e5ac3ae06 passes30 hosted
+   checks. Five ledger migrations applied only to staging; final post-hardening
+   acceptance again passes30 checks; zero owned fixtures verified. Never deploy f63.
+3. Codemagic app6a508855952b7fd937e1b647 now uses dev-pinegrass. User explicitly
+   authorized replacing ejjy. Verified Pinegrass/Ari in the repository selector,
+   selected codex/ari-ledger-client and loaded its existing codemagic.yaml.
+   The misleading Loading branches button is refresh; click the adjacent branch
+   name for the actual dropdown. No repository URL, signing secret or native
+   build changed. iOS build/acceptance remains; SMTP and coordinated rollout
+   requirements still apply. Browser app settings is retained as a deliverable.
+4. SMTP owner needs Resend subdomain verification and production Supabase SMTP;
+   mirror approved settings securely to staging, configuration-gate first, then
+   one controlled authorized dev@ delivery/confirmation. Never auto-confirm.
+5. New mobile PR12 CI passes; complete native auth/encrypted-storage/report/RTL
+   acceptance and coordinated backend/client rollout. Build68 predates ledger.
+6. Reports OTA remains unpublished and XML-advisory-blocked. Never force runtime.
+   December1 monthly scheduled acceptance cannot be claimed early.
 
-Ari remains free. New commits and GitHub operations use dev@pinegrass.in;
-active gh identity is dev-pinegrass. Expo and GitHub billing are resolved.
-Backend CI46124695819 on8bc9775 passes pytest(728), blocking pip-audit and real
-GoTrue/PostgreSQL fixture proofs. Production remains fdd03c4; candidate PR24
-includes PR23 account-currency protection. Existing canonical dirty work is preserved.
-
-Email registration now supports202 pending verification without adopting a session;
-mobile/web send email-verification-v1. Explicit IN/US/GB/AU country remains the
-supported financial contract. Backend trigger protects roles and existing profiles;
-clients must ship first before old registration receives426. Sign-in stays compatible.
-
-Supabase schema-only staging fzrlbodokgisxcyblmhm has no copied production rows.
-Initial replay failed because the manually added country column was missing from
-history. Applied an idempotent country repair, exact entitlement protection and
-signup trigger only to staging. Initial branch status remains MIGRATIONS_FAILED;
-no status override or production history mutation. Hosted API acceptance passes
-in isolated Railway environment491faae0-506a-45e1-bf29-84e3652c2634, service
-f009c736-594f-4f6a-8a6e-4cbe07ba9f8e, pinned8bc9775. AI/sending/cron stay off.
-
-Production receipts show48 successful completions in24hours. Maintenance readiness
-still lacks actual execution evidence; green no-op workflows do not count. Daily/
-outbox remains off. Monthly acceptance is1December09IST and is not accepted early.
-
-World release gates: hosted SMTP/confirmation and client-first rollout; new-market
-currency/country contracts; prior sync/data-safety integration; fluent translations,
-legal and Play listing acceptance. Personal-device/iOS testing remains paused.
-No public OTA/native store release is claimed. Never force an OTA runtime.
-
-
-## Final hosted checkpoint
-
-Staging deployment ec7b4a54-9f42-4be9-928c-c5cd7f6685ad succeeded, pinned8bc9775.
-Fifteen hosted checks pass using an owned synthetic account: provider confirmation,
-legacy426 and country400 guards, unconfirmed-login denial, token_hash confirmation,
-confirmed API access, protected initial USD/free/user metadata, country-change409,
-currency preservation, direct RLS privilege denial and confirmation replay denial.
-Admin generate_link sent no mail. Fixture deletion verified auth.users=0/profiles=0.
-Production remains unchanged. Actual SMTP delivery is awaiting owner authorization
-for one test to dev@pinegrass.in; no mail is sent while permission is pending.
-
-Worldwide CI46124985134 passes all four jobs (fd405d3). Web CI46124765506 passes
-all checks and automatic preview5611f64 is READY at
-https://aritomo-2zgt4inl4-pinegrass.vercel.app ; preview interactions remain unverified.
-OTA CI46125037946 on434b1de passes tests/types/lint and fails retained XML audit.
-This is an open release gate. No public channel mapping or Play build was changed.
+User chose Codemagic for iOS; physical personal phone stays paused. New commits
+must use dev@pinegrass.in. Preserve canonical dirty repositories. No production
+release can be claimed from staging, local fixtures or old TestFlight builds.

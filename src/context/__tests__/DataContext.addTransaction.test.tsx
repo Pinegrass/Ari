@@ -43,6 +43,8 @@ jest.mock('expo-crypto', () => {
   let n = 0;
   return { randomUUID: jest.fn(() => `uuid-${++n}`) };
 });
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+jest.mock('../../lib/ledgerStorage', () => require('../../lib/testSupport/ledgerStorageMock'));
 
 // ApiError is the branch signal addTransaction keys on; provide a real class
 // without pulling in the heavy client.ts (supabase/securestore) dependency tree.
@@ -65,15 +67,20 @@ jest.mock('../../api/transactions', () => ({
   deleteTransaction: jest.fn(),
   updateTransaction: jest.fn(),
   getTransactions: jest.fn(),
+  getTransactionChanges: jest.fn(),
   getSummary: jest.fn().mockResolvedValue(null),
 }));
 jest.mock('../../api/tomo', () => ({
   chatWithTomo: jest.fn(),
 }));
+jest.mock('../../lib/requestSession', () => ({
+  requestAccountId: () => 'test-user',
+  requestSessionRevision: () => 1,
+}));
 
 // Keep the provider's background machinery inert.
 jest.mock('../../lib/syncEngine', () => ({
-  flushPending: jest.fn().mockResolvedValue({ changed: false }),
+  ...jest.requireActual('../../lib/syncEngine'),
   startAutoFlush: jest.fn(() => () => {}),
 }));
 jest.mock('../../lib/recurringEngine', () => ({
@@ -88,7 +95,7 @@ jest.mock('../../lib/analytics', () => ({
   track: jest.fn(),
   bucketAmount: jest.fn(() => '100-500'),
 }));
-jest.mock('../../config/sentry', () => ({ addBreadcrumb: jest.fn() }));
+jest.mock('../../config/sentry', () => ({ addBreadcrumb: jest.fn(), captureError: jest.fn() }));
 jest.mock('../AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' } }),
 }));
@@ -113,6 +120,23 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 beforeEach(async () => {
   await localStore.clear();
   jest.clearAllMocks();
+  (txnApi.getTransactionChanges as jest.Mock).mockResolvedValue({ changes: [], nextCursor: 0, hasMore: false });
+});
+
+it('pulls a versioned server change into the account store', async () => {
+  (txnApi.getTransactionChanges as jest.Mock).mockResolvedValue({
+    changes: [{ cursor: 1, id: 'remote-one', deleted: false, record: {
+      id: 'remote-one', userId: 'test-user', amount: 42, type: 'expense',
+      category: 'food', description: 'second device', note: '',
+      date: '2026-10-02', month: '2026-10',
+      createdAt: '2026-10-02T00:00:00Z', updatedAt: '2026-10-02T00:00:00Z',
+      serverRevision: 1,
+    } }], nextCursor: 1, hasMore: false,
+  });
+  const { result } = renderHook(() => useData(), { wrapper });
+  await act(async () => { await result.current.fetchTransactions(); });
+  expect((await localStore.getAll()).find(row => row.id === 'remote-one')?.amount).toBe(42);
+  expect(await localStore.getChangeCursor()).toBe(1);
 });
 
 describe('DataContext.addTransaction — no silent failures (B1)', () => {
@@ -154,7 +178,7 @@ describe('DataContext.addTransaction — no silent failures (B1)', () => {
 
     const pending = await localStore.getPending();
     expect(pending).toHaveLength(1);
-    expect(pending[0].syncStatus).toBe('pending'); // still retryable
+    expect(pending[0].retryableFailure).toBe(true);
   });
 
   it('confirms a clean save with queued=false', async () => {
@@ -162,6 +186,7 @@ describe('DataContext.addTransaction — no silent failures (B1)', () => {
       id: 'uuid-1',
       userId: 'u1',
       updatedAt: '2026-07-03T10:00:00Z',
+      serverRevision: 1,
     });
 
     const { result } = renderHook(() => useData(), { wrapper });
@@ -184,6 +209,7 @@ describe('DataContext.addTransaction — no silent failures (B1)', () => {
       id: 'uuid-1',
       userId: 'u1',
       updatedAt: '2026-07-03T10:00:00Z',
+      serverRevision: 1,
     });
     const { result } = renderHook(() => useData(), { wrapper });
     await act(async () => {
@@ -214,6 +240,7 @@ describe('DataContext.addTransaction — no silent failures (B1)', () => {
       id: 'uuid-1',
       userId: 'u1',
       updatedAt: '2026-07-03T10:00:00Z',
+      serverRevision: 1,
     });
     const { result } = renderHook(() => useData(), { wrapper });
     await act(async () => {
@@ -230,9 +257,8 @@ describe('DataContext.addTransaction — no silent failures (B1)', () => {
       outcome = await result.current.updateTransaction(row.id, { amount: 999 });
     });
 
-    // Not a user-facing failure — the conflict pass owns it.
-    expect(outcome!.ok).toBe(true);
-    if (outcome!.ok) expect(outcome!.queued).toBe(true);
+    // The local correction remains present and requires explicit review.
+    expect(outcome!.ok).toBe(false);
   });
 });
 

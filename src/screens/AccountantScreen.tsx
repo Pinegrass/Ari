@@ -46,6 +46,13 @@ const MODULES: ModuleItem[] = [
     subtitle: 'Recurring entries, tags & multi-source income',
   },
   {
+    key: 'SyncReview',
+    icon: 'refresh-cw',
+    iconColor: color.forest2,
+    title: 'Sync review',
+    subtitle: 'Review saved changes that need your decision',
+  },
+  {
     key: 'BudgetPlanner',
     icon: 'target',
     iconColor: color.clay,
