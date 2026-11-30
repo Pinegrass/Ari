@@ -22,13 +22,15 @@ Both contain ledger/goals and predate later chat/voice JS. Metadata/hash evidenc
 is under D:/Codex/Artifacts/Ari/2026-11-30; install/native acceptance remains open.
 Android bundletool validation passes; release manifest permission review remains.
 
-SMTP not configured. Resend dev@ login via existing Google session succeeded;
-team domain limit blocks auth.pinegrass.in; displayed Pro20USD/month not authorized
-or purchased. Owner asked why SMTP is needed: signup confirmation/password reset.
-Check existing services before another subscription. Owner supplied Hostinger DNS
-login in chat; dev@ account had no domains. Correct owner login UI is prepared,
-awaiting password/2FA entry by owner. Do not copy credentials or login identity to Git.
-Existing DNS/root Google Workspace MX and all SMTP credentials remain unchanged.
+Hostinger owner login completed. Read-only UI confirms pinegrass.in Active;
+Emails lists one plan for another domain and no pinegrass.in email plan. No purchase,
+free-plan enrollment, DNS, credential or SMTP mutation. Resend Pro20USD/month remains
+unapproved. Owner requested simpler recovery/removing SMTP; product choice is pending:
+keep email signup/reset with an existing/no-new-subscription sender, or Google/Apple
+for new accounts with safe existing-account access/recovery. Do not disable email
+confirmation or remove legacy accounts. Provider-only changes require explicit
+country onboarding and provider reauthentication for account deletion; current
+social defaults/deletion are not accepted release behavior. Credentials stay out of Git.
 
 Six-language store-copy draft PR15 replaces obsolete India-only/blanket compliance
 and on-device-only voice claims; lengths validated, fluent/privacy/contact/market
