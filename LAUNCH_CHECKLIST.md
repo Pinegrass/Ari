@@ -1,45 +1,46 @@
-# Ari — Release Checklist
+# Ari release checklist —30 November2026
 
-Last updated: 2026-09-01 for Ari 1.3.x / Expo SDK 57.
+The exact sources/builds and hosted results are recorded in
+[release-checkpoint.md](docs/audits/2026-11-30/release-checkpoint.md) and its manifest.
+Source tests, native compilation, hosted acceptance and public release are separate.
+Ari stays free; do not require RevenueCat purchase setup for this free candidate.
 
-This section is the current release gate. The original v1.0 checklist is retained
-below as historical reference and must not be used for current release decisions.
+## Current automated evidence
 
-## Automated gates
+- [x] Backend760tests and all5 CI jobs pass on coaching source6bbf6df.
+- [x] Isolated hosted auth/ledger/goal/chat acceptance60checks pass; owned fixtures removed.
+- [x] Web6657140 passes143tests,7browser checks, types/lint/build/audit0.
+- [x] Mobilefea4119 passes764tests, release checks and all4 CI jobs.
+- [x] Later selected-language voice fix31f98f9 passes focused tests/types/lint.
+- [ ] Confirm final full mobile CI on the voice source.
+- [x] Signed iOS1.3.0(7) build6b0da88fae3def2365e72de5 succeeds on a4269a1.
+- [ ] Complete Android69 build6533fa3a and exact-source native acceptance.
+- [ ] Accept latest chat/voice source on native artifacts or a verified compatible update.
 
-- [x] Expo SDK 57 dependency set is aligned (`npx expo install --check`).
-- [x] Expo config resolves successfully.
-- [x] TypeScript passes (`npm run typecheck`).
-- [x] ESLint passes (`npm run lint`).
-- [x] Frontend Jest suite passes.
-- [x] Backend pytest suite passes.
-- [x] `npm audit` reports zero known vulnerabilities.
-- [x] Production `/api/health` returns healthy.
-- [ ] Generate native projects or an EAS preview build and verify the SDK 57
-      native dependency upgrade on Android and iOS.
+## Auth, data and rollout
 
-## Release environment
+- [ ] Complete verified sending-domain SMTP in production and staging; keep confirmations enabled.
+- [ ] Pass configuration gate, one controlled dev@ delivery/confirmation and native callbacks.
+- [ ] Coordinate legacy clients with strict ledger/contribution contracts before production DDL/API rollout.
+- [ ] Verify native auth, account switching, encrypted pending recovery, export and account deletion.
+- [ ] Verify reports, privacy masking, reminders, accessibility, share import and platform-specific widgets.
+- [x] Issue19 receipt readiness accepted from48 actual completions and read-only readiness46462735202.
+- [ ] Issue16 December1 at09IST scheduled monthly-review acceptance; no all-user replay.
 
-- [ ] Preview and production EAS environments contain the required variables
-      checked by `scripts/verify-release-env.mjs`.
-- [ ] Railway contains `SECRET_KEY`, `DATABASE_URL`, at least one AI provider
-      key, `SCHEDULER_TOKEN`, and the RevenueCat server secrets used in production.
-- [ ] PostHog receives authentication and nudge events without tokens, email
-      addresses, transaction details, or raw OAuth/provider messages.
-- [ ] Sentry release and alerts are configured for the new native fingerprint.
+## Store and market review
 
-## Device and store gates
+- [x] Draft six-language descriptions replace obsolete India-only/blanket privacy/compliance claims.
+- [ ] Fluent review of app copy, coaching behavior and store copy in all six languages.
+- [ ] Confirm supported market availability; current financial profiles IN/US/GB/AU.
+- [ ] Recapture screenshots from accepted artifacts, including Arabic RTL and reports.
+- [ ] Owner validates current privacy/Data Safety, financial features, ratings and reviewer/contact details.
+- [ ] Verify public support/privacy/account-deletion URLs and a monitored support mailbox.
+- [ ] Exercise current Apple/Google authentication and universal/app links on accepted builds.
+- [ ] Store processing/review and staged public rollout, followed by healthy telemetry.
 
-- [ ] Run the Google authentication matrix in
-      `docs/auth-retention-release-gate.md` on TestFlight and a Play-signed build.
-- [ ] Run the pinning, share-import, widget, UPI, TalkBack, reminders, and Maestro
-      checks in `docs/sprint-4-release-handoff.md`.
-- [ ] Smoke-test add/edit/delete transactions, budgets, Tomo, offline recovery,
-      notifications, biometric lock, account export, and account deletion.
-- [ ] Confirm privacy policy, Data Safety disclosures, account-deletion URL,
-      screenshots, release notes, and support contact are current.
-- [ ] Start with the configured staged rollout and expand only after crash-free,
-      authentication, pinning, and privacy telemetry remain healthy.
+The reports OTA for public57 retains an XML advisory and installed-native canary
+gate. Do not force runtime or publish it because newer native builds compiled.
+The retained historical checklist below is not current release authorization.
 
 ---
 
