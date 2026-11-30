@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import Purchases, { LOG_LEVEL, type CustomerInfo } from 'react-native-purchases';
 import { reconcileEntitlement } from '../api/billing';
+import { arePaidPlansEnabled } from '../config/billing';
 
 export const ARI_PRO_ENTITLEMENT = 'Ari Finance Pro';
 
@@ -22,7 +23,7 @@ function publicApiKey(): string {
 }
 
 export function isRevenueCatAvailable(): boolean {
-  return Platform.OS !== 'web' && publicApiKey().length > 0;
+  return arePaidPlansEnabled() && Platform.OS !== 'web' && publicApiKey().length > 0;
 }
 
 export async function syncRevenueCatUser(userId?: string | null): Promise<boolean> {
