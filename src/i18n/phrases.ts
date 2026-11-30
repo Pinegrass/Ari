@@ -1,6 +1,7 @@
 /** Migration catalog for legacy UI copy (gettext-style English message IDs).
  * Only explicit UI call sites use this catalog; never translate user-authored data.
  */
+import { providerPhrases } from './providerPhrases';
 import { secondaryHindi } from './secondaryHindi';
 import {extraHindi} from './phrasesExtra';
 import es from './localized/es.json';
@@ -159,6 +160,7 @@ export const hindiPhrases: Record<string, string> = {
   'Notes': 'नोट्स', 'Taxes': 'टैक्स', 'Inbox': 'हिसाब', 'Tomo': 'टोमो',
 };
 export function phrase(language: string, text: string): string {
+  if (Object.prototype.hasOwnProperty.call(providerPhrases, language) && Object.prototype.hasOwnProperty.call(providerPhrases[language], text)) return providerPhrases[language][text];
   const messages = language === 'hi' ? hindiPhrases
     : Object.prototype.hasOwnProperty.call(translatedPhrases, language) ? translatedPhrases[language] : undefined;
   return messages && Object.prototype.hasOwnProperty.call(messages, text) ? messages[text] : text;

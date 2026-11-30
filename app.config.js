@@ -20,6 +20,10 @@ module.exports = ({ config }) => {
     } : {}),
     android: {
       ...config.android,
+      // Development overlays are unused by the public application.
+      blockedPermissions: [...new Set([
+        ...(config.android?.blockedPermissions ?? []), 'android.permission.SYSTEM_ALERT_WINDOW',
+      ])],
       ...(googleServicesFile ? { googleServicesFile } : {}),
     },
   };

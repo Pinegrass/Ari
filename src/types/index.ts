@@ -110,6 +110,7 @@ export interface Insight {
 }
 
 export interface User {
+  countrySetupRequired?: boolean;
   id: string;
   name: string;
   email: string;

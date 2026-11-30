@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, master]
   pull_request:
-    branches: [main, master, codex/ari-global-android, codex/ari-ledger-client, codex/ari-goal-client]
+    branches: [main, master, codex/ari-global-android, codex/ari-ledger-client, codex/ari-goal-client, codex/ari-store-metadata]
 
 jobs:
   typecheck:

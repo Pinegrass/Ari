@@ -1,4 +1,4 @@
-import { observeRequestAccount, resetRequestSession } from '../lib/requestSession';
+import { observeRequestAccount, resetRequestSession, requestSessionRevision, requestAccountId } from '../lib/requestSession';
 import React, {
   createContext,
   useContext,
@@ -20,7 +20,7 @@ import { setBillAccount, isBillAccount, observeInitialBillSession } from '../lib
 import { cancelTomoCheckins, refreshTomoCheckins } from '../hooks/useNotifications';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { addBreadcrumb, captureError, setUserContext, clearUserContext } from '../config/sentry';
-import type { User, RegisterPayload } from '../types';
+import type { User } from '../types';
 import { refreshEntitlements, syncRevenueCatUser } from '../lib/revenuecat';
 import {
   authApiErrorCode,
@@ -33,72 +33,21 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (payload: RegisterFormData) => Promise<'authenticated' | 'verification_required'>;
   logout: () => Promise<void>;
   /** PATCH profile fields (name, country, monthlyIncome, upiVpa) and keep
    * context + cache in sync with the server-returned user. */
+  completeOnboarding: (name: string, country: string) => Promise<void>;
   updateProfile: (patch: authApi.PatchMePayload) => Promise<void>;
   /** Hydrate the context from an already-persisted session (e.g. after
    * Google OAuth or phone-OTP stash the access_token themselves). */
   refreshFromSession: (user: User, provider?: Exclude<AuthMethodProvider, 'email'>) => Promise<void>;
 }
 
-export interface RegisterFormData {
-  referralCode?: string;
-  name: string;
-  email: string;
-  password: string;
-  phone?: string;
-  age_group?: string;
-  ageGroup?: string;
-  income_range?: string;
-  incomeBracket?: string;
-  primary_goal?: string;
-  mainGoal?: string;
-  country?: string;
-}
-
-const AGE_GROUP_TO_API: Record<string, string> = {
-  teen: 'under-18',
-  young: '25-35',
-  adult: '36-50',
-  senior: '50+',
-};
-
-const MAIN_GOAL_TO_API: Record<string, string> = {
-  save: 'save_more',
-  debt: 'pay_debt',
-  invest: 'invest',
-  budget: 'save_more',
-  emergency: 'build_emergency',
-  home: 'buy_home',
-};
-
 // AsyncStorage key for the cached User row. We hydrate this on cold start so
 // the user lands on Dashboard immediately instead of bouncing through
 // Login → Loading on every transient network hiccup. Validated in background
 // against /auth/me; on a real 401 we wipe everything.
 const USER_CACHE_KEY = 'ari_user';
-
-function buildRegisterPayload(data: RegisterFormData): RegisterPayload {
-  return {
-    name: (data.name || '').trim(),
-    email: (data.email || '').trim().toLowerCase(),
-    password: data.password,
-    phone: data.phone?.trim(),
-    ageGroup:
-      data.ageGroup ||
-      AGE_GROUP_TO_API[data.age_group ?? ''] ||
-      '25-35',
-    incomeBracket: data.incomeBracket || data.income_range || '15k-30k',
-    mainGoal:
-      data.mainGoal ||
-      MAIN_GOAL_TO_API[data.primary_goal ?? ''] ||
-      'save_more',
-    country: data.country || 'IN',
-    referralCode: data.referralCode?.trim().toUpperCase(),
-  };
-}
 
 async function cacheUser(u: User | null): Promise<void> {
   try {
@@ -157,7 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const setUserAndCache = useCallback((u: User | null) => {
     observeRequestAccount(u?.id ?? null);
     void setBillAccount(u?.id ?? null).catch(() => {});
-    void cancelTomoCheckins().then(() => { if (u) return refreshTomoCheckins(); }).catch(() => {});
+    void cancelTomoCheckins().then(() => { if (u && !u.countrySetupRequired) return refreshTomoCheckins(); }).catch(() => {});
     setUser(u);
     void cacheUser(u);
   }, []);
@@ -306,6 +255,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     trackAuthAttempt({ provider: 'email', flow: 'password', stage: 'credential_exchange' });
     try {
       const { token, refresh_token, user: u } = await authApi.login(email, password);
+      if (typeof u.countrySetupRequired !== 'boolean') throw new ApiError(426, 'Updated account service required');
       trackAuthResult({
         provider: 'email',
         flow: 'password',
@@ -331,24 +281,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       throw error;
     }
-  }, [setUserAndCache]);
-
-  const register = useCallback(async (formData: RegisterFormData) => {
-    addBreadcrumb('auth', 'register: attempt');
-    const payload = buildRegisterPayload(formData);
-    const result = await authApi.register(payload);
-    if (result.verificationRequired === true) return 'verification_required' as const;
-    const { token, refresh_token, user: u } = result;
-    observeRequestAccount(u.id);
-    await secureStorage.setItem('ari_token', token);
-    await adoptSessionIntoSupabase(token, refresh_token);
-    setUserAndCache(u);
-    setUserContext({ id: u.id, email: u.email, name: u.name });
-    identifyUser(u.id, { tier: u.tier ?? 'free', age_group: u.ageGroup });
-    track('register_success');
-    addBreadcrumb('auth', 'register: success');
-    attemptPushRegister();
-    return 'authenticated' as const;
   }, [setUserAndCache]);
 
   const logout = useCallback(async () => {
@@ -390,10 +322,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     u: User,
     provider?: Exclude<AuthMethodProvider, 'email'>,
   ) => {
+    if (typeof u.countrySetupRequired !== 'boolean') throw new ApiError(426, 'Updated account service required');
     setUserAndCache(u);
     setUserContext({ id: u.id, email: u.email, name: u.name });
     identifyUser(u.id, { tier: u.tier ?? 'free', age_group: u.ageGroup });
     if (provider) track('login_success', { provider });
+    if (!u.countrySetupRequired) attemptPushRegister();
+  }, [setUserAndCache]);
+
+  const completeOnboarding = useCallback(async (name: string, country: string) => {
+    const revision = requestSessionRevision();
+    const updated = await authApi.completeOnboarding(name, country);
+    if (revision !== requestSessionRevision() || requestAccountId() !== updated.id) throw new Error('Account changed');
+    setUserAndCache(updated);
     attemptPushRegister();
   }, [setUserAndCache]);
 
@@ -403,7 +344,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [setUserAndCache]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshFromSession, updateProfile }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refreshFromSession, updateProfile, completeOnboarding }}>
       {children}
     </AuthContext.Provider>
   );
