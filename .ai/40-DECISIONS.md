@@ -58,3 +58,20 @@ v2 and staged database migration acceptance precede the matching client rollout.
 Test fixtures must exercise actual ORM types, not replace them: hosted UUID
 receipt serialization failed despite a green type-substituted PostgreSQL proof.
 Never force a runtime or treat local/cloud build success as native acceptance.
+
+
+## 30 November — signed artifacts and immutable goal recovery
+
+Codemagic build-only signing/export is separate from TestFlight submission. Profile
+assignment searches generated ios/*.xcodeproj only, preserving strict failures.
+Record source/artifact hash and resolved fingerprint; a signed build is not native
+acceptance or a store release. Keep platform-specific OTA runtimes distinct.
+
+Goal receipts commit atomically with balances under account/goal locks. Confirm
+historical denomination explicitly; never infer it from current profile currency.
+Clients verify the capability before mutations, persist encrypted owner-bound
+operations and carry the original ID through explicit recovery even after another
+action clears storage. Web Locks protect cross-tab journals; same-origin malicious
+JavaScript remains outside this storage guarantee. Coordinate legacy clients before
+strict server rollout. Server-only RLS receipt tables intentionally have no client
+policy; test setup must not expand service/client privileges to create fixtures.
