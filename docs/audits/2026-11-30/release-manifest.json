@@ -48,7 +48,11 @@
   "ios": {
     "provider": "Codemagic",
     "app": "6a508855952b7fd937e1b647",
-    "build": "not_started_repository_access_pending"
+    "build": "not_started",
+    "github_actor": "dev-pinegrass",
+    "repository_access": "verified_Pinegrass_Ari",
+    "workflow_branch": "codex/ari-ledger-client",
+    "workflow_load": "verified"
   },
   "migrations": [
     {

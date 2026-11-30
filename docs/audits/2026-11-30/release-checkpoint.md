@@ -104,3 +104,17 @@ rows and identities in this isolated branch. No mail or AI request was sent.
 Schema CI46400652642 on e293074 passes all five jobs; application source unchanged.
 
 Backend documentation head0bbe1c399328172680f6daaa67a97359a8b9415a records these results.
+
+
+## Codemagic account reconnection
+
+After the owner explicitly authorized autopilot reconnection, the Pinegrass team
+integration was disconnected from ejjy and connected through the existing signed-in
+dev-pinegrass session. Codemagic confirms GitHub App account(dev-pinegrass).
+Pinegrass/Ari appears in the accessible repository list, and codemagic.yaml from
+codex/ari-ledger-client loads successfully. The repository remained unchanged.
+The Loading branches-labelled icon is refresh; the adjacent branch-name dropdown
+lists the release branches. That control had been misidentified as a stuck selector.
+No new password/key was created or copied, no signing assets changed, and no iOS
+build or TestFlight submission started. The connection blocker is resolved; SMTP,
+native acceptance and coordinated backend/client rollout remain required.

@@ -2,9 +2,11 @@
 
 Ari is free; EN/HI/ES/FR/PT-BR/AR. New Git commits and operations use dev@pinegrass.in
 with gh dev-pinegrass. No public OTA, store submission or production DDL this run.
-Android68 finished (c332d84); Codemagic iOS preparation resumed but repository
-branches do not load and shared integration shows ejjy. Existing signing assets
-and ari_ios variables are present. Owner connection repair and SMTP setup pending.
+Android68 finished (c332d84). User explicitly authorized reconnecting Codemagic
+to dev-pinegrass; the shared team integration now confirms that identity. Ari
+repository access and codemagic.yaml on codex/ari-ledger-client are verified.
+Existing signing assets and ari_ios variables are present. SMTP setup remains
+pending; iOS build/native acceptance has not yet started.
 
 Mobile ledger07ea6da PR12 / backend8595ec1 PR25 are separate coordinated candidates.
 Mobile CI46399581027 passes748 tests and all four jobs. Backend739 tests and all
