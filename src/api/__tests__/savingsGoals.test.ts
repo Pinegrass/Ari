@@ -84,3 +84,14 @@ it('preserves an unreadable journal and conflict receipt instead of silently sta
   await expect(contributeToGoal('goal', 100)).rejects.toThrow('conflict');
   expect(await getPendingGoalContribution()).toMatchObject({ goalId: 'goal', amount: 100 });
 });
+
+it('keeps an explicit recovery operation even after another action acknowledged its journal', async () => {
+  const retry = { goalId: 'goal', amount: 100, operationId: '789abcde-1234-4234-8234-123456789abc' };
+  await contributeToGoal('goal', 100, retry);
+  expect(await getPendingGoalContribution()).toBeNull();
+  await contributeToGoal('goal', 100, retry);
+  const sends = (apiRequest as jest.Mock).mock.calls.filter(([path]) => path.endsWith('/contribute'));
+  expect(sends).toHaveLength(2);
+  expect(JSON.parse(sends[0][1].body).operationId).toBe(retry.operationId);
+  expect(sends[1][1].body).toEqual(sends[0][1].body);
+});

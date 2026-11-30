@@ -185,14 +185,15 @@ export default function SavingsGoalsScreen() {
     setContributeGoal(goal); setContributeAmount(''); haptics.light();
   };
 
-  const submitContribution = async (id: string, amount: number): Promise<void> => {
+  const submitContribution = async (id: string, amount: number, retry?: goalsApi.PendingGoalContribution): Promise<void> => {
     if (contributionInFlight.current) return;
     contributionInFlight.current = true;
     const account = requestAccountId();
     const revision = requestSessionRevision();
     setContributing(true);
     try {
-      await goalsApi.contributeToGoal(id, amount);
+      if (retry) await goalsApi.contributeToGoal(id, amount, retry);
+      else await goalsApi.contributeToGoal(id, amount);
       // A replay returns its original receipt. Reload the current balance so
       // a later contribution or deletion is never overwritten by that snapshot.
       setContributeGoal(null);
@@ -206,7 +207,7 @@ export default function SavingsGoalsScreen() {
           { text: localizeCopy('Cancel'), style: 'cancel' },
           { text: localizeCopy('Retry saved contribution'), onPress: () => {
             if (requestAccountId() === account && requestSessionRevision() === revision) {
-              void submitContribution(pending.goalId, pending.amount);
+              void submitContribution(pending.goalId, pending.amount, pending);
             }
           } },
         ]);

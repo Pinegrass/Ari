@@ -62,12 +62,13 @@ export async function getPendingGoalContribution(): Promise<PendingGoalContribut
 
 /** Persist in the platform vault before the request. Never replay to an old
  * backend that ignores operation IDs, or across an account/session change. */
-export function contributeToGoal(id: string, amount: number): Promise<SavingsGoal> {
+export function contributeToGoal(id: string, amount: number, retry?: PendingGoalContribution): Promise<SavingsGoal> {
   const account = requestAccountId();
   const revision = requestSessionRevision();
   const run = contributionChain.then(async () => {
     active(account, revision);
     if (!Number.isFinite(amount) || amount <= 0) throw new Error('Invalid contribution');
+    if (retry && (parsePending(JSON.stringify(retry)).goalId !== id || retry.amount !== amount)) throw new Error('Saved contribution does not match');
     const contract = await apiRequest<{ contract: string }>('/savings-goals/contribution-contract');
     active(account, revision);
     if (contract.contract !== 'goal-contribution-v1') throw new Error('Contribution service needs an update');
@@ -77,9 +78,9 @@ export function contributeToGoal(id: string, amount: number): Promise<SavingsGoa
     let pending: PendingGoalContribution;
     if (raw) {
       pending = parsePending(raw);
-      if (pending.goalId !== id || pending.amount !== amount) throw new PendingGoalContributionError(pending);
+      if (pending.goalId !== id || pending.amount !== amount || (retry && retry.operationId !== pending.operationId)) throw new PendingGoalContributionError(pending);
     } else {
-      pending = { goalId: id, amount, operationId: Crypto.randomUUID() };
+      pending = retry ?? { goalId: id, amount, operationId: Crypto.randomUUID() };
       const encoded = JSON.stringify(pending);
       await SecureStore.setItemAsync(key, encoded, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
       if (await SecureStore.getItemAsync(key) !== encoded) throw new Error('Contribution could not be saved securely');
