@@ -4,6 +4,22 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "release-acceptance": {
+      "extends": "production",
+      "environment": "production",
+      "distribution": "internal",
+      "channel": "release-acceptance",
+      "android": { "buildType": "apk", "autoIncrement": false },
+      "ios": { "simulator": true, "autoIncrement": false },
+      "env": {
+        "APP_VARIANT": "release-acceptance",
+        "EXPO_PUBLIC_API_URL": "https://ari-release-api-ari-release-staging-2026-11-28.up.railway.app/api",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://fzrlbodokgisxcyblmhm.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ6cmxib2Rva2dpc3hjeWJsbWhtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NTIwODgsImV4cCI6MjExMTQyODA4OH0.rDjmXASOZfaIryL6g6WygpLv-xXeYtXY8WA76VHAgOY",
+        "EXPO_PUBLIC_SENTRY_DSN": "",
+        "EXPO_PUBLIC_PAYWALL_ENABLED": "false"
+      }
+    },
     "internal-release": {
       "extends": "production",
       "environment": "production",
