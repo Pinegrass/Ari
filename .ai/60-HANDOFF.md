@@ -1,36 +1,29 @@
-# Latest checkpoint — SMTP owner login and worldwide candidates
+# Latest checkpoint — Hostinger checked, sign-in choice pending
 
-Read current state and docs/audits/2026-11-30/release-checkpoint.md. Preserve the
-canonical dirty repositories; all commits/gh operations use dev@pinegrass.in.
+Hostinger owner login is complete; no further login request is pending. UI shows
+pinegrass.in Active and no matching email plan. Existing email plan belongs to a
+different domain. No purchase, credential, DNS, enrollment or SMTP configuration
+changed. User objects to SMTP complexity. Async choice asks to retain email signup/
+recovery without a new subscription, or use Google/Apple for new accounts while
+preserving existing accounts. Neither product option has been selected yet.
 
-1. Browser: Hostinger owner login prepared in IAB tab4, email filled from owner's
-   latest chat reply; needs password and any2FA directly in browser. Owner account
-   was supplied explicitly; do not guess accounts or use non-dev GitHub identity.
-   Resend tab3 remains dev@ team with domain limit. No Pro purchase, key creation,
-   domain/DNS/SMTP mutation. Owner asked why SMTP rather than authorizing20USD/mo.
-   Explain confirmation/password-reset delivery, then inspect existing services.
-2. Mobile code31f98f9 PR14 passes769tests/all4 CI46469743902 jobs. Chat tags and
-   speech recognition honor all six languages; English retains country locale.
-   Backend6bbf6df PR27 passes760tests/all5 CI46467692502; docs head5e13172.
-   Web6657140 PR7 remains accepted in CI. Drafts remain unmerged.
-3. Staging53f51e8a pins6bbf6df and passes60 hosted auth/ledger/goal/language/quota
-   checks. Credentials only stdin/memory; scripts verify_hosted_tomo.py and result
-   JSON under D:/Codex/Artifacts/Ari/2026-11-30. Zero aggregate auth/profile/financial/
-   receipts/changes after cleanup. No additional migration or provider AI/mail call.
-4. Android69 FINISHED6533fa3a and iOS7 SUCCESS6b0da88fae3def2365e72de5, both on
-   a4269a1 before chat/voice JS. Android AAB metadata/signature and bundletool validate
-   pass; JDK verifier emits self-signed/manifest-order warnings, Play acceptance not
-   established. Inspect permission rationale (includes SYSTEM_ALERT_WINDOW and old
-   external-storage declarations) before final native promotion. No SMS permission.
-5. iOS latest IPA is Downloads/Ari (2).ipa; SHAe1a1956fc82ede07110483b8b52ff7b61929aa74f4b0ca9dd4d7e9a9fe2d7448.
-   Android AABSHA b30ee221b686189220a62500d611139789a9a6fb547a8a564b7fe11ed231a64d.
-   Exact native auth/storage/reports/RTL/export/deletion acceptance remains; physical
-   personal-phone tests stay paused. No TestFlight upload or store submission.
-6. Store metadata PR15 has six locale drafts, bounded country/finance claims and
-   fresh privacy review notes; old copy archived. Do not auto-submit privacy/age/
-   reviewer attestations or claim fluent review. Current managed mobile checkout
-   is codex/ari-store-metadata, based on coaching branch31f98f9.
-7. After SMTP setup, run config gate before one authorized dev@ delivery test;
-   confirmation stays on. Never auto-confirm public users, force an OTA runtime,
-   expose server receipts to clear RLS INFO notices or replay all-user send jobs.
-   Issue19 closed; issue16 monthly scheduled acceptance pending evidence.
+Google/Apple can avoid Ari-managed recovery mail for provider accounts. Email OTP/
+magic links still require delivery. Do not disable confirmations, auto-confirm public
+users or strand legacy email users. Before provider-first changes, verify explicit
+country onboarding (social profile currently defaults IN), provider reauthentication
+for password-free account deletion, identity linking and actual native OAuth flows.
+
+Latest application/review heads and artifact proof remain in 20-CURRENT-STATE.md
+and docs/audits/2026-11-30/release-checkpoint.md. Mobile31f98f9 PR14, backend6bbf6df
+PR27, web6657140 PR7; staging53f51e8a has60 hosted checks. Android69/iOS7 artifacts
+predate later chat/voice JS. No store/TestFlight/public OTA/production API or DDL
+publication. Physical personal-phone tests remain paused. Retain native acceptance,
+permission review, fluent/store/privacy review and public57 XML/canary gates.
+
+Read-only monthly check: Railway monthly-review-worker is cronReady on deployment
+5dfde2d3-c1a0-4204-a276-c90c901ba3b0 with no recent failures, but no December1 run
+log is available. Clock tool returned November30 19:05UTC (December1 00:35IST),
+before scheduled09IST. Issue16 stays open; issue19 remains closed. No replay.
+Production pending-work list contains six existing web NEEDS_APPROVAL deployments;
+none accepted or modified. Git actor dev-pinegrass verified; use dev@pinegrass.in
+for both author and committer. Preserve dirty canonical repositories.
