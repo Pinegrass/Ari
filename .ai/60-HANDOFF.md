@@ -8,9 +8,13 @@ checks; do not retry rejected disk cleanup or download large native artifacts.
 2. Corrected staging deploymenta488e7eb-b64e-489b-9ca2-1d7e5ac3ae06 passes30 hosted
    checks. Five ledger migrations applied only to staging; final post-hardening
    acceptance again passes30 checks; zero owned fixtures verified. Never deploy f63.
-3. Codemagic browser app6a508855952b7fd937e1b647: existing signing is present;
-   branch selector stuck, shared integration is ejjy. Owner dev@ account repair
-   may require manual handoff. Do not disconnect shared integrations unilaterally.
+3. Codemagic app6a508855952b7fd937e1b647 now uses dev-pinegrass. User explicitly
+   authorized replacing ejjy. Verified Pinegrass/Ari in the repository selector,
+   selected codex/ari-ledger-client and loaded its existing codemagic.yaml.
+   The misleading Loading branches button is refresh; click the adjacent branch
+   name for the actual dropdown. No repository URL, signing secret or native
+   build changed. iOS build/acceptance remains; SMTP and coordinated rollout
+   requirements still apply. Browser app settings is retained as a deliverable.
 4. SMTP owner needs Resend subdomain verification and production Supabase SMTP;
    mirror approved settings securely to staging, configuration-gate first, then
    one controlled authorized dev@ delivery/confirmation. Never auto-confirm.

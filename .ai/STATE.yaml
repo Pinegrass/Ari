@@ -3,7 +3,7 @@ updated_at: '2026-11-30'
 pricing: free
 commit_email: dev@pinegrass.in
 github_actor: dev-pinegrass
-release_status: ledger_hosted_fix_and_ios_access_pending
+release_status: staged_ledger_verified_smtp_and_native_acceptance_pending
 mobile_worldwide_source: 07ea6da1358e27ade90b26067ca3108ac39d71ee
 mobile_worldwide_tests: 748_pass_77_suites_plus7_config_checks
 ota_source: 58657425b14a2201f623e413cfc1bf6d94129ecc
@@ -40,5 +40,5 @@ smtp_delivery: custom_smtp_missing_owner_guidance_requested
 backend_branch_head: 0bbe1c399328172680f6daaa67a97359a8b9415a
 backend_deployed_staging_application: 8595ec120140d1bcdf4f1188c690dccf84b66bf4
 android_build68: ab3b6f9f-b9fd-41b4-8c8d-75be6c781e75_finished
-ios: codemagic_requested_signing_assets_present_github_branch_loading_blocked
+ios: codemagic_dev_pinegrass_connected_ari_workflow_loaded_build_pending
 backend_schema_source: e293074b05c7d9d44bec7e66deed3de9e6929c5e
