@@ -11,6 +11,10 @@ if (process.env.EXPO_PUBLIC_MAESTRO_E2E === '1') {
 }
 
 const platform = process.env.EAS_BUILD_PLATFORM ?? process.env.PINEGRASS_BUILD_PLATFORM;
+if (!['android', 'ios'].includes(platform)) {
+  throw new Error('[release-env] Release platform must be android or ios.');
+}
+const paidPlansEnabled = process.env.EXPO_PUBLIC_PAYWALL_ENABLED === 'true';
 const required = [
   'EXPO_PUBLIC_API_URL',
   'EXPO_PUBLIC_SENTRY_DSN',
@@ -19,10 +23,11 @@ const required = [
   'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID',
 ];
 
-if (platform === 'ios') {
+if (platform === 'ios' && paidPlansEnabled) {
   required.push('EXPO_PUBLIC_REVENUECAT_IOS_API_KEY');
-} else {
-  required.push('EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY', 'GOOGLE_SERVICES_JSON');
+} else if (platform === 'android') {
+  required.push('GOOGLE_SERVICES_JSON');
+  if (paidPlansEnabled) required.push('EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY');
 }
 const missing = required.filter((name) => !process.env[name]?.trim());
 
@@ -36,11 +41,11 @@ for (const name of ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_SUPABASE_URL']) {
   }
 }
 
-if (platform !== 'ios' && !process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY.startsWith('goog_')) {
+if (paidPlansEnabled && platform === 'android' && !process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY.startsWith('goog_')) {
   throw new Error('[release-env] RevenueCat Android key must be a Play public SDK key.');
 }
 
-if (platform === 'ios' && process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY && !process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY.startsWith('appl_')) {
+if (paidPlansEnabled && platform === 'ios' && !process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY.startsWith('appl_')) {
   throw new Error('[release-env] RevenueCat iOS key must be an App Store public SDK key.');
 }
 

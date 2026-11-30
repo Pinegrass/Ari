@@ -31,6 +31,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx jest --ci --coverage --reporters=default
+      - name: Release configuration boundaries
+        run: node --test scripts/__tests__/verify-release-env.test.mjs
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v7

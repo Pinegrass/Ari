@@ -44,7 +44,8 @@
         {
           "supportsRTL": true,
           "supportedLocales": {
-            "android": ["en", "hi", "es", "fr", "pt-BR", "ar"]
+            "android": ["en", "hi", "es", "fr", "pt-BR", "ar"],
+            "ios": ["en", "hi", "es", "fr", "pt-BR", "ar"]
           }
         }
       ],
