@@ -1,28 +1,39 @@
 # Latest checkpoint — 30 November 2026
 
-Read current state and docs/audits/2026-11-30/release-checkpoint.md. Continue cloud
-checks; do not retry rejected disk cleanup or download large native artifacts.
+Read docs/audits/2026-11-30/release-checkpoint.md. New commits/operations use
+dev@pinegrass.in and gh dev-pinegrass. Preserve canonical dirty checkouts.
 
-1. Backend application8595ec1 and schema/reviewe293074 pass all five CI jobs
-   (46399600408/46400652642), including real mobile-store HTTP/PostgreSQL proof.
-2. Corrected staging deploymenta488e7eb-b64e-489b-9ca2-1d7e5ac3ae06 passes30 hosted
-   checks. Five ledger migrations applied only to staging; final post-hardening
-   acceptance again passes30 checks; zero owned fixtures verified. Never deploy f63.
-3. Codemagic app6a508855952b7fd937e1b647 now uses dev-pinegrass. User explicitly
-   authorized replacing ejjy. Verified Pinegrass/Ari in the repository selector,
-   selected codex/ari-ledger-client and loaded its existing codemagic.yaml.
-   The misleading Loading branches button is refresh; click the adjacent branch
-   name for the actual dropdown. No repository URL, signing secret or native
-   build changed. iOS build/acceptance remains; SMTP and coordinated rollout
-   requirements still apply. Browser app settings is retained as a deliverable.
-4. SMTP owner needs Resend subdomain verification and production Supabase SMTP;
-   mirror approved settings securely to staging, configuration-gate first, then
-   one controlled authorized dev@ delivery/confirmation. Never auto-confirm.
-5. New mobile PR12 CI passes; complete native auth/encrypted-storage/report/RTL
-   acceptance and coordinated backend/client rollout. Build68 predates ledger.
-6. Reports OTA remains unpublished and XML-advisory-blocked. Never force runtime.
-   December1 monthly scheduled acceptance cannot be claimed early.
+1. Codemagic iOS signing failure was recursive discovery of a node_modules Xcode
+   project. c61d12b scopes use-profiles to ios/*.xcodeproj, strict errors retained.
+   Build6b0d9d6eae3def2365e72861 SUCCESS; iOS1.3.0(7), IPA and archive exported.
+   Completed GitHub check141990178108 supersedes stale start check141981590658.
+   Artifact metadata/embedded entitlements inspected on Windows, not codesign
+   validation or an install smoke test. No upload workflow was run.
+2. Latest mobile goal source a9612b0 passes757tests and all4 CI46461935915 jobs.
+   Backend ea085cd passes743tests/all5 CI46456365002 jobs, plus actual concurrent PG.
+   Web6657140 passes143tests/7browser checks/types/lint/build/audit0 in
+   CI46461922598. Draft PR13/26/7 are coordinated and unmerged.
+3. Isolated staging now pins backend ea085cd deploymentc0993a5c-d530-42f7-9f3f-9f248ab5c6a0.
+   Both goal migrations applied after five ledger migrations.54 hosted checks pass;
+   zero auth users/profiles/expenses/goals/goal receipts/transaction receipts/changes/
+   identities. Fixture script verify_hosted_goals.py and safe evidence live under
+   D:/Codex/Artifacts/Ari/2026-11-30. Never replay change-feed backfill on live history.
+4. Explicit retry must carry its operation ID even after another tab/action clears
+   shared storage. Web Locks + encrypted IndexedDB; mobile platform SecureStore.
+   UI refresh uses latest goals, not an older receipt. Historical currency is
+   explicit, never inferred. Clients verify contribution-contract before mutation.
+5. Owner configures verified sending-domain SMTP in both Supabase dashboards.
+   Recheck config gate first, then one authorized dev@ delivery/confirmation test.
+   No secrets in chat, no automatic public-user confirmation, preserve root MX.
+6. Current iOS7/Android68 are not latest-goal native acceptance. Continue exact-source
+   auth/storage/reports/Arabic RTL checks, compatible backend/client rollout and
+   store/translation/market review. Keep physical personal-phone tests paused.
+   Do not publish old XML-blocked OTA or force runtime; no public release claimed.
+7. Monthly scheduled acceptance remains December1 at09IST. Daily/outbox OFF.
 
-User chose Codemagic for iOS; physical personal phone stays paused. New commits
-must use dev@pinegrass.in. Preserve canonical dirty repositories. No production
-release can be claimed from staging, local fixtures or old TestFlight builds.
+Disk space was freed externally; last observed C:38GB/D:71GB available. No cleanup
+or deletion performed here. Codemagic build page is retained for the owner.
+
+Issue19 is now CLOSED:48 actual scheduled receipt completions, max gap34.4min;
+read-only readiness46462735202 passes all4 checks. Issue16 remains OPEN for the
+December1 09IST scheduled monthly-review acceptance; no send job was replayed.

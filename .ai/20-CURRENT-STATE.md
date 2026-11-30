@@ -1,21 +1,34 @@
 # Current state — 30 November 2026
 
-Ari is free; EN/HI/ES/FR/PT-BR/AR. New Git commits and operations use dev@pinegrass.in
-with gh dev-pinegrass. No public OTA, store submission or production DDL this run.
-Android68 finished (c332d84). User explicitly authorized reconnecting Codemagic
-to dev-pinegrass; the shared team integration now confirms that identity. Ari
-repository access and codemagic.yaml on codex/ari-ledger-client are verified.
-Existing signing assets and ari_ios variables are present. SMTP setup remains
-pending; iOS build/native acceptance has not yet started.
+Ari stays free; mobile EN/HI/ES/FR/PT-BR/AR. Git author/committer dev@pinegrass.in;
+gh actor dev-pinegrass. Canonical dirty repositories remain preserved. No public
+OTA, TestFlight upload, store submission or production DDL/deployment this phase.
 
-Mobile ledger07ea6da PR12 / backend8595ec1 PR25 are separate coordinated candidates.
-Mobile CI46399581027 passes748 tests and all four jobs. Backend739 tests and all
-five jobs pass in46399600408 and46400652642, including the pinned mobile HTTP/PG
-bridge. Corrected hosted8595ec1 passes30 checks; fifth grant-hardening migration
-applied only to staging. Backend review/schema heade293074. Production unchanged.
+Codemagic dev-pinegrass access and strict signing are fixed. Signed iOS1.3.0(7)
+build6b0d9d6eae3def2365e72861 SUCCESS on c61d12b, completion check141990178108.
+IPA SHA256006688c5a1f3e2722186e1cb3162e4d8fc5f588323eb9ad98c53f874e086c048.
+Main app/ShareExtension identifiers, App Group, associated domain and production
+push entitlements inspected; resolved iOS OTA runtime08fc4be8f77eddc0d66a07dba27981ba926d94a5.
+This predates goal-client changes. Android68/c332d84 predates ledger and goals.
+Neither artifact establishes native acceptance of latest source.
 
-OTA report/auth5865742 stays compatible with public57 runtime84cc2859 and blocked
-by retained XML audit/native canary. Web5611f64 PR6 is unchanged. Backend production
-fdd03c4 unchanged; latest actual readiness46377689066 passes. Monthly acceptance
-December1 at09IST remains future. Confirmation stays enabled; no SMTP configured.
-Full evidence and migration hashes: docs/audits/2026-11-30/release-checkpoint.md.
+Goal candidates: mobile a9612b0 PR13 (757tests/79suites; CI46461935915 all4 pass),
+backend ea085cd PR26 (743tests; CI46456365002 all5 pass), web6657140 PR7
+(143tests/7Chromium checks; CI46461922598 all checks pass).
+Secure owner-bound retries, explicit immutable recovery IDs and historical currency
+confirmation cover both clients. No different currencies are converted or summed.
+
+Staging deployment c0993a5c-d530-42f7-9f3f-9f248ab5c6a0 pins backend ea085cd.
+Seven ledger/goal migrations applied only to staging;54 hosted checks pass, with
+zero owned auth/profile/financial/receipt fixtures after cleanup. Production still
+fdd03c4. Native/browser provider integration and legacy-client rollout remain gates.
+
+Both Supabase projects still lack all six SMTP settings; confirmation stays on.
+Owner needs SMTP setup; no new mail attempted. OTA5865742/PR11 retains exact public57
+runtime84cc2859 and XML-advisory/native-canary blocker. Monthly scheduled acceptance
+December1 at09IST is future. Daily/outbox sends stay off. Financial countries remain
+IN/US/GB/AU; six UI languages do not certify every market. Evidence: release-checkpoint.md.
+
+Issue19 is now CLOSED:48 actual scheduled receipt completions, max gap34.4min;
+read-only readiness46462735202 passes all4 checks. Issue16 remains OPEN for the
+December1 09IST scheduled monthly-review acceptance; no send job was replayed.

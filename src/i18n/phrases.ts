@@ -8,13 +8,14 @@ import fr from './localized/fr.json';
 import ptBR from './localized/pt-BR.json';
 import ar from './localized/ar.json';
 import { syncReviewPhrases } from './syncReviewPhrases';
+import { goalSafetyPhrases } from './goalSafetyPhrases';
 
 const translatedPhrases: Record<string, Record<string, string>> = {
-  es: { ...es, ...syncReviewPhrases.es }, fr: { ...fr, ...syncReviewPhrases.fr },
-  'pt-BR': { ...ptBR, ...syncReviewPhrases['pt-BR'] }, ar: { ...ar, ...syncReviewPhrases.ar },
+  es: { ...es, ...syncReviewPhrases.es, ...goalSafetyPhrases.es }, fr: { ...fr, ...syncReviewPhrases.fr, ...goalSafetyPhrases.fr },
+  'pt-BR': { ...ptBR, ...syncReviewPhrases['pt-BR'], ...goalSafetyPhrases['pt-BR'] }, ar: { ...ar, ...syncReviewPhrases.ar, ...goalSafetyPhrases.ar },
 };
 export const hindiPhrases: Record<string, string> = {
-  ...syncReviewPhrases.hi,
+  ...syncReviewPhrases.hi, ...goalSafetyPhrases.hi,
   "Check your email": "अपना ईमेल देखें",
   "If this address can be registered, check its inbox to verify your email before signing in.": "अगर इस पते से खाता बनाया जा सकता है, तो साइन इन करने से पहले अपना इनबॉक्स खोलकर ईमेल की पुष्टि करें।",
   "Use another email": "दूसरा ईमेल इस्तेमाल करें",
