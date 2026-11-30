@@ -53,6 +53,22 @@ it('requires explicit historical currency confirmation before opening a contribu
   alert.mockRestore();
 });
 
+it('coalesces two taps before React renders the busy state', async () => {
+  (api.getSavingsGoals as jest.Mock).mockResolvedValue([goal]);
+  let finish!: (value: typeof goal) => void;
+  (api.contributeToGoal as jest.Mock).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  const screen = render(<SavingsGoalsScreen />);
+  await waitFor(() => expect(screen.getByLabelText('Add to goal: Holiday')).toBeTruthy());
+  fireEvent.press(screen.getByLabelText('Add to goal: Holiday'));
+  fireEvent.changeText(screen.getByLabelText('Contribution amount'), '50');
+  act(() => {
+    fireEvent.press(screen.getByText('Add Savings'));
+    fireEvent.press(screen.getByText('Add Savings'));
+  });
+  expect(api.contributeToGoal).toHaveBeenCalledTimes(1);
+  await act(async () => { finish(goal); });
+});
+
 it('excludes unconfirmed and different currencies from account totals', async () => {
   (api.getSavingsGoals as jest.Mock).mockResolvedValue([goal,
     { ...goal, id: 'euro', name: 'Euro goal', currency: 'EUR', currentAmount: 50 },

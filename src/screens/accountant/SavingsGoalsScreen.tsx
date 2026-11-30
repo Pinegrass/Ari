@@ -1,5 +1,5 @@
 import {useLanguage as useCopyLanguage} from '../../i18n/LanguageContext';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Modal, TextInput,
   RefreshControl, KeyboardAvoidingView, Platform, Alert, StyleSheet,
@@ -62,6 +62,7 @@ export default function SavingsGoalsScreen() {
   const [contributeGoal, setContributeGoal] = useState<SavingsGoal | null>(null);
   const [contributeAmount, setContributeAmount] = useState('');
   const [contributing, setContributing] = useState(false);
+  const contributionInFlight = useRef(false);
 
   // Delete
   const [deleteTarget, setDeleteTarget] = useState<SavingsGoal | null>(null);
@@ -185,6 +186,8 @@ export default function SavingsGoalsScreen() {
   };
 
   const submitContribution = async (id: string, amount: number): Promise<void> => {
+    if (contributionInFlight.current) return;
+    contributionInFlight.current = true;
     const account = requestAccountId();
     const revision = requestSessionRevision();
     setContributing(true);
@@ -211,6 +214,7 @@ export default function SavingsGoalsScreen() {
         Alert.alert(localizeCopy('Error'), localizeCopy('Could not add contribution. Try again.'));
       }
     } finally {
+      contributionInFlight.current = false;
       if (requestAccountId() === account && requestSessionRevision() === revision) setContributing(false);
     }
   };
