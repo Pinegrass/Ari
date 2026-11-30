@@ -22,6 +22,7 @@ import { useLocale } from '../../hooks/useLocale';
 import { parseAmountInput } from '../../utils/locale';
 import * as goalsApi from '../../api/savingsGoals';
 import type { SavingsGoal } from '../../types';
+import { requestAccountId, requestSessionRevision } from '../../lib/requestSession';
 
 const GOAL_ICONS: { icon: IconName; label: string; color: string }[] = [
   { icon: 'home-cat', label: 'Home', color: '#4ECDC4' },
@@ -93,8 +94,9 @@ export default function SavingsGoalsScreen() {
   // Summary
   const activeGoals = goals.filter(g => !g.isCompleted);
   const completedGoals = goals.filter(g => g.isCompleted);
-  const totalSaved = goals.reduce((s, g) => s + g.currentAmount, 0);
-  const totalTarget = goals.reduce((s, g) => s + g.targetAmount, 0);
+  const confirmedGoals = goals.filter(g => g.currency === locale.currency);
+  const totalSaved = confirmedGoals.reduce((s, g) => s + g.currentAmount, 0);
+  const totalTarget = confirmedGoals.reduce((s, g) => s + g.targetAmount, 0);
   const overallPct = totalTarget > 0 ? Math.round((totalSaved / totalTarget) * 100) : 0;
 
   // --- Add/Edit ---
@@ -158,31 +160,64 @@ export default function SavingsGoalsScreen() {
 
   // --- Contribute ---
   const openContribute = (goal: SavingsGoal) => {
-    setContributeGoal(goal);
-    setContributeAmount('');
-    haptics.light();
+    const account = requestAccountId();
+    const revision = requestSessionRevision();
+    if (goal.currency && goal.currency !== locale.currency) {
+      Alert.alert(localizeCopy('Different currency'), localizeCopy('This goal uses a different currency. Its amounts will not be converted.'));
+      return;
+    }
+    if (!goal.currency) {
+      Alert.alert(localizeCopy('Confirm goal currency'),
+        localizeCopy("Confirm that this goal's existing amounts are in {currency}. Cancel if you are unsure.").replace('{currency}', locale.currency), [
+          { text: localizeCopy('Cancel'), style: 'cancel' },
+          { text: localizeCopy('Confirm'), onPress: () => {
+            if (requestAccountId() !== account || requestSessionRevision() !== revision) return;
+            void goalsApi.confirmGoalCurrency(goal.id, locale.currency).then(confirmed => {
+              if (requestAccountId() !== account || requestSessionRevision() !== revision) return;
+              setGoals(prev => prev.map(g => g.id === confirmed.id ? confirmed : g));
+              setContributeGoal(confirmed); setContributeAmount('');
+            }).catch(() => Alert.alert(localizeCopy('Error'), localizeCopy('Could not confirm this goal currency.')));
+          } },
+        ]);
+      return;
+    }
+    setContributeGoal(goal); setContributeAmount(''); haptics.light();
   };
 
-  const handleContribute = async () => {
-    if (!contributeGoal) return;
-    const amt = parseAmountInput(contributeAmount, locale);
-    if (amt === null) return;
-
+  const submitContribution = async (id: string, amount: number): Promise<void> => {
+    const account = requestAccountId();
+    const revision = requestSessionRevision();
     setContributing(true);
     try {
-      const updated = await goalsApi.contributeToGoal(contributeGoal.id, amt);
-      setGoals(prev => prev.map(g => g.id === updated.id ? updated : g));
-      haptics.success();
-      if (updated.isCompleted) {
-        Alert.alert(localizeCopy('Goal Achieved!'), updated.name);
-      }
+      await goalsApi.contributeToGoal(id, amount);
+      // A replay returns its original receipt. Reload the current balance so
+      // a later contribution or deletion is never overwritten by that snapshot.
       setContributeGoal(null);
-    } catch {
+      haptics.success();
+      await fetchGoals(); // A refresh error offers reload, never another contribution.
+    } catch (failure) {
       haptics.error();
-      Alert.alert(localizeCopy('Error'), localizeCopy('Could not add contribution. Try again.'));
+      if (failure instanceof goalsApi.PendingGoalContributionError) {
+        const pending = failure.pending;
+        Alert.alert(localizeCopy('Previous contribution'), localizeCopy('Retry the saved contribution before starting another.'), [
+          { text: localizeCopy('Cancel'), style: 'cancel' },
+          { text: localizeCopy('Retry saved contribution'), onPress: () => {
+            if (requestAccountId() === account && requestSessionRevision() === revision) {
+              void submitContribution(pending.goalId, pending.amount);
+            }
+          } },
+        ]);
+      } else if (requestAccountId() === account && requestSessionRevision() === revision) {
+        Alert.alert(localizeCopy('Error'), localizeCopy('Could not add contribution. Try again.'));
+      }
     } finally {
-      setContributing(false);
+      if (requestAccountId() === account && requestSessionRevision() === revision) setContributing(false);
     }
+  };
+  const handleContribute = async () => {
+    if (!contributeGoal || contributing) return;
+    const amount = parseAmountInput(contributeAmount, locale);
+    if (amount !== null) await submitContribution(contributeGoal.id, amount);
   };
 
   // --- Delete ---
@@ -206,6 +241,9 @@ export default function SavingsGoalsScreen() {
 
   return (
     <ScreenShell edges={['top']}>
+      {confirmedGoals.length !== goals.length && !loading ? <Text accessibilityRole="alert" style={{ color: color.inkSoft, paddingHorizontal: 20 }}>
+        {localizeCopy('Totals include only goals confirmed in {currency}.').replace('{currency}', locale.currency)}
+      </Text> : null}
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={localizeCopy("Go back")} onPress={() => navigation.goBack()} style={styles.backBtn}>
@@ -455,7 +493,9 @@ function GoalCard({
   completed?: boolean;
 }) {
  const {phrase:localizeCopy}=useCopyLanguage();
-  const { formatAmount } = usePrivacy();
+  const { isPrivate } = usePrivacy();
+  const formatAmount = (amount: number) => isPrivate ? '••••'
+    : `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(amount)} ${goal.currency || localizeCopy('Currency unconfirmed')}`;
   const progressColor = completed
     ? color.forest
     : goal.percentage >= 75 ? color.forest

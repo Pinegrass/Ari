@@ -1,4 +1,7 @@
-import { apiRequest } from './client';
+import { apiRequest, ApiError } from './client';
+import * as SecureStore from 'expo-secure-store';
+import * as Crypto from 'expo-crypto';
+import { requestAccountId, requestSessionRevision } from '../lib/requestSession';
 import type { SavingsGoal } from '../types';
 
 export const getSavingsGoals = () =>
@@ -22,11 +25,85 @@ export const updateSavingsGoal = (id: string, data: Partial<SavingsGoal>) =>
     body: JSON.stringify(data),
   });
 
-export const contributeToGoal = (id: string, amount: number) =>
-  apiRequest<SavingsGoal>(`/savings-goals/${id}/contribute`, {
-    method: 'POST',
-    body: JSON.stringify({ amount }),
+export const confirmGoalCurrency = (id: string, currency: string) =>
+  apiRequest<SavingsGoal>(`/savings-goals/${id}/confirm-currency`, {
+    method: 'POST', body: JSON.stringify({ currency, confirmed: true }),
   });
+
+export type PendingGoalContribution = { goalId: string; amount: number; operationId: string };
+export class PendingGoalContributionError extends Error {
+  constructor(public readonly pending: PendingGoalContribution) {
+    super('Retry the previous contribution before starting another.');
+  }
+}
+let contributionChain: Promise<unknown> = Promise.resolve();
+const pendingKey = (account: string) => `ari_goal_contribution_v2.${account}`;
+const active = (account: string | null, revision: number) => {
+  if (!account || requestAccountId() !== account || requestSessionRevision() !== revision) {
+    throw new Error('Account session changed during contribution');
+  }
+};
+function parsePending(raw: string): PendingGoalContribution {
+  const value = JSON.parse(raw) as PendingGoalContribution;
+  if (typeof value.goalId !== 'string' || !value.goalId || !Number.isFinite(value.amount)
+      || value.amount <= 0 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.operationId)) {
+    throw new Error('Saved contribution needs recovery');
+  }
+  return value;
+}
+export async function getPendingGoalContribution(): Promise<PendingGoalContribution | null> {
+  const account = requestAccountId();
+  const revision = requestSessionRevision();
+  active(account, revision);
+  const raw = await SecureStore.getItemAsync(pendingKey(account!));
+  active(account, revision);
+  return raw ? parsePending(raw) : null;
+}
+
+/** Persist in the platform vault before the request. Never replay to an old
+ * backend that ignores operation IDs, or across an account/session change. */
+export function contributeToGoal(id: string, amount: number): Promise<SavingsGoal> {
+  const account = requestAccountId();
+  const revision = requestSessionRevision();
+  const run = contributionChain.then(async () => {
+    active(account, revision);
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error('Invalid contribution');
+    const contract = await apiRequest<{ contract: string }>('/savings-goals/contribution-contract');
+    active(account, revision);
+    if (contract.contract !== 'goal-contribution-v1') throw new Error('Contribution service needs an update');
+    const key = pendingKey(account!);
+    const raw = await SecureStore.getItemAsync(key);
+    active(account, revision);
+    let pending: PendingGoalContribution;
+    if (raw) {
+      pending = parsePending(raw);
+      if (pending.goalId !== id || pending.amount !== amount) throw new PendingGoalContributionError(pending);
+    } else {
+      pending = { goalId: id, amount, operationId: Crypto.randomUUID() };
+      const encoded = JSON.stringify(pending);
+      await SecureStore.setItemAsync(key, encoded, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+      if (await SecureStore.getItemAsync(key) !== encoded) throw new Error('Contribution could not be saved securely');
+    }
+    active(account, revision);
+    try {
+      const goal = await apiRequest<SavingsGoal>(`/savings-goals/${pending.goalId}/contribute`, {
+        method: 'POST', body: JSON.stringify({ amount: pending.amount, operationId: pending.operationId }),
+      });
+      active(account, revision);
+      await SecureStore.deleteItemAsync(key);
+      active(account, revision);
+      return goal;
+    } catch (error) {
+      if (requestAccountId() === account && requestSessionRevision() === revision
+          && error instanceof ApiError && [400, 404, 428].includes(error.status)) {
+        await SecureStore.deleteItemAsync(key);
+      }
+      throw error;
+    }
+  });
+  contributionChain = run.then(() => undefined, () => undefined);
+  return run;
+}
 
 export const deleteSavingsGoal = (id: string) =>
   apiRequest<{ message: string }>(`/savings-goals/${id}`, {
