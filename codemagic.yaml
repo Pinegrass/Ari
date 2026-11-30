@@ -12,7 +12,7 @@ definitions:
         pnpm install --frozen-lockfile
       elif [ -f package-lock.json ]; then
         echo "=== Detected npm ==="
-        npm ci --legacy-peer-deps
+        npm ci
       else
         echo "=== No lockfile match, falling back to npm install ==="
         npm install
@@ -222,14 +222,15 @@ definitions:
 
   use_profiles: &use_profiles
     name: Use profiles in Xcode project
-    script: xcode-project use-profiles --warn-only
+    script: xcode-project use-profiles
 
   increment_build: &increment_build
     name: Increment build number
     script: |
       #!/usr/bin/env bash
       set -eo pipefail
-      LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_ID" || echo "0")
+      LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_ID")
+      [[ "$LATEST" =~ ^[0-9]+$ ]] || { echo "Could not verify the existing TestFlight build number"; exit 1; }
       NEXT=$((LATEST + 1))
       echo "Latest TestFlight build: $LATEST -> setting: $NEXT"
       cd ios
@@ -280,8 +281,9 @@ workflows:
         APP_ID: "6789322260"
         SENTRY_DISABLE_AUTO_UPLOAD: "true"
         APP_VARIANT: "production"
-        EXPO_UPDATES_CHANNEL: "internal-release"
-      node: 20
+        EXPO_UPDATES_CHANNEL: "production"
+        EXPO_PUBLIC_PAYWALL_ENABLED: "false"
+      node: 22.19.0
       xcode: 26.4
       cocoapods: default
       ios_signing:
@@ -296,6 +298,12 @@ workflows:
         - $HOME/Library/Caches/CocoaPods
     scripts:
       - <<: *install_deps
+      - name: Verify mobile release source
+        script: |
+          npm run typecheck
+          npm test -- --runInBand
+          node --test scripts/__tests__/verify-release-env.test.mjs
+          npm audit --audit-level=high
       - name: Verify production iOS environment
         script: |
           EAS_BUILD_PROFILE=production PINEGRASS_BUILD_PLATFORM=ios node scripts/verify-release-env.mjs
