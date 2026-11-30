@@ -222,7 +222,10 @@ definitions:
 
   use_profiles: &use_profiles
     name: Use profiles in Xcode project
-    script: xcode-project use-profiles
+    script: |
+      # Limit signing to generated app projects. The CLI's repository-wide
+      # default also picks up dependency projects under node_modules.
+      xcode-project use-profiles --project 'ios/*.xcodeproj' --archive-method app-store --code-signing-setup-verbose-logging
 
   increment_build: &increment_build
     name: Increment build number
