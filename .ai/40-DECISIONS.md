@@ -1,4 +1,16 @@
 # Durable Decisions
+
+## 1 December 2026 — Provider signup with legacy access preserved
+
+Owner explicitly selected Google/Apple for new accounts and preservation of existing
+email/password accounts. No new SMTP subscription or disabled email confirmation.
+Provider-only users must explicitly choose their financial country before money
+screens; provider proof for account deletion must belong to the same account and
+reflect a recent OAuth authentication. Existing currency/data are never relabelled.
+Six display languages do not imply financial support beyond the four supported
+countries. Stage additive policy/schema and clients before coordinated production;
+account configuration and exact native/provider acceptance are independent gates.
+Browser access changes retain action-time approval and private credential takeover.
 ## DEC-001 — Independent mobile, web and backend repositories
 Status: ACCEPTED
 Date: unknown

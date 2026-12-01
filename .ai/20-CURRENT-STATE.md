@@ -1,40 +1,95 @@
 # Current release state
 
-Ari stays free. Git author/committer dev@pinegrass.in and gh dev-pinegrass only.
-No public OTA, store upload/submission or production DDL/API deployment this phase.
+Ari stays free. Owner chose Google/Apple for new accounts while preserving existing
+email/password access. No SMTP purchase, DNS or email-confirmation weakening.
+Git author/committer dev@pinegrass.in and GitHub actor dev-pinegrass only.
 
-Latest mobile application31f98f9d0b10bd8a3f4bfde1e32b3dd4b0881369 PR14 extends
-goalPR13:769tests/80suites and all4 CI46469743902 jobs pass (one existing skip).
-Chat and voice now retain EN/HI/ES/FR/PT-BR/AR. Backend6bbf6df30bf6af404aec527bd8749b70ed2ed06b
-PR27 extends goalPR26;760tests/all5 CI46467692502 pass; docs head5e13172. Goal
-context omits unconfirmed denomination amounts and preserves different ISO currencies.
-Free quotas/cost guards remain; quota copy no longer promotes a paid plan.
-Web6657140 PR7 remains143tests/7browser checks/all CI46461922598 pass.
+Mobile provider application da6d5b591123fa352add3c87a836484ac65f1b75 (PR16, base
+codex/ari-store-metadata): provider-first signup, explicit country setup before money
+screens, same-owner provider reauthentication for deletion, native S256 PKCE and
+Apple nonce, six-language copy, Android overlay permission removal. 775 tests/82suites
+(one existing skip); original CI46500493843 all4 pass. Acceptance configuration on
+88c648bf05e657835da9c2bc8e28133fb5e56ae6 adds staging-only APK/simulator artifacts,
+OTA and Sentry disabled, guarded public anon scope,8 release-config checks. Its
+CI46515578653 all4 pass (776 mobile unit tests). Latest local test cleanup changes
+only the Sentry test import; targeted tests/types/lint pass without new warnings.
 
-Staging deployment53f51e8a-5f27-429f-8c35-e5e27fd7c686 pins6bbf6df.60 hosted
-checks pass without email/AI calls; aggregate owned-fixture cleanup is zero.
-Seven prior ledger/goal migrations remain staging-only; no new migration.
+Backend provider application c7f778f7245bfddde39f8d462a22e26fbde9d22c (PR28, base
+codex/ari-coaching-languages): signup hook, country-confirmed contract,428 gate,
+explicit setup, recent verified OAuth proof for deletion, neutral demographics;
+existing password login/deletion preserved. Stage deployment7f240c6b pinsc7f778f.
+Two auth migrations/hook remain STAGING ONLY.71 hosted checks pass; aggregate cleanup
+is zero including the later cloud fixture/transactions/coaching/operation receipts.
+Production API remainsfdd03c4; production hook/schema unchanged.
 
-Android1.3.0(69) build6533fa3a-5d97-478e-8c67-8b51dd8f1c54 FINISHED on a4269a1,
-runtime361b0b2c231df2a48cb3a2be83a989ecd333e553. Signed iOS1.3.0(7) Codemagic
-6b0da88fae3def2365e72de5 SUCCESS on a4269a1, runtime08fc4be8f77eddc0d66a07dba27981ba926d94a5.
-Both contain ledger/goals and predate later chat/voice JS. Metadata/hash evidence
-is under D:/Codex/Artifacts/Ari/2026-11-30; install/native acceptance remains open.
-Android bundletool validation passes; release manifest permission review remains.
+Backend candidate80777620ca4a5a7b6b6e4629961a0499b9869790 adds a December monthly
+provider fix: disable Gemini2.5Flash thinking for bounded structured JSON, reject
+incomplete finish reasons, sanitize provider exceptions.773 full tests pass against
+an isolated current-requirements environment, plus3 later smoke-guard tests; latest
+CI46576946219 all5 pass. docs/monthly-provider-failure-2026-12-01.md records scope.
+The actual scheduled worker completed December1 03:34:30UTC with ok=false/provider
+JSON failures. Original HTTP timeout is avoided; content generation is not accepted.
+Issue16 stays OPEN. No customer-wide diagnostic replay or new sending gate.
 
-Hostinger owner login completed. Read-only UI confirms pinegrass.in Active;
-Emails lists one plan for another domain and no pinegrass.in email plan. No purchase,
-free-plan enrollment, DNS, credential or SMTP mutation. Resend Pro20USD/month remains
-unapproved. Owner requested simpler recovery/removing SMTP; product choice is pending:
-keep email signup/reset with an existing/no-new-subscription sender, or Google/Apple
-for new accounts with safe existing-account access/recovery. Do not disable email
-confirmation or remove legacy accounts. Provider-only changes require explicit
-country onboarding and provider reauthentication for account deletion; current
-social defaults/deletion are not accepted release behavior. Credentials stay out of Git.
+Isolated Railway service ari-report-provider-smoke (4cb1b51a-a27f-41b6-b403-e9855781d276)
+in staging has no DB credentials, domain, schedule or restart. It compares synthetic
+requests only. Latest deploymente0e4005e-9d3e-4030-b933-f2fecde8c76d exits closed with
+provider_key_unavailable_in_smoke_environment: the source-service reference supplied
+no key. Configure its existing Gemini key privately before live provider acceptance.
+Do not replace production keys or infer missing credentials merely from redaction.
+Production monthly worker remains711ed73/5dfde2d3 and google-genai1.2.0. Prepare a
+separate compatible worker hotfix with the SDK pin; do not deploy this entire auth/
+schema branch to it. Keep calendar/lock/cache uniqueness/restartNEVER/no-replay rules.
 
-Six-language store-copy draft PR15 replaces obsolete India-only/blanket compliance
-and on-device-only voice claims; lengths validated, fluent/privacy/contact/market
-review and actual screenshots remain. Financial countries still IN/US/GB/AU.
-Issue19 CLOSED from48 receipt completions/readiness46462735202. Issue16 awaits
-December1 09IST scheduled monthly evidence; no all-user replay. Public57 OTA5865742
-remains XML-advisory/native-canary blocked. Production backend remainsfdd03c4.
+Web b184c74140e35aa30500d089162089ab29900b71 (PR8, basecodex/ari-goal-client):
+provider entry, PKCE callback, explicit country setup and isolated reauthentication.
+146 tests/16files,7 Chromium browser checks, types/lint/build and CI46501348307 pass.
+
+Both production-environment native candidates FINISHED on provider applicationda6d5b5:
+Android1.3.0(70) EAS960ab54b-c0d8-41b7-86ff-5bf1b64c9866, runtime
+b51ca30769bd4406f5350701414f3c48d6a11275, SHA256
+c769d7c8da348cb7f9d3a32b69ebea251e53d18fa1e56b64923657e34ec2beea.
+Bundletool/JAR signature pass; upload certificate unchanged; overlay/SMS permissions
+absent; storage maxSDK32; target36/min24. iOS1.3.0(7) Codemagic6b0dd651ae3def2365e74326,
+runtime72a6087ea4e47d5e5f5954fa9b6e6c9f283d6e6d, SHA256
+a2ffca82eaf1a35d79d8c38f4fa2d77c5f92c793c562eaf60b20e8a33288c79a.
+Archive/export and signed app/share entitlements inspected; Apple sign-in, App Group,
+production push, associated domain present; get-task-allowfalse. No store/TestFlight upload.
+
+Staging APK4a03fcce-99ab-400b-ba4b-668cb9c18920 FINISHED on88c648b,
+runtime99128df428eaacef1be09b5e269982e4100f684d. Production-env attempt02967e77
+failed closed at the staging endpoint guard; preview-env bindings passed. Remote
+Android session01a22fbe-7d1f-7b79-aaa2-81f3a3ca081f exercised six language choices,
+provider entry, existing email login, explicit US/USD setup before Main, Home and
+Settings navigation.35minute session ended04:32:33UTC before report-screen/RTL/export/
+deletion checks. STOPPED verified, local connection credentials reset, owned fixture
+and three synthetic transactions removed; aggregate cleanupzero. Initial CLI23 session
+also stopped after boot/idle mismatch; CLI27.11 succeeded. Personal phones untouched.
+
+Owner APPROVED Apple ServicesIDcom.pinegrass.ari.web linked to Ari appcom.pinegrass.ari,
+with aritomo.in/www.aritomo.in/prod+stage Supabase domains and two exact /auth/v1/callback
+URLs. Save attempted, persistence UNVERIFIED: Apple session expired and reload now
+requires sign-in. Approval remains valid for that exact scope; do not ask again.
+No Ari Sign-in private key created; browser secrets absent in Supabase. Google
+console also needs dev@pinegrass.in password reverification. Request documented
+manual browser takeover before asking for credential entry. No takeover pending yet.
+Real native/browser Google/Apple acceptance still pending. Legacy email reset
+DELIVERY remains UNVERIFIED; do not remove email accounts or auto-confirm public users.
+
+Reports/chat/voice support EN/HI/ES/FR/PT-BR/AR; financial countries remain IN/US/GB/AU.
+Fluent/privacy/contact/store/market acceptance and private backup plus isolated
+recovery remain gates. Legacy weekly/monthly AI context still truncates cents with
+int(), omits goal denominations and calls recorded net a savings rate: fix/verify
+before presenting those generated reports as production-ready. Deterministic recorded
+report engine has separate regression evidence. Cloud native report/RTL/export/
+deletion and actual provider flows remain acceptance work.
+
+Public57 OTA application58657425b14a2201f623e413cfc1bf6d94129ecc retains runtime
+84cc28590bb0a1fffcf4a346d97bd40e18faac45/channelinternal-release. XML audit advisories
+and installed-public-native canary gate remain; no runtime override/public OTA.
+Issue19 remainsclosed from48 receipt completions/readiness46462735202. Daily/outbox
+sending disabled; six pre-existing production web approval deployments untouched.
+No public API/DDL/web/store/OTA promotion in this checkpoint.
+
+Evidence: docs/audits/2026-12-01/provider-native-checkpoint.md, provider-signup doc,
+independent PRs16/28/8 and private D:/Codex/Artifacts/Ari/2026-12-01.
