@@ -139,3 +139,14 @@ npm ls validate the resolved graph; native pins unchanged. Final types/lint/all5
 unit tests pass after resolution. Audit retains only XML and cascading dependents
 (latest1high/51moderate; counts vary with npm metadata). CI46741021989: unit/types/lint PASS, audit FAIL from the retained eight high XML
 advisories. Security gate remains open, never waived. No public OTA or forced runtime.
+
+Patched iOS Codemagic6b0f30297db6af2a27664044 FINISHED. Downloaded
+C:/Users/Augustus Rex/Downloads/Ari (4).ipa, version1.3.0(7), SHA256
+2a00bfa8d8469145a92ad08f9581ce5f682940659db83c55fa068f2f8a92302b,
+runtime6450c23e5c42758e053e02ad198e2c0fabeaa324. Both app/share versions, six app
+languages, embedded profiles/team/expiry and Mach-O signed entitlements inspected:
+Apple Sign-inDefault, group.com.pinegrass.ari, production push, applinks:aritomo.in,
+get-task-allowfalse. Source061f3cc verified in fetch log. This supersedes the earlier
+unsubmitted iOS7 candidate despite the same build number. No TestFlight/store upload
+or native provider/report acceptance. Evidence: private2026-12-02/ios-patched-build-inspection.json.
+Android72f700e05b remained IN_PROGRESS at the last check; staging APK7319a8c5 started.
