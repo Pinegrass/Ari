@@ -1,5 +1,13 @@
 # Latest checkpoint — Native candidates built; provider account actions needed
 
+Latest build-tool candidate d6d5f9029f70c4d0a9932252f5a240c26e07291e pins cross-spawn7.1.0/glob14.0.6. 
+Zero npm vulnerabilities; all4 CI46582098888 pass, including776 tests. 
+Lint uses the same Expo config/existing src scope directly to avoid nested Windows npx launch failure. 
+OTA ac29c45a28b76610ccce6bd7de3ceac5d1b12ff4 passes517 tests/types/lint and haszero critical findings; existing XML findings remain. 
+Package graphs changed AFTER the recorded native artifacts: fresh final build/fingerprint verification is REQUIRED before publication. 
+Never force runtime. 
+Backend docs head4badc84 extends tested8077762; web b184c74 unchanged.
+
 Owner selected provider-first signup with legacy email preserved and APPROVED the
 exact Apple web-auth domains/callbacks. Do not reconfirm that same scope. Save was
 attempted but session expired before persistence verification. Apple tab6 now needs

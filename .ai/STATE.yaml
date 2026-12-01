@@ -69,3 +69,10 @@ financial_countries: IN_US_GB_AU
 languages: en_hi_es_fr_ptBR_ar
 store_metadata_pr: 15
 evidence: docs/audits/2026-12-01/provider-native-checkpoint.md
+mobile_security_candidate: d6d5f9029f70c4d0a9932252f5a240c26e07291e
+mobile_security_ci: 46582098888_all_four_pass
+mobile_npm_audit: zero_vulnerabilities
+ota_toolchain_candidate: ac29c45a28b76610ccce6bd7de3ceac5d1b12ff4
+ota_npm_audit: zero_critical_existing_xml_findings_retained
+native_artifacts_after_toolchain_patch: fresh_final_build_and_fingerprint_verification_required
+backend_docs_head: 4badc848b3d2eab4545218c3fae5082b8c1c222b
