@@ -89,7 +89,6 @@
     "fast-uri": "3.1.5",
     "glob@>=9.0.0 <14.0.6": "14.0.6",
     "cross-spawn": "7.1.0",
-    "minimatch@>=7.0.0 <11.0.1": "11.0.1",
     "js-yaml": "4.3.2",
     "minimatch@3.1.5": {
       "brace-expansion": "1.1.21"
@@ -150,14 +149,17 @@
     "react-native-svg": "15.15.4",
     "react-native-worklets": "0.10.1",
     "react-native": "0.86.3",
-    "node-forge": "1.4.3",
+    "node-forge": "1.4.4",
     "shell-quote": "1.12.0",
     "source-map-js": "1.2.4",
     "@xmldom/xmldom": "0.8.13",
     "browserslist": "4.29.2",
     "compression": "1.8.2",
     "zod@>=4.0.0 <4.6.7": "4.6.7",
-    "@expo/cli": "57.0.34"
+    "@expo/cli": "57.0.34",
+    "minimatch@>=7.0.0 <11.0.8": "11.0.8",
+    "terser@>=5.0.0 <5.51.3": "5.51.3",
+    "ws@>=8.0.0 <8.23.0": "8.23.0"
   },
   "private": true
 }
