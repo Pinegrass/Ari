@@ -50,3 +50,28 @@ deletion and actual provider acceptance, backup/recovery, fluent/privacy/store/
 market gates remain. Four financial countries, six mobile languages. Existing
 email login remains; password-reset delivery is unverified. No SMTP purchase.
 All Git author/committer emails dev@pinegrass.in; GitHub actor dev-pinegrass.
+
+Latest native builds use source061f3cc3b7064ecf08bdbe9068e1c7475754695d (docs after
+code139f58d). Both source heads passed all four mobile CI jobs,776 tests/config8.
+Android1.3.0(72) EASf700e05b-fc3b-4946-b15c-5f956c94f057 is IN_PROGRESS, runtime
+2a73d39ba4daf89c0644aea76a8a7f208b4b8d3a. Staging APK7319a8c5-4376-4df2-b330-09d3e17119fc
+started, runtime509a1457bd81d8efef0f18a328a347d53985c664. Signed build-only iOS
+Codemagic6b0f30297db6af2a27664044 fetched061f3cc (log verified), passed source/audit,
+prebuild/profile assignment and is archiving. Final artifact inspection pending.
+
+Google dev@pinegrass.in password verification is NOW COMPLETE. Direct access to
+Ari project884760562268 is denied (clientauthconfig clients/get/list, project/get,
+verification/get and quota/get missing). My First Project flash-park-509913-p1 is
+accessible but is not the configured client project. Asked owner which account
+owns884760562268. Do not repeat the password request, create replacement clients,
+request broad Firebase Admin or expand IAM without explicit scoped authorization.
+Apple key draft is now at Register with only Sign in with Apple enabled and primary
+Ari47WKL6Q47D.com.pinegrass.ari selected. User must register/download this new private
+credential. No key created by agent. Railway private existing key entry also pending.
+
+OTA final lock source9c1b5058170fb199b570d3aefe69432078c05780 removes stale nested
+minimatch10 and ws8.21 entries left by npm incremental reification. npm install and
+npm ls validate the resolved graph; native pins unchanged. Final types/lint/all517
+unit tests pass after resolution. Audit retains only XML and cascading dependents
+(latest1high/51moderate; counts vary with npm metadata). CI46741021989: unit/types/lint PASS, audit FAIL from the retained eight high XML
+advisories. Security gate remains open, never waived. No public OTA or forced runtime.
