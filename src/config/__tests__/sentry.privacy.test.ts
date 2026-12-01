@@ -11,7 +11,7 @@ it('does not initialize telemetry for isolated acceptance artifacts', () => {
   process.env.EXPO_PUBLIC_SENTRY_DSN = 'https://public@example.test/1';
   try {
     jest.isolateModules(() => {
-      require('../sentry').initSentry();
+      jest.requireActual<typeof import('../sentry')>('../sentry').initSentry();
       expect(jest.requireMock('@sentry/react-native').init).not.toHaveBeenCalled();
     });
   } finally {
