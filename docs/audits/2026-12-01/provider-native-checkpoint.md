@@ -1,11 +1,11 @@
 # Provider signup and native release checkpoint — 1 December 2026
 
-Latest build-tool candidate d6d5f9029f70c4d0a9932252f5a240c26e07291e pins cross-spawn7.1.0/glob14.0.6. 
-Zero npm vulnerabilities; all4 CI46582098888 pass, including776 tests. 
-Lint uses the same Expo config/existing src scope directly to avoid nested Windows npx launch failure. 
-OTA ac29c45a28b76610ccce6bd7de3ceac5d1b12ff4 passes517 tests/types/lint and haszero critical findings; existing XML findings remain. 
-Package graphs changed AFTER the recorded native artifacts: fresh final build/fingerprint verification is REQUIRED before publication. 
-Never force runtime. 
+Latest build-tool candidate d6d5f9029f70c4d0a9932252f5a240c26e07291e pins cross-spawn 7.1.0 and glob 14.0.6.
+Zero npm vulnerabilities; all four CI46582098888 jobs pass, including 776 tests.
+Lint uses the same Expo config/existing src scope directly to avoid nested Windows npx launch failure.
+OTA ac29c45a28b76610ccce6bd7de3ceac5d1b12ff4 passes 517 tests/types/lint and has zero critical findings; existing XML findings remain.
+Package graphs changed AFTER the recorded native artifacts: fresh final build/fingerprint verification is REQUIRED before publication.
+Never force runtime.
 Backend docs head4badc84 extends tested8077762; web b184c74 unchanged.
 
 Provider-first signup and existing email login are implemented in coordinated review
