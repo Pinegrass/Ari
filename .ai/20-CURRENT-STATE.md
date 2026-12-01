@@ -22,11 +22,12 @@ Two auth migrations/hook remain STAGING ONLY.71 hosted checks pass; aggregate cl
 is zero including the later cloud fixture/transactions/coaching/operation receipts.
 Production API remainsfdd03c4; production hook/schema unchanged.
 
-Backend candidate80777620ca4a5a7b6b6e4629961a0499b9869790 adds a December monthly
-provider fix: disable Gemini2.5Flash thinking for bounded structured JSON, reject
-incomplete finish reasons, sanitize provider exceptions.773 full tests pass against
-an isolated current-requirements environment, plus3 later smoke-guard tests; latest
-CI46576946219 all5 pass. docs/monthly-provider-failure-2026-12-01.md records scope.
+Backend candidate7fd2f2bbddf13c296d87b1cdb12e0f9859692c61 includes the structured
+Gemini fix and precise/denominated coaching context. All785 backend tests and all5
+CI46736885022 jobs pass; the ledger job needed one retry after Docker startup timed
+out before assertions. Weekly/monthly/anomaly amounts preserve cents, monthly budget
+windows align, goals need an explicit matching currency and recorded net is not
+called savings. docs/coaching-money-context-2026-12-02.md records backend scope.
 The actual scheduled worker completed December1 03:34:30UTC with ok=false/provider
 JSON failures. Original HTTP timeout is avoided; content generation is not accepted.
 Issue16 stays OPEN. No customer-wide diagnostic replay or new sending gate.
@@ -68,20 +69,19 @@ also stopped after boot/idle mismatch; CLI27.11 succeeded. Personal phones untou
 
 Owner APPROVED Apple ServicesIDcom.pinegrass.ari.web linked to Ari appcom.pinegrass.ari,
 with aritomo.in/www.aritomo.in/prod+stage Supabase domains and two exact /auth/v1/callback
-URLs. Save attempted, persistence UNVERIFIED: Apple session expired and reload now
-requires sign-in. Approval remains valid for that exact scope; do not ask again.
-No Ari Sign-in private key created; browser secrets absent in Supabase. Google
-console also needs dev@pinegrass.in password reverification. Request documented
-manual browser takeover before asking for credential entry. No takeover pending yet.
+URLs. December2 Save succeeded; reopening confirmed enabled and Ari primary app.
+No Ari private Sign-in key exists; browser secret configuration remains pending.
+Google dev@pinegrass.in still needs password verification in tab8; admin account
+lacks project access. Railway smoke deployment is unchanged, no staged key patch.
+Manual takeover is required for private key creation/entry; never expose secrets.
 Real native/browser Google/Apple acceptance still pending. Legacy email reset
 DELIVERY remains UNVERIFIED; do not remove email accounts or auto-confirm public users.
 
 Reports/chat/voice support EN/HI/ES/FR/PT-BR/AR; financial countries remain IN/US/GB/AU.
 Fluent/privacy/contact/store/market acceptance and private backup plus isolated
-recovery remain gates. Legacy weekly/monthly AI context still truncates cents with
-int(), omits goal denominations and calls recorded net a savings rate: fix/verify
-before presenting those generated reports as production-ready. Deterministic recorded
-report engine has separate regression evidence. Cloud native report/RTL/export/
+recovery remain gates. Legacy weekly/monthly/anomaly context money gaps are fixed
+and verified in backend7fd2f2b, not yet deployed. Deterministic recorded report
+engine retains separate regression evidence. Cloud native report/RTL/export/
 deletion and actual provider flows remain acceptance work.
 
 Public57 OTA application58657425b14a2201f623e413cfc1bf6d94129ecc retains runtime
@@ -94,12 +94,23 @@ No public API/DDL/web/store/OTA promotion in this checkpoint.
 Evidence: docs/audits/2026-12-01/provider-native-checkpoint.md, provider-signup doc,
 independent PRs16/28/8 and private D:/Codex/Artifacts/Ari/2026-12-01.
 
-## Final build-tool security checkpoint
+## December 2 dependency and build checkpoint
 
-Latest build-tool candidate d6d5f9029f70c4d0a9932252f5a240c26e07291e pins cross-spawn 7.1.0 and glob 14.0.6.
-Zero npm vulnerabilities; all four CI46582098888 jobs pass, including 776 tests.
-Lint uses the same Expo config/existing src scope directly to avoid nested Windows npx launch failure.
-OTA ac29c45a28b76610ccce6bd7de3ceac5d1b12ff4 passes 517 tests/types/lint and has zero critical findings; existing XML findings remain.
-Package graphs changed AFTER the recorded native artifacts: fresh final build/fingerprint verification is REQUIRED before publication.
-Never force runtime.
-Backend docs head4badc84 extends tested8077762; web b184c74 unchanged.
+Main security source139f58d2b57c5c86d99d627d7af685ee7631a1d0 additionally patches
+minimatch11.0.8, node-forge1.4.4 and terser5.51.3 after newly updated advisories.
+Current npm audit is zero. Types/lint and8 release-config tests pass. The full
+local suite passed775 tests with1 existing skip and1 UI timeout under parallel
+load; the four-test affected file then passed in isolation without code changes.
+CI46739193369 all four jobs pass against this patch, including the full unit suite.
+
+OTA security source8890d496cb21a96954f939c2e5c9573ad31ee2f5 applies those patches
+plus scoped ws8.23.0; all517 post-ws tests pass. Existing XML audit
+findings and public-native canary/runtime gates remain. Never force a runtime.
+
+iOS Codemagic6b0f2c967db6af2a27663e95 fetcheda3817b4 and failed its npm audit before
+prebuild/signing. Android71 EAS673978a1 and staging APKa9fa2430 were canceled as
+superseded candidates. Fresh builds on the new patched graph must be recorded;
+old71 runtime2a73d39 is not final acceptance. No uploads/publication.
+
+Backend7fd2f2b all785 tests/all5 CI46736885022 pass; web b184c74 unchanged.
+Latest evidence: docs/audits/2026-12-02/release-checkpoint.md.
