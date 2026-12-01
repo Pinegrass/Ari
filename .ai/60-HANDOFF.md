@@ -36,3 +36,9 @@ register/download .p8 privately. Railway tab7 is the isolated smoke Variables pa
 working existing Gemini key must be entered there, not chat. Request documented
 manual takeover. Google owner question remains pending. Final OTA lock9c1b505 has
 valid npm ls graph, types/lint/517 tests pass; CI46741021989 unit/types/lint pass; XML audit fails (eight high advisories).
+
+New iOS build6b0f3029 FINISHED; signed1.3.0(7) artifact is Downloads/Ari (4).ipa,
+SHA2a00bfa8d8469145a92ad08f9581ce5f682940659db83c55fa068f2f8a92302b,
+runtime6450c23e5c42758e053e02ad198e2c0fabeaa324. App/share profiles/entitlements and
+six languages inspected. Supersedes old iOS7 artifact; never upload the old file.
+No TestFlight/store submission. Android72f700e05b still building; verify on resume.
