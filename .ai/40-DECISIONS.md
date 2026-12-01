@@ -87,3 +87,13 @@ action clears storage. Web Locks protect cross-tab journals; same-origin malicio
 JavaScript remains outside this storage guarantee. Coordinate legacy clients before
 strict server rollout. Server-only RLS receipt tables intentionally have no client
 policy; test setup must not expand service/client privileges to create fixtures.
+
+
+## December 2 — recorded-money coaching boundaries
+
+Aggregate currency values before JSON conversion, preserving minor units. Compare
+budgets over their actual calendar period. Recorded income minus expenses is a
+recorded net, with unknown actual savings, balance and coverage. Rates without
+positive recorded income remain null. Unknown/different goal currencies supply
+names only, not inferred or converted comparable amounts. These rules apply to
+legacy AI context as well as the deterministic report engine.
