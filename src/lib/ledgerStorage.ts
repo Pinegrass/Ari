@@ -97,7 +97,11 @@ async function encrypt<T>(account: string | null, snapshot: LedgerSnapshot<T>, c
 
 async function decrypt<T>(account: string | null, ciphertext: string): Promise<LedgerSnapshot<T>> {
   const key = await encryptionKey(account, false);
-  const sealed = Crypto.AESSealedData.fromCombined(ciphertext);
+  // Android's fromCombined bridge requires Uint8Array even though BinaryInput
+  // also permits Base64 strings on iOS/web. Keep the stored format unchanged.
+  const binary = atob(ciphertext);
+  const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+  const sealed = Crypto.AESSealedData.fromCombined(bytes);
   const plaintext = await Crypto.aesDecryptAsync(sealed, key, {
     output: 'bytes', additionalData: new TextEncoder().encode(owner(account)),
   });

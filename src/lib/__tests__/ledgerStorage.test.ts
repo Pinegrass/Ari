@@ -58,6 +58,15 @@ it('keeps the previous rows and cursor when a commit is interrupted', async () =
   expect(await ledgerStorage.read('alice')).toEqual(snapshot('two', 2));
 });
 
+it('reads an existing Base64 snapshot through the Android bytes-only bridge', async () => {
+  const value = { rows: [{ ...row('café'), description: 'إيجار 🏠 हिन्दी' }],
+    meta: { seeded: true, changeCursor: 3 } };
+  await ledgerStorage.write('alice', value);
+  const dataName = Object.keys(mockData).find(key => key.includes('.data.'))!;
+  expect(typeof mockData[dataName]).toBe('string');
+  expect(await ledgerStorage.read('alice')).toEqual(value);
+});
+
 it('migrates only owner-verified plaintext and deletes it after encrypted readback', async () => {
   mockData['ari_txn_store_v1:alice'] = JSON.stringify([row('legacy')]);
   mockData['ari_txn_store_meta_v1:alice'] = JSON.stringify({ seeded: true, changeCursor: 7 });
