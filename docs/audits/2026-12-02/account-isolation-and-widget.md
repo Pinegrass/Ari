@@ -47,8 +47,8 @@ adds budgets to Home load/pull refresh and routes overall saves/clears through
 context. Two regressions cover initial load/refresh and saved/cleared widget state.
 All4CI46876748853 pass:825 tests/84 suites plus1 skip, types/lint/audit/config checks.
 Eleven focused DataContext cases/types/targeted lint pass locally.
-Exact-source APK6b549a29-5eef-4b10-ae09-efbe19959964 building; final native budget/count
-verification remains pending.
+Exact-source APK6b549a29-5eef-4b10-ae09-efbe19959964 FINISHED. Final native budget/count
+verification passed; see the exact-source follow-up below.
 
 ## Cleanup and scope
 
@@ -61,3 +61,28 @@ Six-language signup chooser visible; report API language compatibility uses the
 mobile mapping (Hindiâ†’hi, othersâ†’en). Sixteen API owner/currency/period checks pass.
 This does not certify fluent translations or provider login. Google/Apple flows,
 latest iOS native and Play-signed OAuth remain unverified. No publication performed.
+
+## Exact-source follow-up accepted
+
+APK6b549a29 on58a2053:61570430 bytes, SHA256
+47864b5dd7847eac42a1d3bce23438551bbc9ec0638a3149c4c9909822e60e06,
+runtimec78b062edb09ed750adb42851ac3e5690e8ba2f5. ZIP integrity andx86_64-only
+libraries verified. Decoded manifest confirms packagecom.pinegrass.ari,
+version1.3.0(72), OTA disabled and no overlay permission. apkanalyzer prints an
+unescaped JSON metadata attribute, so literal metadata checks were used rather
+than treating its output as well-formed XML.
+
+Fresh owned US/USD identity had one21.45 expense onDecember2, overall budget200,
+suppressed alerts. Home login hydrated the budget without opening Budget Planner.
+Launcher screenshot and accessibility tree show21.45/200; progress matches the ratio.
+Planner edit300 immediately updates launcher to21.45/300. Clear removes denominator
+and progress fill. Neutral weekly label reads Entries:1 · Days with activity:1.
+Home Monthly shortcut selectsDecember1–2 and back returnsHome. Private mode masks
+report and launcher amounts including accessibility text.
+
+Password-confirmed native deletion returned Account Deleted then signed-out welcome.
+Independent Admin404/45 scoped owner columns all0. Credential file removed.
+Session01a236a7-f77b-7108-8469-74f8da7e6793 STOPPED verified, connection reset.
+No canary fixture/session remains. Private widget-native-events.jsonl, screenshots,
+APK/manifest/hash/cleanup receipts retained outsideGit. Actual provider and latest
+iOS checks remain separate gates; this acceptance APK is not a store artifact.

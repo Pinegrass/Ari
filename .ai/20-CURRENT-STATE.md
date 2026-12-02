@@ -30,12 +30,30 @@ Canary found missing widget budget because Home never hydrated context budgets;
 planner overall edits bypassed context. Source58a2053 fixes both. It also includes
 earlier current-owner/current-month overall budget selection, no category double
 count, accessible masked widget text, strict widget/bill erasure failures and
-six-language neutral report entry/day labels. New exact-source staging APK
-6b549a29-5eef-4b10-ae09-efbe19959964 is building; budget/count native acceptance pending.
+six-language neutral report entry/day labels. Exact-source staging APK
+6b549a29-5eef-4b10-ae09-efbe19959964 FINISHED and native budget/count acceptance PASSED.
+Home login populated widget21.45/200 without entering Budget Planner. Changing
+overall limit to300 immediately changed launcher accessibility to21.45/300;
+clearing removed the denominator and progress fill. Weekly label reads
+Entries:1 · Days with activity:1. Home Monthly shortcut selects the correct month;
+back returns Home. Private mode masks report/widget accessibility amounts.
+Final password-confirmed deletion returned signed-out welcome; Admin404 and45
+scoped counts zero. Session01a236a7-f77b-7108-8469-74f8da7e6793 STOPPED verified,
+credential file removed and connection reset. No canary account/session remains.
+APK61570430 bytes, SHA25647864b5dd7847eac42a1d3bce23438551bbc9ec0638a3149c4c9909822e60e06,
+runtimec78b062edb09ed750adb42851ac3e5690e8ba2f5. Manifest version1.3.0(72), OTA off,
+no overlay permission; ZIP integrity and x86_64-only native libraries verified.
 Staging acceptance profile uses x86_64 only, guarded staging bindings, OTA/Sentry off.
 Do not submit acceptance APKs or historical pre-fix Android72/iOS7 archives.
 
 ## Other prepared sources
+
+Mobile checkout: C:/Users/Augustus Rex/.codex/worktrees/ari-global-android/Ari.
+Backend checkout: D:/Codex/Worktrees/ari-backend-p0-review; web checkout:
+D:/Codex/Worktrees/ari-web-auth-review. Public57 checkout:
+C:/Users/Augustus Rex/.codex/worktrees/ari-reports-ota-v57/Ari. Isolated worker:
+C:/Users/Augustus Rex/.codex/worktrees/ari-monthly-worker-fix/ari-backend-p0-review.
+These repositories have independent Git histories; preserve unrelated canonical work.
 
 - Backend7fd2f2bbddf13c296d87b1cdb12e0f9859692c61 / PR28:
   785 tests/all5CI46736885022 pass, not deployed.
