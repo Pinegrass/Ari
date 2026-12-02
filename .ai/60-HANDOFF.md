@@ -1,24 +1,49 @@
-# Android acceptance passed; continue provider and iOS gates
+# Android73 inspected; finish private sign-in and iOS checks
 
-Read20-CURRENT-STATE.md and docs/audits/2026-12-02/account-isolation-and-widget.md.
-Mobile58a2053 / all4CI46876748853 pass,825 tests. Staging x86_64 APK
-6b549a29-5eef-4b10-ae09-efbe19959964 FINISHED and native accepted: Home widget200,
-save300 and clear propagation; privacy accessibility; neutral count label;
-Home Monthly/back navigation; password-confirmed deletion. Admin404/45 counts0.
-Session01a236a7 STOPPED, fixture credentials removed, dotenv reset. Prior01a23663
-also STOPPED with both A/B erased. No canary account/session remains active.
-APK SHA25647864b5dd7847eac42a1d3bce23438551bbc9ec0638a3149c4c9909822e60e06,
-runtimec78b062edb09ed750adb42851ac3e5690e8ba2f5,61570430bytes, OTA off, version72.
+MobilePR16 MERGED3970b61 into codex/ari-store-metadata. Tree matches accepted
+d78bd08/application58a2053;825 tests/all4CI passed. Reused mobile worktree at
+C:/Users/Augustus Rex/.codex/worktrees/ari-global-android/Ari, now codex/ari-launch-dec03.
+No product source change. New agent commits must use dev@pinegrass.in for both identities.
 
-Apple manual takeover STILL pending; no CUA until user explicitly returns.
-User must privately paste derived secret and Save BOTH Supabase projects.
-Public authorize checks still400/missing OAuth secret for both. Secret outsideGit
-at D:/Codex/Secrets/Ari/apple-oauth/apple-client-secret.txt; expiresMay31,2027.
-Google dev account lacks project884760562268 access. No newGemini key needed.
+Production Android1.3.0(73), EASac78dff3-214c-45ef-b47d-ae85afedf5e5 FINISHED.
+AAB88836621 bytes/SHA25677b8f1e94f6e6082cfcc9946e7b48659a7cd0c7e10a25be42bc1faad25a1536f,
+runtimeb57bf2f555828903246a01d8177ab9bbe7476b30. bundletool/JAR signature pass,
+upload cert matches72, all4ABIs/min24/target36, overlay/SMS absent. Production
+API/Supabase/public-anon bindings verified, staging/service-role absent, OTA production
+enabled. Google Web client matches public OAuth redirect. No store upload or real
+Play-signed provider acceptance. Private AAB/receipts under Dec3 artifacts.
 
-No production/store/TestFlight/OTA publication. Public57 fingerprint mismatch:
-new native required. iOS historical source061 archive is not final. Provider,
-Play-signed OAuth, final iOS native, fluent/legal/country/store and pilot gates remain.
-WorkerPR29 runtime37a08b0 is worker-only pinned711 baseline; never deploy as API,
-no customer batch replay. Issue16OPEN,19CLOSED. BillingExpo/GitHub resolved.
-Git author+committerdev@pinegrass.in / GitHubdev-pinegrass.
+Codemagic signed BUILD-ONLY6b1067ad7db6af2a2766c32c started from
+codex/ari-store-metadata, ari-ios-build-only/macOSM2, SSH/priority overrides off.
+UI reached Preparing build machine/Fetching app sources; terminal result, exact
+archive/version/source/signature/runtime/native acceptance still UNVERIFIED.
+Live URL:https://codemagic.io/app/6a508855952b7fd937e1b647/build/6b1067ad7db6af2a2766c32c
+No TestFlight/App Store upload requested.
+
+Browser manual takeover is ACTIVE: NO CUA until user explicitly returns control.
+User returned once, then both Apple forms were prepared again with Client IDs
+com.pinegrass.ari.web,com.pinegrass.ari. Secrets missing; no agent Save.
+Productiontab13/stagingtab11. Existing secret outsideGit:
+D:/Codex/Secrets/Ari/apple-oauth/apple-client-secret.txt, expires2027-05-31T09:27:10Z.
+Owner must privately paste and Save BOTH. New takeover on production tab; user
+said help needed. Offered direct local-file Ctrl+A/Ctrl+C instead of PowerShell
+and asked which step is blocking; no answer yet. Do not expose secret or password.
+Googledev project access denied. Existing admin account is at Verify that it's you;
+private login must be completed by owner. Admin tab14. Actual provider flow pending.
+Codemagic tab15 marked deliverable; bindings in cua_repl releaseBrowser/appleProdTab/
+appleStageTab/adminCloudTab/codemagicReleaseTab. Use current inventory if stale.
+
+Backend7fd2f2b now STAGING SUCCESS, deployment8ed3715d-7de2-45e4-a096-2d84ec19f7ee,
+health200/exactSHA.71 hosted auth/ledger/goal/coaching/deletion checks pass.
+A stale November fixture expectation was corrected to December; both identities
+have0 rows across45 owner columns each. No email/provider AI/push. Backend docs
+ccbc1ee/PR28, runtime pinned7fd. Production remainsfdd03c4; schema/hook unchanged.
+Coordinate compatible clients before strict goal/ledger API rollout (legacy428).
+
+All prior Android canaries STOPPED/fixture credentials removed; no new emulator.
+No public store/TestFlight/OTA or production API/schema/web/worker promotion.
+Public57 fingerprint mismatch: do not override runtime. Four financial countries,
+six UI languages; fluent/legal/store/market/application-recovery/pilot gates remain.
+WorkerPR29 runtime37a08b0 is old711 worker-only baseline; never deploy as API.
+MobilePR16 merged; backend issue16 is a separate still-open item.19 CLOSED.
+Current record:docs/audits/2026-12-03/release-preparation.md.

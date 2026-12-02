@@ -1,4 +1,4 @@
-# Current release state â€” 2 December 2026
+# Current release state — 3 December 2026 IST
 
 Ari remains free. New accounts use Google/Apple; existing email accounts remain supported.
 Use dev@pinegrass.in for Git author and committer, and dev-pinegrass for GitHub.
@@ -6,7 +6,9 @@ D:/Codex is the primary local root. Reuse these existing managed worktrees.
 
 ## Mobile and native evidence
 
-Latest application source: 58a2053d4203aad1319b8567bfceda3e6e27161d, PR16.
+Application baseline: 58a2053d4203aad1319b8567bfceda3e6e27161d. MobilePR16 MERGED
+as3970b61b6b06ba269f6fe00195a2e20c0105ba8e into codex/ari-store-metadata; tree matches
+accepted d78bd08 exactly. Current mobile managed checkout branchcodex/ari-launch-dec03.
 All four CI46876748853 jobs pass: 825 tests/84 suites plus one existing skip,
 types, lint, dependency audit and release configuration checks. Eleven focused
 DataContext tests pass locally. Prior source8cd2992 passed823 tests/all4CI46870814643.
@@ -48,6 +50,19 @@ Do not submit acceptance APKs or historical pre-fix Android72/iOS7 archives.
 
 ## Other prepared sources
 
+**December3 production builds:** Android1.3.0(73), EASac78dff3-214c-45ef-b47d-ae85afedf5e5,
+FINISHED from merged3970b61 with production configuration and inspected. AAB88836621bytes,
+SHA25677b8f1e94f6e6082cfcc9946e7b48659a7cd0c7e10a25be42bc1faad25a1536f,
+runtimeb57bf2f555828903246a01d8177ab9bbe7476b30. bundletool/JAR signature pass,
+upload certificate matches72; fourABIs, min24/target36, no overlay/SMS. Production
+API/Supabase/anon-scope verified, staging/service-role absent; OTA production enabled.
+Google Web client matches public production OAuth redirect. Actual provider/Play
+signing acceptance and store submission remain open. Codemagic signed
+build-only6b1067ad7db6af2a2766c32c started from codex/ari-store-metadata using
+ari-ios-build-only/macOSM2, SSH/priority overrides off. No upload requested.
+Latest iOS artifact/hash/signature/native/provider acceptance still pending.
+Detailed record: docs/audits/2026-12-03/release-preparation.md.
+
 Mobile checkout: C:/Users/Augustus Rex/.codex/worktrees/ari-global-android/Ari.
 Backend checkout: D:/Codex/Worktrees/ari-backend-p0-review; web checkout:
 D:/Codex/Worktrees/ari-web-auth-review. Public57 checkout:
@@ -56,7 +71,10 @@ C:/Users/Augustus Rex/.codex/worktrees/ari-monthly-worker-fix/ari-backend-p0-rev
 These repositories have independent Git histories; preserve unrelated canonical work.
 
 - Backend7fd2f2bbddf13c296d87b1cdb12e0f9859692c61 / PR28:
-  785 tests/all5CI46736885022 pass, not deployed.
+  785 tests/all5CI46736885022 pass. Staging-only source-pin deployment
+  8ed3715d-7de2-45e4-a096-2d84ec19f7ee SUCCESS; health200 exactSHA,71 hosted checks
+  pass, both fixture identities0 rows/45 owner columns each. Backend docsccbc1ee;
+  production unchanged. No schema/auth/entrypoint delta from prior stagingc7f778f.
 - Webb184c74140e35aa30500d089162089ab29900b71 / PR8:
   146 unit/7 Chromium/CI46501348307 pass, production flow unverified.
 - Isolated worker runtime37a08b04540589452bd794f9f3679f2109fea73c / draftPR29,
@@ -81,10 +99,14 @@ Rotate before expiry. Supabase prod/stage forms prepared with
 com.pinegrass.ari.web first, com.pinegrass.ari second. Secret paste/Save by user
 is STILL PENDING. Public authorize checks for BOTH projects return400:
 Unsupported provider: missing OAuth secret. No credential content printed.
-Manual browser takeover remains pending: NO CUA calls until user returns control.
-Autopilot alone did not confirm saving or returning control. Async status asked.
+User returned control onDecember3; both forms reopened and Client IDs prepared
+again, no Save by agent. A new credential takeover is pending: NO CUA calls until
+user explicitly returns. User needs help with the private step; supplied local
+secret-file Ctrl+A/Ctrl+C guidance, then paste/Save both. Async clarification pending.
 
 Google dev account verified but lacks project884760562268/ari-app-db12a access.
+Existing admin@pinegrass.in account reached Verify that it's you; user verification
+is pending. No IAM grant, access-request message or password entry by agent.
 Owner access and Play App Signing certificate binding still need verification.
 Actual fresh/returning native/browser Google and Apple flows, provider deletion,
 legacy password-reset delivery, final iOS source/signing/native acceptance,
@@ -94,10 +116,13 @@ Report API currently acceptsEN/HI; other UI locales map toEN API and localize UI
 client-side. Six-language fluent backend prose is not proven.
 
 Production APIfdd03c4db0871521335c04a24d2c65e76f50f97b and staging
-c7f778f7245bfddde39f8d462a22e26fbde9d22c unchanged. Signup hook/migrations remain
+7fd2f2bbddf13c296d87b1cdb12e0f9859692c61. Signup hook/migrations remain
 staging-only onfzrlbodokgisxcyblmhm; production schema/hook unchanged.
 Daily/outbox sending remains disabled. No production API/web/worker/schema,
 store/TestFlight or OTA publication. Expo/GitHub billing resolved; CI exercised.
+Keep strict goal/ledger rollout coordinated with available compatible clients:
+legacy unversioned goal contributions receive428. MobilePR16 merged; backend issue16
+is a separate still-open item, not evidence against the mobile merge.
 
 Fresh read-only logical production recovery:60 scoped table counts match on
 isolatedPG17, public invalid indexes/unvalidated constraints0,23.88seconds.
@@ -105,5 +130,6 @@ Temporary container/volume removed. Storage objects0. This is not running-app
 auth/PITR/role-ACL/off-site/provider recovery proof.
 See docs/audits/2026-12-02/production-logical-recovery.md.
 
-Latest detailed evidence: docs/audits/2026-12-02/account-isolation-and-widget.md.
+Native evidence: docs/audits/2026-12-02/account-isolation-and-widget.md.
+Current builds/rollout: docs/audits/2026-12-03/release-preparation.md.
 Private artifacts remain outsideGit under D:/Codex/Artifacts/Ari/2026-12-02.

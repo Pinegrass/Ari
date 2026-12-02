@@ -1,7 +1,8 @@
-# Ari release checklist â€” 2 December 2026
+# Ari release checklist — 3 December 2026 IST
 
 Read [.ai/20-CURRENT-STATE.md](.ai/20-CURRENT-STATE.md) and the
 [latest native audit](docs/audits/2026-12-02/account-isolation-and-widget.md).
+Build and rollout evidence: [December3 preparation](docs/audits/2026-12-03/release-preparation.md).
 The prior checklist is archived under .ai/archive/2026-12-02-before-two-account-canary.
 Ari remains free. GitHub/Expo billing is resolved.
 
@@ -13,7 +14,7 @@ Ari remains free. GitHub/Expo billing is resolved.
 - [x] Both disposable accounts Admin404/45 scoped columns zero each; prior cloud session stopped.
 - [x] Widget budget hydration and planner save/clear wiring fixed, regression tests pass.
 - [x] Exact-source APK6b549a29: Home budget200/save300/clear, masked accessibility, report label and Monthly/back navigation pass. Final fixture Admin404/45 counts0; session stopped.
-- [x] Backend7fd2f2b:785 tests/all5CI46736885022 pass; deployment separate.
+- [x] Backend7fd2f2b:785 tests/all5CI46736885022 pass; staging deployment8ed3715d SUCCESS/71 hosted checks/45-column fixture cleanup0. Production rollout separate.
 - [x] Webb184c74:146 unit/7 Chromium/CI46501348307 pass; production acceptance separate.
 - [x] Production logical backup/isolatedPG17 restore:60 table counts match; temporary resources removed.
 - [ ] Running-application recovery, off-site/PITR and provider recovery evidence.
@@ -34,6 +35,7 @@ Ari remains free. GitHub/Expo billing is resolved.
 
 ## Native, stores and countries
 
+- [x] Production Android1.3.0(73), EASac78dff3 FINISHED; bundle validation/signature/upload certificate/four ABIs/production bindings/OTA runtime inspected. Not submitted.
 - [ ] Final-source signed Android/iOS artifacts, provider callbacks and platform acceptance.
 - [ ] Play-signed install OAuth; accepted iOS native/export/import/notification/privacy checks.
 - [ ] Fluent review of EN/HI/ES/FR/PT-BR/AR app/coaching/store text and Arabic RTL.
