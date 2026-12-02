@@ -22,6 +22,8 @@ import { requestAccountId, requestSessionRevision } from '../lib/requestSession'
 import { flushPending as engineFlush, startAutoFlush } from '../lib/syncEngine';
 import { checkAndGenerateDue } from '../lib/recurringEngine';
 import { refreshAriWidget } from '../widgets/updateWidget';
+import { usePrivacy } from './PrivacyContext';
+import { useLanguage } from '../i18n/LanguageContext';
 import { track, bucketAmount } from '../lib/analytics';
 import { addBreadcrumb } from '../config/sentry';
 import { useAuth } from './AuthContext';
@@ -147,12 +149,22 @@ function normalizeNudge(data: Nudge): Nudge {
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  // Remount before rendering another owner's screens; an effect-based reset
+  // would allow one paint of the previous owner's financial state.
+  return <AccountDataProvider key={user?.id ?? '__signed_out__'}>{children}</AccountDataProvider>;
+}
+
+function AccountDataProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const { isPrivate } = usePrivacy();
+  const { language } = useLanguage();
   const { fetchWithCache } = useOfflineCache();
   const pullBusy = useRef(false);
   const continuationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fetchTransactionsRef = useRef<() => Promise<void>>(async () => {});
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [hasConfirmedTransactionSnapshot, setHasConfirmedTransactionSnapshot] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [overallBudget, setOverallBudget] = useState<OverallBudget | null>(null);
@@ -227,6 +239,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             const applied = await localStore.applyChanges(
               page.changes, page.nextCursor, accountId, sessionRevision, startedAt);
             if (!applied) break;
+            if (!page.hasMore) setHasConfirmedTransactionSnapshot(true);
             hasMore = page.hasMore;
             if (!hasMore) break;
           }
@@ -283,8 +296,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   // Keep the Android home-screen widget (D6) in sync with every change to
   // spend/budget. Guarded + no-op off Android, so this is safe everywhere.
   useEffect(() => {
-    void refreshAriWidget(transactions, budgets);
-  }, [transactions, budgets]);
+    void refreshAriWidget(transactions, budgets, {
+      ownerId: user?.id ?? null, country: user?.country ?? null,
+      currency: user?.currency ?? null, language, isPrivate,
+      ready: transactions.length > 0 || hasConfirmedTransactionSnapshot,
+    });
+  }, [transactions, budgets, user?.id, user?.country, user?.currency, language, isPrivate, hasConfirmedTransactionSnapshot]);
 
   const fetchSummary = useCallback(async () => {
     try {

@@ -22,6 +22,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { addBreadcrumb, captureError, setUserContext, clearUserContext } from '../config/sentry';
 import type { User } from '../types';
 import { refreshEntitlements, syncRevenueCatUser } from '../lib/revenuecat';
+import { clearAriWidget } from '../widgets/updateWidget';
 import {
   authApiErrorCode,
   trackAuthAttempt,
@@ -288,6 +289,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void cancelTomoCheckins();
     resetRequestSession();
     resetAnalytics();
+    await clearAriWidget();
     addBreadcrumb('auth', 'logout: starting');
     // Best-effort detach the token so the backend stops pushing to this
     // device. If the network is offline we just wipe local state.

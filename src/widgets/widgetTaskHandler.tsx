@@ -1,6 +1,6 @@
 import { Linking } from 'react-native';
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
-import { loadWidgetSnapshot } from '../lib/widgetData';
+import { loadWidgetSnapshot, loadWidgetLanguage, currentWidgetRevision } from '../lib/widgetData';
 import { renderAriWidget, ARI_WIDGET_NAME } from './AriWidget';
 
 /**
@@ -19,8 +19,9 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
     case 'WIDGET_ADDED':
     case 'WIDGET_UPDATE':
     case 'WIDGET_RESIZED': {
-      const snapshot = await loadWidgetSnapshot();
-      props.renderWidget(renderAriWidget(snapshot));
+      const revision = currentWidgetRevision();
+      const [snapshot, language] = await Promise.all([loadWidgetSnapshot(), loadWidgetLanguage()]);
+      props.renderWidget(renderAriWidget(revision === currentWidgetRevision() ? snapshot : null, language));
       break;
     }
     case 'WIDGET_CLICK': {

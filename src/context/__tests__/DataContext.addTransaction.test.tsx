@@ -20,6 +20,9 @@ import { localStore } from '../../lib/localStore';
 import * as txnApi from '../../api/transactions';
 import * as tomoApi from '../../api/tomo';
 
+jest.mock('../PrivacyContext', () => ({ usePrivacy: () => ({ isPrivate: false }) }));
+jest.mock('../../i18n/LanguageContext', () => ({ useLanguage: () => ({ language: 'en' }) }));
+
 jest.mock('@react-native-async-storage/async-storage', () => {
   let store: Record<string, string> = {};
   return {
@@ -96,8 +99,9 @@ jest.mock('../../lib/analytics', () => ({
   bucketAmount: jest.fn(() => '100-500'),
 }));
 jest.mock('../../config/sentry', () => ({ addBreadcrumb: jest.fn(), captureError: jest.fn() }));
+let mockAccount = 'test-user';
 jest.mock('../AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'test-user' } }),
+  useAuth: () => ({ user: { id: mockAccount } }),
 }));
 
 const { ApiError } = jest.requireMock('../../api/client') as {
@@ -118,9 +122,20 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 );
 
 beforeEach(async () => {
+  mockAccount = 'test-user';
   await localStore.clear();
   jest.clearAllMocks();
   (txnApi.getTransactionChanges as jest.Mock).mockResolvedValue({ changes: [], nextCursor: 0, hasMore: false });
+});
+
+it('remounts financial state before another account renders', async () => {
+  const { result, rerender } = renderHook(() => useData(), { wrapper });
+  await act(async () => { await result.current.addTransaction(input); });
+  expect(result.current.transactions).toHaveLength(1);
+  mockAccount = 'another-account';
+  rerender(undefined);
+  expect(result.current.transactions).toEqual([]);
+  expect(result.current.summary).toBeNull();
 });
 
 it('pulls a versioned server change into the account store', async () => {

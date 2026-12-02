@@ -142,6 +142,8 @@ export const hindiPhrases: Record<string, string> = {
   'Know your money': 'अपने पैसों को समझें', 'Budgets, goals & smart insights': 'बजट, लक्ष्य और काम की जानकारी',
   'Money, tracked\nin seconds': 'कुछ सेकंड में\nपैसों का हिसाब', 'Everything your\nmoney needs': 'पैसों के हिसाब की\nज़रूरी सुविधाएँ',
   'Spent today': 'आज का खर्च', "Let's change that in a moment →": 'चलिए, एक एंट्री जोड़ते हैं →',
+  'Recorded spending today': 'आज दर्ज किया गया खर्च',
+  'Recorded spending this month': 'इस महीने दर्ज किया गया खर्च',
   'Try it — log a spend': 'आज़माएँ — एक खर्च दर्ज करें', 'This is the whole flow. Punch in an amount.': 'शुरुआत आसान है। एक रकम डालें।',
   'That fast. Create your account to save it.': 'बस इतना ही। सेव करने के लिए खाता बनाएँ।', 'Log it': 'दर्ज करें', 'Delete': 'मिटाएँ',
   'Spent': 'खर्च', 'Received': 'मिला', 'Repeat': 'दोहराएँ', 'Repeats': 'दोहराव', 'What was this for?': 'यह किस लिए था?',

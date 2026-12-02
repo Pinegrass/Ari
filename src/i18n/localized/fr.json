@@ -156,6 +156,7 @@
   "Check the source entries": "Vérifiez les entrées sources",
   "Check your connection and retry.": "Vérifiez votre connexion et réessayez.",
   "Check your connection and try again.": "Vérifiez votre connexion et essayez à nouveau.",
+  "Check your email": "Consultez votre messagerie",
   "Check-in Time": "Heure d'enregistrement",
   "Checking bank linking…": "Vérification des liens entre les banques...",
   "Checking for updates…": "Vérification des mises à jour...",
@@ -489,6 +490,7 @@
   "I upgraded": "J'ai amélioré",
   "I use Ari for money tracking and reports. My invite code is {code}: {url}": "J'utilise Ari pour le suivi de l'argent et les rapports. Mon code d'invitation est {code}: {url}",
   "Icon": "Icône",
+  "If this address can be registered, check its inbox to verify your email before signing in.": "Si cette adresse permet de créer un compte, consultez votre boîte de réception et confirmez votre adresse avant de vous connecter.",
   "Imported entries: {count}. Already recorded: {duplicates}.": "Entrées importées: {count}. Déjà enregistré: {duplicates}.",
   "In-app updates": "Mises à jour dans l'application",
   "Inbox": "Boîte de réception",
@@ -745,6 +747,8 @@
   "Recorded net": "Solde net enregistré",
   "Recorded net cash flow": "Flux de trésorerie net enregistré",
   "Recorded spending is up {change}% against the comparable previous period. Check which entries changed before adjusting your plan.": "Les dépenses enregistrées ont augmenté de {change}% par rapport à la période précédente comparable. Examinez les changements avant d’ajuster votre plan.",
+  "Recorded spending this month": "Dépenses enregistrées ce mois-ci",
+  "Recorded spending today": "Dépenses enregistrées aujourd’hui",
   "Recurrence confirmed.": "Récurrence confirmée.",
   "Recurring": "Récurrent",
   "Recurring Payments": "Paiements récurrents",
@@ -1042,6 +1046,7 @@
   "Usage measurement on": "Mesure de l'utilisation sur",
   "Use Add Expense or Add Income from Home. Quick Entry can parse a sentence; review the suggested details before saving.": "Utilisez Ajouter des frais ou Ajouter des revenus de la maison. Entrée rapide peut analyser une phrase; examiner les détails suggérés avant d'épargner.",
   "Use Delete Account in Settings and review the confirmation. Deleting Ari does not cancel store subscriptions. See Privacy Policy for retention details.": "Utilisez Supprimer le compte dans les paramètres et examinez la confirmation. Supprimer Ari n'annule pas les abonnements de magasin. Consultez la politique de confidentialité pour les détails de conservation.",
+  "Use another email": "Utiliser une autre adresse",
   "Uses your confirmed inputs only. Predicted patterns are excluded; this is not a bank balance forecast.": "Utilise vos entrées confirmées seulement. Les modèles prédits sont exclus; ce n'est pas une prévision de solde bancaire.",
   "VPA should look like name@bank (e.g. 9876543210@ybl)": "L'APV devrait ressembler à name@bank (p. ex. 9876543210@ybl)",
   "VS": "VS",
@@ -1180,8 +1185,5 @@
   "{name} paid": "{name} payé",
   "· due": "· à recevoir",
   "— so answers are about": "— donc les réponses sont sur",
-  "← Back": "← Retour",
-  "Check your email": "Consultez votre messagerie",
-  "If this address can be registered, check its inbox to verify your email before signing in.": "Si cette adresse permet de créer un compte, consultez votre boîte de réception et confirmez votre adresse avant de vous connecter.",
-  "Use another email": "Utiliser une autre adresse"
+  "← Back": "← Retour"
 }
