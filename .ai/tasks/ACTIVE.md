@@ -1,8 +1,9 @@
 # Active release task
 
-1. Complete Apple manual Register/Download handoff, then privately configure and
-   verify production/staging Supabase Apple sign-in. User needs help; form prepared
-   Ari-only, no key created. NoCUA while a new takeover remains pending.
+1. Apple keyR49NMQ85NA registered/downloaded; Ari-only scope verified. Locally signed
+   browser secret verified/expiresMay31,2027. Supabase prod/stage forms prepared with
+   webfirst/nativepreserved; user must paste secret/Save both. NoCUA after takeover
+   until user returns. Then verify persisted config and actual provider flow.
 2. Mobile42c2871 all4CI46846256821/816 tests pass. Later bill strict-erasure49 focused
    tests/types/lint pass; sourcee25ebe9 all4CI46849834907 pass with819 tests.
 3. APKd3ea5f79 FINISHED on42c2871 before last bill verification fix. Fresh native or

@@ -155,3 +155,16 @@ cannot restore a deleted owner.49 focused bill/deletion/export tests, types/targ
 lint pass. Sourcee25ebe9 all4 CI46849834907 pass:819 tests/84suites plus1skip,
 types/lint/audit/config8 pass. This JS-only change postdates the42c2871 staging APK; final candidate
 must include it and pass exact-source CI/native acceptance.
+
+
+## Apple key checkpoint — December2
+
+Owner registered/downloadedR49NMQ85NA; Apple detail verifies only Ari primary
+47WKL6Q47D.com.pinegrass.ari. Source file supplied privately by owner, not copied,
+uploaded, printed or committed. Locally generated/verifiable ES256 OAuth secret
+forcom.pinegrass.ari.web expiresMay31,2027 at09:27:10UTC. Kept outsideGit with restricted
+ACL underD:/Codex/Secrets/Ari/apple-oauth. Production/staging Supabase Apple dialogs
+prepared with webServicesIDfirst andnativeAppIDsecond. User must paste SecretKeyand
+Save both under browser credential-entry rules; settings are NOT saved yet. Marked
+handofftabs10/11. Actual provider login remains unverified; keycreation alone is
+not completion. Rotation before expiry is an operational requirement.
