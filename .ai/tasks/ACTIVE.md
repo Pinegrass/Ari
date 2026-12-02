@@ -4,7 +4,7 @@
    verify production/staging Supabase Apple sign-in. User needs help; form prepared
    Ari-only, no key created. NoCUA while a new takeover remains pending.
 2. Mobile42c2871 all4CI46846256821/816 tests pass. Later bill strict-erasure49 focused
-   tests/types/lint pass; commit and inspect exact-sourceCI.
+   tests/types/lint pass; sourcee25ebe9 all4CI46849834907 pass with819 tests.
 3. APKd3ea5f79 FINISHED on42c2871 before last bill verification fix. Fresh native or
    fingerprint-proven staging OTA and full native currency/widget/isolation/deletion
    acceptance needed. Session01a23609 STOPPED, dotenv reset, no fixture created.

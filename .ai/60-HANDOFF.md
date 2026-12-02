@@ -1,8 +1,9 @@
 # Latest checkpoint — Apple Register/Download handoff; resume native acceptance
 
 Mobile source42c2871 all4 CI46846256821 pass (816 tests/84suites plus1skip).
-Additional bill strict cleanup/readback/tombstone fix:49 focused tests/types/lint pass,
-commit/push and inspect exact-source CI. APKd3ea5f79-f65d-40e6-a731-7e84cff2e687 FINISHED
+Latest application sourcee25ebe965440947f2c5eb66b505329b6aa69c1c3 all4 CI46849834907
+pass:819 tests/84suites plus1skip, types/lint/audit/config8 pass. Later commits are
+continuity docs only. APKd3ea5f79-f65d-40e6-a731-7e84cff2e687 FINISHED
 on42c2871 (before bill strict verification),61571370 bytes, onlyx86_64 libraries,
 SHA256716846bfdfa2b56f05999ddc702d752283cbcf26afb57bb142863bda47a207be. File under
 D:/Codex/Artifacts/Ari/2026-12-02/Ari-account-privacy-acceptance-72.apk.
