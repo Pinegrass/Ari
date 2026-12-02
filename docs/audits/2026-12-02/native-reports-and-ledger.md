@@ -90,3 +90,23 @@ match; late signout/startup and queued cross-owner writes are rejected. Token pa
 is local cache ownership only. New native acceptance is still required.
 c50d03e all4CI46833617682 pass. Local full813 before final focused additions,
 focused47+40, types/lint/config8 pass. No active cloud session or fixture.
+
+
+## Latest candidate and manual checkpoint
+
+Deletion/isolation source42c2871 all4 CI46846256821 pass:816 tests/84suites plus1
+existing skip. Staging x86_64 APKd3ea5f79-f65d-40e6-a731-7e84cff2e687 FINISHED,
+61571370 bytes, SHA256716846bfdfa2b56f05999ddc702d752283cbcf26afb57bb142863bda47a207be.
+Cloud01a23609 started thenSTOPPED for Apple manual handoff before fixture/testing;
+connection reset, no fixture created. Native currency/widget/isolation/deletion
+acceptance remains pending. Subsequent sourcee25ebe9 verifies bill OS cancellation
+and storage erasure, preserves foreign data and blocks deleted-owner rebindings;
+49 focused bill/deletion/export tests/types/target lint pass, new exact-sourceCI
+pending. This last JS fix is not embedded in the42c2871 APK. No final publication.
+
+Fresh production logical60-table restore passed; seeproduction-logical-recovery.md.
+Local worker synthetic proof using existing key privately passed (both cases valid
+JSON/STOP; fixed363tokens), no DB/push configuration. Prior comparison also passed,
+so December1 cause not proven. No worker deployment or customer batch replay.
+Apple Register form prepared Ari-only; user must register/download private key,
+then securely configure Supabase. No key created or secret printed.
