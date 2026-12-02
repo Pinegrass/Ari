@@ -58,6 +58,7 @@ function resolveEnvironment(): string {
 }
 
 export function initSentry() {
+  if (process.env.EXPO_PUBLIC_SENTRY_DISABLED === 'true') return;
   if (!SENTRY_DSN) {
     console.log('[Sentry] No DSN configured, skipping initialization');
     return;

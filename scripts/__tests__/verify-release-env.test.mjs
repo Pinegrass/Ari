@@ -2,6 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 
 const script = fileURLToPath(new URL('../verify-release-env.mjs', import.meta.url));
 const baseline = {
@@ -37,7 +39,7 @@ test('paid Android requires an Android store key', () => {
   assert.equal(check({ ...extra, EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: 'goog_fixture' }).status, 0);
 });
 test('test entitlements are rejected in all release profiles', () => {
-  for (const profile of ['production', 'preview', 'internal-release']) {
+  for (const profile of ['production', 'preview', 'internal-release', 'release-acceptance']) {
     assert.notEqual(check({ EAS_BUILD_PROFILE: profile, EXPO_PUBLIC_MAESTRO_E2E: '1' }).status, 0);
   }
 });
@@ -46,4 +48,20 @@ test('unknown release platforms fail closed', () => {
 });
 test('HTTPS is required even when payments are disabled', () => {
   assert.notEqual(check({ EXPO_PUBLIC_API_URL: 'http://fixture.test/api' }).status, 0);
+});
+test('acceptance artifacts fail closed against production or privileged credentials', () => {
+  const profile = JSON.parse(readFileSync(new URL('../../eas.json', import.meta.url), 'utf8')).build['release-acceptance'];
+  const env = { ...profile.env, EAS_BUILD_PROFILE: 'release-acceptance' };
+  assert.equal(check(env).status, 0);
+  assert.notEqual(check({ ...env, EXPO_PUBLIC_API_URL: baseline.EXPO_PUBLIC_API_URL }).status, 0);
+  assert.notEqual(check({ ...env, EXPO_PUBLIC_SUPABASE_URL: baseline.EXPO_PUBLIC_SUPABASE_URL }).status, 0);
+  assert.notEqual(check({ ...env, EXPO_PUBLIC_PAYWALL_ENABLED: 'true' }).status, 0);
+  const privileged = 'header.' + Buffer.from(JSON.stringify({ role: 'service_role', ref: 'fzrlbodokgisxcyblmhm' })).toString('base64url') + '.signature';
+  assert.notEqual(check({ ...env, EXPO_PUBLIC_SUPABASE_ANON_KEY: privileged }).status, 0);
+  assert.equal(profile.channel, 'release-acceptance');
+  const config = createRequire(import.meta.url)('../../app.config.js');
+  const previous = process.env.APP_VARIANT;
+  process.env.APP_VARIANT = 'release-acceptance';
+  try { assert.equal(config({ config: {} }).updates.enabled, false); }
+  finally { if (previous === undefined) delete process.env.APP_VARIANT; else process.env.APP_VARIANT = previous; }
 });

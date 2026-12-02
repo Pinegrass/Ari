@@ -426,13 +426,13 @@ function App() {
           >
             <LanguageProvider><ThemeProvider>
               <AuthProvider>
-                <DataProvider>
-                  <PrivacyProvider>
+                <PrivacyProvider>
+                  <DataProvider>
                     <StatusBar style="dark" />
                     <RootNavigator />
                     <UpdateToast />
-                  </PrivacyProvider>
-                </DataProvider>
+                  </DataProvider>
+                </PrivacyProvider>
               </AuthProvider>
             </ThemeProvider></LanguageProvider>
           </NavigationContainer>

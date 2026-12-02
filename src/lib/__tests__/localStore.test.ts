@@ -402,3 +402,23 @@ describe('localStore — logout', () => {
     expect(await localStore.isSeeded()).toBe(false);
   });
 });
+
+
+it('rejects a queued local mutation when its initiating account changes before it starts', async () => {
+  observeRequestAccount('queued-a');
+  const pending = localStore.create(input({ description: 'must stay with A' }));
+  observeRequestAccount('queued-b');
+  await expect(pending).rejects.toThrow('Account changed');
+  expect(await localStore.getAll()).toHaveLength(0);
+});
+
+it('erases the captured deleted account while preserving the active account rows', async () => {
+  observeRequestAccount('erase-a');
+  await localStore.create(input({ description: 'erase this' }));
+  observeRequestAccount('erase-b');
+  const retained = await localStore.create(input({ description: 'retain this' }));
+  await localStore.eraseDeletedAccount('erase-a');
+  expect((await localStore.getAll()).map(row => row.id)).toEqual([retained.id]);
+  observeRequestAccount('erase-a');
+  expect(await localStore.getAll()).toHaveLength(0);
+});

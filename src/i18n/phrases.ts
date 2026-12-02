@@ -1,6 +1,7 @@
 /** Migration catalog for legacy UI copy (gettext-style English message IDs).
  * Only explicit UI call sites use this catalog; never translate user-authored data.
  */
+import { providerPhrases } from './providerPhrases';
 import { secondaryHindi } from './secondaryHindi';
 import {extraHindi} from './phrasesExtra';
 import es from './localized/es.json';
@@ -15,6 +16,7 @@ const translatedPhrases: Record<string, Record<string, string>> = {
   'pt-BR': { ...ptBR, ...syncReviewPhrases['pt-BR'], ...goalSafetyPhrases['pt-BR'] }, ar: { ...ar, ...syncReviewPhrases.ar, ...goalSafetyPhrases.ar },
 };
 export const hindiPhrases: Record<string, string> = {
+  "Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.": "आपका सर्वर खाता हटा दिया गया है, लेकिन कुछ स्थानीय वित्तीय डेटा मिटाया नहीं जा सका। कृपया सहायता से संपर्क करें। दूसरे खातों का डेटा सुरक्षित रखा गया है।",
   ...syncReviewPhrases.hi, ...goalSafetyPhrases.hi,
   "Check your email": "अपना ईमेल देखें",
   "If this address can be registered, check its inbox to verify your email before signing in.": "अगर इस पते से खाता बनाया जा सकता है, तो साइन इन करने से पहले अपना इनबॉक्स खोलकर ईमेल की पुष्टि करें।",
@@ -141,6 +143,8 @@ export const hindiPhrases: Record<string, string> = {
   'Know your money': 'अपने पैसों को समझें', 'Budgets, goals & smart insights': 'बजट, लक्ष्य और काम की जानकारी',
   'Money, tracked\nin seconds': 'कुछ सेकंड में\nपैसों का हिसाब', 'Everything your\nmoney needs': 'पैसों के हिसाब की\nज़रूरी सुविधाएँ',
   'Spent today': 'आज का खर्च', "Let's change that in a moment →": 'चलिए, एक एंट्री जोड़ते हैं →',
+  'Recorded spending today': 'आज दर्ज किया गया खर्च',
+  'Recorded spending this month': 'इस महीने दर्ज किया गया खर्च',
   'Try it — log a spend': 'आज़माएँ — एक खर्च दर्ज करें', 'This is the whole flow. Punch in an amount.': 'शुरुआत आसान है। एक रकम डालें।',
   'That fast. Create your account to save it.': 'बस इतना ही। सेव करने के लिए खाता बनाएँ।', 'Log it': 'दर्ज करें', 'Delete': 'मिटाएँ',
   'Spent': 'खर्च', 'Received': 'मिला', 'Repeat': 'दोहराएँ', 'Repeats': 'दोहराव', 'What was this for?': 'यह किस लिए था?',
@@ -159,6 +163,7 @@ export const hindiPhrases: Record<string, string> = {
   'Notes': 'नोट्स', 'Taxes': 'टैक्स', 'Inbox': 'हिसाब', 'Tomo': 'टोमो',
 };
 export function phrase(language: string, text: string): string {
+  if (Object.prototype.hasOwnProperty.call(providerPhrases, language) && Object.prototype.hasOwnProperty.call(providerPhrases[language], text)) return providerPhrases[language][text];
   const messages = language === 'hi' ? hindiPhrases
     : Object.prototype.hasOwnProperty.call(translatedPhrases, language) ? translatedPhrases[language] : undefined;
   return messages && Object.prototype.hasOwnProperty.call(messages, text) ? messages[text] : text;

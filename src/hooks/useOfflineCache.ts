@@ -1,66 +1,45 @@
 import { useCallback } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const CACHE_PREFIX = 'ari_cache_';
-const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
-
-interface CachedData<T> {
-  data: T;
-  timestamp: number;
-}
+import { assertAccountStorageActive } from '../lib/accountStorage';
+import {
+  cacheScope, isCacheScopeCurrent, readOfflineCache, writeOfflineCache,
+  eraseOfflineCacheForAccount, purgeLegacyOfflineCaches,
+} from '../lib/offlineCache';
 
 export function useOfflineCache() {
+  // Capture the render's owner/revision so late callbacks cannot use the next account.
+  const { ownerId, revision } = cacheScope();
   const getCached = useCallback(async <T>(key: string): Promise<T | null> => {
-    try {
-      const raw = await AsyncStorage.getItem(`${CACHE_PREFIX}${key}`);
-      if (!raw) return null;
-      const cached: CachedData<T> = JSON.parse(raw);
-      if (Date.now() - cached.timestamp > CACHE_TTL) {
-        await AsyncStorage.removeItem(`${CACHE_PREFIX}${key}`);
-        return null;
-      }
-      return cached.data;
-    } catch {
-      return null;
-    }
-  }, []);
-
+    try { return await readOfflineCache<T>({ ownerId, revision }, key); }
+    catch { return null; }
+  }, [ownerId, revision]);
   const setCache = useCallback(async <T>(key: string, data: T): Promise<void> => {
-    try {
-      const cached: CachedData<T> = { data, timestamp: Date.now() };
-      await AsyncStorage.setItem(`${CACHE_PREFIX}${key}`, JSON.stringify(cached));
-    } catch {
-      // Cache write failed silently
-    }
-  }, []);
-
+    try { await writeOfflineCache({ ownerId, revision }, key, data); }
+    catch { /* A cache failure must not discard a valid fresh response. */ }
+  }, [ownerId, revision]);
   const clearCache = useCallback(async (): Promise<void> => {
+    if (!ownerId || !isCacheScopeCurrent({ ownerId, revision })) return;
+    await eraseOfflineCacheForAccount(ownerId);
+  }, [ownerId, revision]);
+  const fetchWithCache = useCallback(async <T>(key: string, fetcher: () => Promise<T>): Promise<T> => {
+    const scope = { ownerId, revision };
+    if (!isCacheScopeCurrent(scope)) throw new Error('Account session changed');
+    await assertAccountStorageActive(ownerId);
+    if (!isCacheScopeCurrent(scope)) throw new Error('Account session changed');
+    void purgeLegacyOfflineCaches().catch(() => {});
     try {
-      const keys = await AsyncStorage.getAllKeys();
-      const cacheKeys = keys.filter((k) => k.startsWith(CACHE_PREFIX));
-      await AsyncStorage.multiRemove(cacheKeys);
+      const fresh = await fetcher();
+      if (!isCacheScopeCurrent(scope)) throw new Error('Account session changed');
+      await assertAccountStorageActive(ownerId);
+      await setCache(key, fresh);
+      if (!isCacheScopeCurrent(scope)) throw new Error('Account session changed');
+      await assertAccountStorageActive(ownerId);
+      return fresh;
     } catch {
-      // Clear failed silently
+      if (!isCacheScopeCurrent(scope)) throw new Error('Account session changed');
+      const cached = await getCached<T>(key);
+      if (cached !== null) return cached;
+      throw new Error('No data available offline');
     }
-  }, []);
-
-  const fetchWithCache = useCallback(
-    async <T>(
-      key: string,
-      fetcher: () => Promise<T>
-    ): Promise<T> => {
-      try {
-        const fresh = await fetcher();
-        await setCache(key, fresh);
-        return fresh;
-      } catch {
-        const cached = await getCached<T>(key);
-        if (cached) return cached;
-        throw new Error('No data available offline');
-      }
-    },
-    [getCached, setCache]
-  );
-
+  }, [ownerId, revision, getCached, setCache]);
   return { getCached, setCache, clearCache, fetchWithCache };
 }

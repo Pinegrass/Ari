@@ -1,3 +1,4 @@
+import { cacheScope, isCacheScopeCurrent } from '../lib/offlineCache';
 import { useLanguage } from '../i18n/LanguageContext';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -40,6 +41,7 @@ function todayIso(): string {
 
 export default function DailyHeatmapScreen() {
   const navigation = useNavigation();
+  const { ownerId, revision } = cacheScope();
   const { formatAmount, isPrivate } = usePrivacy();
   const { language, phrase: localizeCopy } = useLanguage();
   const { locale } = useLocale();
@@ -52,13 +54,14 @@ export default function DailyHeatmapScreen() {
   const load = useCallback(async (m: string) => {
     setLoading(true);
     try {
-      setData(await getDailyHeatmap(m));
+      const result = await getDailyHeatmap(m);
+      if (isCacheScopeCurrent({ ownerId, revision })) setData(result);
     } catch {
       setData(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [ownerId, revision]);
 
   useEffect(() => { load(month); }, [month, load]);
 
@@ -70,8 +73,8 @@ export default function DailyHeatmapScreen() {
       try {
         const history = await getStreakDays();
         const info = computeStreaks(history.days, todayIso());
-        await writeStreakCache(info);
-        if (active) setStreak(info);
+        await writeStreakCache(info, { ownerId, revision });
+        if (active && isCacheScopeCurrent({ ownerId, revision })) setStreak(info);
       } catch {
         // offline — header just stays hidden
       }
@@ -79,7 +82,7 @@ export default function DailyHeatmapScreen() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [ownerId, revision]);
 
   const sortedEntries = useMemo(() => {
     if (!data) return [] as [string, number][];

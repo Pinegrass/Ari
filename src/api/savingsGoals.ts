@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import { requestAccountId, requestSessionRevision } from '../lib/requestSession';
 import type { SavingsGoal } from '../types';
+import { assertAccountStorageActive, withAccountStorage } from '../lib/accountStorage';
 
 export const getSavingsGoals = () =>
   apiRequest<SavingsGoal[]>('/savings-goals');
@@ -55,6 +56,7 @@ export async function getPendingGoalContribution(): Promise<PendingGoalContribut
   const account = requestAccountId();
   const revision = requestSessionRevision();
   active(account, revision);
+  await assertAccountStorageActive(account);
   const raw = await SecureStore.getItemAsync(pendingKey(account!));
   active(account, revision);
   return raw ? parsePending(raw) : null;
@@ -67,6 +69,7 @@ export function contributeToGoal(id: string, amount: number, retry?: PendingGoal
   const revision = requestSessionRevision();
   const run = contributionChain.then(async () => {
     active(account, revision);
+    await assertAccountStorageActive(account);
     if (!Number.isFinite(amount) || amount <= 0) throw new Error('Invalid contribution');
     if (retry && (parsePending(JSON.stringify(retry)).goalId !== id || retry.amount !== amount)) throw new Error('Saved contribution does not match');
     const contract = await apiRequest<{ contract: string }>('/savings-goals/contribution-contract');
@@ -82,9 +85,15 @@ export function contributeToGoal(id: string, amount: number, retry?: PendingGoal
     } else {
       pending = retry ?? { goalId: id, amount, operationId: Crypto.randomUUID() };
       const encoded = JSON.stringify(pending);
-      await SecureStore.setItemAsync(key, encoded, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
-      if (await SecureStore.getItemAsync(key) !== encoded) throw new Error('Contribution could not be saved securely');
+      await withAccountStorage(account, async () => {
+        active(account, revision);
+        await assertAccountStorageActive(account);
+        await SecureStore.setItemAsync(key, encoded, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+        if (await SecureStore.getItemAsync(key) !== encoded) throw new Error('Contribution could not be saved securely');
+      });
     }
+    active(account, revision);
+    await assertAccountStorageActive(account);
     active(account, revision);
     try {
       const goal = await apiRequest<SavingsGoal>(`/savings-goals/${pending.goalId}/contribute`, {
@@ -102,6 +111,18 @@ export function contributeToGoal(id: string, amount: number, retry?: PendingGoal
       throw error;
     }
   });
+  contributionChain = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+/** Drain earlier contribution attempts, then erase only the confirmed owner. */
+export function eraseDeletedAccountContributions(account: string): Promise<void> {
+  const erase = () => withAccountStorage(account, async () => {
+    const key = pendingKey(account);
+    await SecureStore.deleteItemAsync(key);
+    if (await SecureStore.getItemAsync(key)) throw new Error('Contribution cleanup was not confirmed');
+  });
+  const run = contributionChain.then(erase, erase);
   contributionChain = run.then(() => undefined, () => undefined);
   return run;
 }

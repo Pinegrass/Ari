@@ -7,6 +7,7 @@ import { useBiometric } from '../hooks/useBiometric';
 import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
 import OnboardingScreen from '../screens/OnboardingScreen';
+import AccountSetupScreen, { AccountServiceCheck } from '../screens/AccountSetupScreen';
 import Icon from '../components/ui/Icon';
 import { color, font } from '../theme/tokens';
 import type { RootStackParamList } from './navigationTypes';
@@ -93,6 +94,9 @@ export default function RootNavigator() {
   if (user && !isAuthenticated) {
     return <BiometricLockScreen onRetry={authenticate} />;
   }
+
+  if (user && typeof user.countrySetupRequired !== 'boolean') return <AccountServiceCheck />;
+  if (user?.countrySetupRequired) return <AccountSetupScreen key={user.id} />;
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>

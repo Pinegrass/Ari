@@ -11,7 +11,12 @@ class Key {
 }
 class Sealed {
   constructor(readonly bytes: Buffer) {}
-  static fromCombined(value: string) { return new Sealed(Buffer.from(value, 'base64')); }
+  static fromCombined(value: Uint8Array) {
+    // The Android bridge accepts UINT8_TYPED_ARRAY here, despite the public
+    // BinaryInput type also allowing strings. Keep the stricter native contract.
+    if (!(value instanceof Uint8Array)) throw new TypeError('fromCombined requires bytes on Android');
+    return new Sealed(Buffer.from(value));
+  }
   combined() { return this.bytes.toString('base64'); }
 }
 module.exports = {
@@ -24,12 +29,12 @@ module.exports = {
     const cipher = nodeCrypto.createCipheriv('aes-256-gcm', key.bytes, iv);
     cipher.setAAD(Buffer.from(options.additionalData));
     const encrypted = Buffer.concat([cipher.update(Buffer.from(plaintext)), cipher.final()]);
-    return new Sealed(Buffer.concat([iv, cipher.getAuthTag(), encrypted]));
+    return new Sealed(Buffer.concat([iv, encrypted, cipher.getAuthTag()]));
   },
   aesDecryptAsync: async (sealed: Sealed, key: Key, options: { additionalData: Uint8Array }) => {
     const iv = sealed.bytes.subarray(0, 12);
-    const tag = sealed.bytes.subarray(12, 28);
-    const ciphertext = sealed.bytes.subarray(28);
+    const tag = sealed.bytes.subarray(-16);
+    const ciphertext = sealed.bytes.subarray(12, -16);
     const decipher = nodeCrypto.createDecipheriv('aes-256-gcm', key.bytes, iv);
     decipher.setAAD(Buffer.from(options.additionalData));
     decipher.setAuthTag(tag);

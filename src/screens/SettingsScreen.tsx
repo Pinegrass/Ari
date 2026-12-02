@@ -1,6 +1,6 @@
 
 import { useLanguage } from '../i18n/LanguageContext';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -43,6 +43,9 @@ import TermsScreen from './TermsScreen';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { submitFeedback } from '../api/feedback';
 import { deleteAccount } from '../api/account';
+import { supabase } from '../lib/supabase';
+import { signInWithGoogle } from '../lib/socialAuth';
+import { signInWithApple } from '../lib/appleAuth';
 import { requestSessionRevision } from '../lib/requestSession';
 import { track } from '../lib/analytics';
 
@@ -284,6 +287,23 @@ export default function SettingsScreen() {
     }
   };
 
+  const deleteBusy = useRef(false);
+  const [deleteProviders, setDeleteProviders] = useState<string[]>([]);
+  const [providerLoadError, setProviderLoadError] = useState(false);
+  const [providerLoadAttempt, setProviderLoadAttempt] = useState(0);
+  useEffect(() => {
+    if (!deleteVisible || !user?.id) return;
+    let active = true;
+    setDeleteProviders([]);
+    setProviderLoadError(false);
+    void supabase.auth.getUser().then(({ data, error }) => {
+      if (!active) return;
+      if (error || data.user?.id !== user.id) { setProviderLoadError(true); return; }
+      setDeleteProviders((data.user.identities ?? []).map(identity => identity.provider));
+    }).catch(() => { if (active) setProviderLoadError(true); });
+    return () => { active = false; };
+  }, [deleteVisible, user?.id, providerLoadAttempt]);
+
   // ── Delete Account ────────────────────────────────────────────────
 
   const handleOpenDeleteAccount = () => {
@@ -306,15 +326,26 @@ export default function SettingsScreen() {
     );
   };
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = async (provider?: 'google' | 'apple') => {
     const revision = requestSessionRevision();
-    if (!deletePassword.trim()) {
+    if (!provider && !deletePassword.trim()) {
       Alert.alert(language === 'hi' ? 'पासवर्ड आवश्यक है' : 'Password required', language === 'hi' ? 'पुष्टि के लिए अपना पासवर्ड दर्ज करें।' : 'Please enter your password to confirm.');
       return;
     }
+    if (deleteBusy.current || !user?.id) return;
+    deleteBusy.current = true;
     setDeleteLoading(true);
     try {
-      const deletion = await deleteAccount(deletePassword);
+      let confirmation: string | { reauthToken: string } = deletePassword;
+      if (provider) {
+        if (!deleteProviders.includes(provider)) throw new Error('Provider is not linked');
+        const result = provider === 'google' ? await signInWithGoogle(user.id) : await signInWithApple(user.id);
+        if (result.cancelled) return;
+        if (!result.ok || !result.reauthToken) throw new Error('Reauthentication failed');
+        if (requestSessionRevision() !== revision) return;
+        confirmation = { reauthToken: result.reauthToken };
+      }
+      const deletion = await deleteAccount(confirmation);
       if (requestSessionRevision() !== revision) return;
       // DPDPA audit-trail event — fires after server confirms delete but
       // BEFORE logout() so the user_id is still in the analytics context.
@@ -323,15 +354,15 @@ export default function SettingsScreen() {
       track('account_deleted', { source: 'settings' });
       haptics.medium();
       setDeleteVisible(false);
-      Alert.alert(phrase('Account Deleted'), deletion.localBillCleanupComplete
+      Alert.alert(phrase('Account Deleted'), deletion.localDataCleanupComplete
         ? phrase('Your account has been permanently deleted. We are sorry to see you go.')
-        : language === 'hi' ? 'आपका सर्वर खाता हट गया है, लेकिन इस डिवाइस पर बिल की स्थानीय कॉपी मिटने की पुष्टि नहीं हुई। स्थानीय सफ़ाई के लिए सहायता लें। दूसरे खातों के बिल नहीं मिटाए गए हैं।'
-          : 'Your server account was deleted, but local bill cleanup could not be verified. Please contact support for local cleanup. Bills belonging to other accounts were preserved.');
+        : phrase('Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.'));
       await logout();
     } catch {
       if (requestSessionRevision() !== revision) return;
       Alert.alert(language === 'hi' ? 'हटाने की पुष्टि नहीं हुई' : 'Deletion not confirmed', language === 'hi' ? 'खाता हटने की पुष्टि नहीं हो सकी। दोबारा कोशिश करने से पहले अपना कनेक्शन और खाते की स्थिति जाँचें।' : 'Account deletion could not be confirmed. Check your connection and account status before trying again.');
     } finally {
+      deleteBusy.current = false;
       setDeleteLoading(false);
     }
   };
@@ -454,7 +485,7 @@ export default function SettingsScreen() {
                   <Text style={styles.detailEmoji}>{item.emoji}</Text>
                   <View style={styles.detailText}>
                     <Text style={styles.detailLabel}>{phrase(item.label)}</Text>
-                    <Text style={styles.detailValue}>{item.value ?? '—'}</Text>
+                    <Text style={styles.detailValue}>{item.value === 'not_set' ? '—' : item.value ?? '—'}</Text>
                   </View>
                 </View>
                 {i < arr.length - 1 && <View style={styles.separator} />}
@@ -848,7 +879,7 @@ export default function SettingsScreen() {
           <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 24) + 16 }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: color.clay }]}>{phrase("Delete Account")}</Text>
-              <TouchableOpacity onPress={() => setDeleteVisible(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <TouchableOpacity disabled={deleteLoading} onPress={() => setDeleteVisible(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Icon name="x" size={22} color={color.inkSoft} />
               </TouchableOpacity>
             </View>
@@ -859,6 +890,15 @@ export default function SettingsScreen() {
                 {phrase("This will permanently delete your account, all transactions, budgets, savings goals, and financial data. This cannot be undone.")}</Text>
             </View>
 
+            <Text style={styles.warningText}>{phrase('Confirm with your password or sign in again with your linked provider.')}</Text>
+            {providerLoadError && <TouchableOpacity onPress={() => setProviderLoadAttempt(value => value + 1)} disabled={deleteLoading} accessibilityRole="button">
+              <Text style={styles.fieldLabel}>{phrase('Retry sign-in options')}</Text>
+            </TouchableOpacity>}
+            {(['google', 'apple'] as const).filter(provider => deleteProviders.includes(provider)).map(provider =>
+              <TouchableOpacity key={provider} disabled={deleteLoading} accessibilityRole="button" style={styles.deleteBtnConfirm}
+                onPress={() => void handleConfirmDelete(provider)}>
+                <Text style={styles.deleteBtnConfirmText}>{phrase(provider === 'google' ? 'Confirm deletion with Google' : 'Confirm deletion with Apple')}</Text>
+              </TouchableOpacity>)}
             <Text style={styles.fieldLabel}>{phrase("Enter your password to confirm")}</Text>
             <View style={styles.passwordRow}>
               <TextInput
@@ -866,6 +906,7 @@ export default function SettingsScreen() {
                 placeholder={phrase("Password")}
                 placeholderTextColor={color.inkFaint}
                 value={deletePassword}
+                editable={!deleteLoading}
                 onChangeText={setDeletePassword}
                 secureTextEntry={!showDeletePassword}
                 autoCapitalize="none"
@@ -881,7 +922,7 @@ export default function SettingsScreen() {
 
             <TouchableOpacity
               style={[styles.deleteBtnConfirm, (!deletePassword.trim() || deleteLoading) && styles.submitBtnDisabled]}
-              onPress={handleConfirmDelete}
+              onPress={() => void handleConfirmDelete()}
               disabled={!deletePassword.trim() || deleteLoading}
               activeOpacity={0.8}
             >

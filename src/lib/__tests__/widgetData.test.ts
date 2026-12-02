@@ -1,9 +1,22 @@
 import {
-  computeWidgetSnapshot,
+  computeWidgetSnapshot, eraseDeletedAccountWidget,
   saveWidgetSnapshot,
   loadWidgetSnapshot,
+  clearWidgetSnapshot,
+  setWidgetPrivacy,
+  type WidgetScope,
 } from '../widgetData';
 import type { Transaction } from '../../types';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { refreshAriWidget } from '../../widgets/updateWidget';
+
+let mockOwner: string | null = 'u1';
+let mockSession = 1;
+let mockToken: string | null = null;
+jest.mock('../requestSession', () => ({
+  requestAccountId: () => mockOwner, requestSessionRevision: () => mockSession,
+}));
+jest.mock('../secureStorage', () => ({ secureStorage: { getItem: async () => mockToken } }));
 
 // Stateful AsyncStorage (the global mock always returns null) so the save/load
 // roundtrip actually exercises persistence.
@@ -24,6 +37,19 @@ jest.mock('@react-native-async-storage/async-storage', () => {
 });
 
 const NOW = new Date('2026-07-05T12:00:00');
+const scope: WidgetScope = { ownerId: 'u1', country: 'US', currency: 'USD', language: 'en', isPrivate: false, ready: true };
+const token = (owner: string, expiry = Date.now() / 1000 + 3600) =>
+  `header.${btoa(JSON.stringify({ sub: owner, exp: expiry }))}.signature`;
+beforeAll(() => { jest.useFakeTimers(); jest.setSystemTime(NOW); });
+afterAll(() => { jest.useRealTimers(); });
+beforeEach(async () => {
+  jest.setSystemTime(NOW);
+  setWidgetPrivacy(false);
+  mockOwner = 'u1'; mockSession = 1; mockToken = token('u1');
+  await clearWidgetSnapshot();
+  await AsyncStorage.setItem('ari_private_mode', '0');
+  await AsyncStorage.setItem('ari_user', JSON.stringify({ id: 'u1', country: 'US', currency: 'USD' }));
+});
 
 function txn(over: Partial<Transaction>): Transaction {
   return {
@@ -97,8 +123,117 @@ describe('computeWidgetSnapshot', () => {
 describe('save/load snapshot roundtrip', () => {
   it('persists and reads back a snapshot', async () => {
     const snap = computeWidgetSnapshot([txn({ amount: 42 })], [{ limit: 100 }], NOW);
-    await saveWidgetSnapshot(snap);
+    await saveWidgetSnapshot(snap, scope);
     const back = await loadWidgetSnapshot();
-    expect(back).toEqual(snap);
+    expect(back).toEqual({ ...snap, version: 2, ownerId: 'u1', country: 'US', currency: 'USD', language: 'en' });
   });
+
+  it('rejects unowned legacy snapshots instead of showing their amounts', async () => {
+    await AsyncStorage.setItem('ari_widget_snapshot', JSON.stringify(computeWidgetSnapshot([txn({})], [], NOW)));
+    expect(await loadWidgetSnapshot()).toBeNull();
+  });
+
+  it('keeps an unhydrated empty account unknown instead of storing zero totals', async () => {
+    await saveWidgetSnapshot(computeWidgetSnapshot([], [], NOW), { ...scope, ready: false });
+    expect(await loadWidgetSnapshot()).toBeNull();
+    await saveWidgetSnapshot(computeWidgetSnapshot([], [], NOW), scope);
+    expect((await loadWidgetSnapshot())?.spentToday).toBe(0);
+  });
+
+  it('masks immediately when Private Mode changes before its disk write', async () => {
+    await saveWidgetSnapshot(computeWidgetSnapshot([txn({})], [], NOW), scope);
+    setWidgetPrivacy(true);
+    expect(await AsyncStorage.getItem('ari_private_mode')).toBe('0');
+    expect(await loadWidgetSnapshot()).toBeNull();
+    await saveWidgetSnapshot(computeWidgetSnapshot([txn({})], [], NOW), scope);
+    expect(await AsyncStorage.getItem('ari_widget_snapshot')).toBeNull();
+  });
+
+  it('clears the snapshot in Private Mode and rejects mismatched denomination', async () => {
+    const snap = computeWidgetSnapshot([txn({})], [], NOW);
+    await saveWidgetSnapshot(snap, scope);
+    await saveWidgetSnapshot(snap, { ...scope, isPrivate: true });
+    expect(await loadWidgetSnapshot()).toBeNull();
+    expect(await AsyncStorage.getItem('ari_widget_snapshot')).toBeNull();
+    await saveWidgetSnapshot(snap, { ...scope, currency: 'INR' });
+    expect(await loadWidgetSnapshot()).toBeNull();
+  });
+
+  it('respects privacy and profile changes observed by a headless task', async () => {
+    await saveWidgetSnapshot(computeWidgetSnapshot([txn({})], [], NOW), scope);
+    mockSession = 0; mockOwner = null;
+    expect(await loadWidgetSnapshot()).not.toBeNull();
+    await AsyncStorage.setItem('ari_private_mode', '1');
+    expect(await loadWidgetSnapshot()).toBeNull();
+    await AsyncStorage.setItem('ari_private_mode', '0');
+    await AsyncStorage.setItem('ari_user', JSON.stringify({ id: 'u2', country: 'US', currency: 'USD' }));
+    expect(await loadWidgetSnapshot()).toBeNull();
+  });
+
+  it('rejects another account, missing/expired sessions and stale daily totals', async () => {
+    await saveWidgetSnapshot(computeWidgetSnapshot([txn({})], [], NOW), scope);
+    mockSession = 0; mockOwner = null;
+    mockToken = token('u2'); expect(await loadWidgetSnapshot()).toBeNull();
+    mockToken = null; expect(await loadWidgetSnapshot()).toBeNull();
+    mockToken = token('u1', Date.now() / 1000 - 1); expect(await loadWidgetSnapshot()).toBeNull();
+    mockToken = token('u1');
+    mockSession = 2; expect(await loadWidgetSnapshot()).toBeNull();
+    mockSession = 0;
+    jest.setSystemTime(new Date(NOW.getTime() + 86400000));
+    mockToken = token('u1'); expect(await loadWidgetSnapshot()).toBeNull();
+    jest.setSystemTime(NOW);
+  });
+
+  it('does not let an in-flight save restore data after clear', async () => {
+    const setter = AsyncStorage.setItem as jest.Mock;
+    const original = setter.getMockImplementation()!;
+    let release!: () => void;
+    const paused = new Promise<void>(resolve => { release = resolve; });
+    setter.mockImplementationOnce(async (key: string, value: string) => {
+      await paused; await original(key, value);
+    });
+    const writing = saveWidgetSnapshot(computeWidgetSnapshot([txn({})], [], NOW), scope);
+    await Promise.resolve();
+    const clearing = clearWidgetSnapshot();
+    release();
+    await Promise.all([writing, clearing]);
+    expect(await AsyncStorage.getItem('ari_widget_snapshot')).toBeNull();
+  });
+
+  it('computes only the current owner rows and budgets for a widget refresh', async () => {
+    await refreshAriWidget([txn({ amount: 12.34 }), txn({ userId: 'u2', amount: 9000 })],
+      [{ userId: 'u1', month: '2026-07', limit: 50.55 }, { userId: 'u2', month: '2026-07', limit: 8000 }, {userId:'u1',month:'2026-06',limit:9000}], scope, NOW);
+    const value = await loadWidgetSnapshot();
+    expect(value?.spentToday).toBe(12.34);
+    expect(value?.monthBudget).toBe(50.55);
+  });
+});
+
+it('keeps the current owner widget when an earlier account finishes deletion', async () => {
+ await saveWidgetSnapshot(computeWidgetSnapshot([txn({amount:12.34})], [], NOW), scope);
+ await eraseDeletedAccountWidget('old-owner');
+ expect((await loadWidgetSnapshot())?.spentToday).toBe(12.34);
+ await eraseDeletedAccountWidget('u1');
+ expect(await loadWidgetSnapshot()).toBeNull();
+});
+
+it('uses the overall owner/month budget instead of adding category limits to it', async () => {
+ const budgets=[{userId:'u1',month:'2026-07',limit:50.55}];
+ const overallBudget={userId:'u1',month:'2026-07',limit:200.25};
+ await refreshAriWidget([txn({amount:21.45})],budgets,{...scope,overallBudget},NOW);
+ expect((await loadWidgetSnapshot())?.monthBudget).toBe(200.25);
+ expect((await loadWidgetSnapshot())?.budgetFraction).toBeCloseTo(21.45/200.25);
+ for(const invalid of [{...overallBudget,userId:'u2'},{...overallBudget,month:'2026-06'}]) {
+  await refreshAriWidget([txn({amount:21.45})],budgets,{...scope,overallBudget:invalid},NOW);
+  expect((await loadWidgetSnapshot())?.monthBudget).toBe(50.55);
+ }
+});
+
+it('reports failed confirmed widget erasure instead of swallowing a silent storage failure', async () => {
+ await saveWidgetSnapshot(computeWidgetSnapshot([txn({amount:12.34})],[],NOW),scope);
+ jest.mocked(AsyncStorage.removeItem).mockResolvedValueOnce(undefined);
+ await expect(eraseDeletedAccountWidget('u1')).rejects.toThrow('cleanup was not confirmed');
+ expect(await loadWidgetSnapshot()).not.toBeNull();
+ await eraseDeletedAccountWidget('u1');
+ expect(await loadWidgetSnapshot()).toBeNull();
 });

@@ -154,3 +154,20 @@ privacy claims with six-language bounded copy and current review notes. All text
 lengths validated; fluent/market/privacy/contact/actual-screenshot acceptance remains.
 Financial profiles stayIN/US/GB/AU. Issue19 closed; issue16 scheduled monthly proof
 pending. Earlier native/staging entries above are history, not the latest candidates.
+
+
+## December1 Hostinger check and recovery choice
+
+Hostinger owner login completed. Read-only UI confirms pinegrass.in Active;
+Emails lists one plan for another domain and no pinegrass.in email plan. No purchase,
+free-plan enrollment, DNS, credential or SMTP mutation. Resend Pro20USD/month remains
+unapproved. Owner requested simpler recovery/removing SMTP; product choice is pending:
+keep email signup/reset with an existing/no-new-subscription sender, or Google/Apple
+for new accounts with safe existing-account access/recovery. Do not disable email
+confirmation or remove legacy accounts. Provider-only changes require explicit
+country onboarding and provider reauthentication for account deletion; current
+social defaults/deletion are not accepted release behavior. Credentials stay out of Git.
+
+Monthly cron is Ready with no new execution proof as of tool time November30
+19:05UTC / December1 00:35IST, before scheduled09IST. Issue16 remains open.
+Six existing web deployments require approval; none accepted. No public release.

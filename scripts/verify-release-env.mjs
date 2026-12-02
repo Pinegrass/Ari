@@ -1,5 +1,6 @@
-const releaseProfiles = new Set(['preview', 'production', 'internal-release']);
+const releaseProfiles = new Set(['preview', 'production', 'internal-release', 'release-acceptance']);
 const profile = process.env.EAS_BUILD_PROFILE;
+const acceptance = profile === 'release-acceptance';
 
 if (!releaseProfiles.has(profile)) {
   console.log(`[release-env] Skipping release checks for profile ${profile ?? 'local'}.`);
@@ -17,11 +18,11 @@ if (!['android', 'ios'].includes(platform)) {
 const paidPlansEnabled = process.env.EXPO_PUBLIC_PAYWALL_ENABLED === 'true';
 const required = [
   'EXPO_PUBLIC_API_URL',
-  'EXPO_PUBLIC_SENTRY_DSN',
   'EXPO_PUBLIC_SUPABASE_URL',
   'EXPO_PUBLIC_SUPABASE_ANON_KEY',
   'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID',
 ];
+if (!acceptance) required.push('EXPO_PUBLIC_SENTRY_DSN');
 
 if (platform === 'ios' && paidPlansEnabled) {
   required.push('EXPO_PUBLIC_REVENUECAT_IOS_API_KEY');
@@ -38,6 +39,29 @@ if (missing.length > 0) {
 for (const name of ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_SUPABASE_URL']) {
   if (new URL(process.env[name]).protocol !== 'https:') {
     throw new Error(`[release-env] ${name} must use HTTPS.`);
+  }
+}
+
+if (acceptance) {
+  const expected = {
+    APP_VARIANT: 'release-acceptance',
+    EXPO_PUBLIC_API_URL: 'https://ari-release-api-ari-release-staging-2026-11-28.up.railway.app/api',
+    EXPO_PUBLIC_SUPABASE_URL: 'https://fzrlbodokgisxcyblmhm.supabase.co',
+    EXPO_PUBLIC_PAYWALL_ENABLED: 'false',
+    EXPO_PUBLIC_SENTRY_DISABLED: 'true',
+  };
+  const mismatches = Object.keys(expected).filter((name) => process.env[name] !== expected[name]);
+  if (mismatches.length) {
+    throw new Error(`[release-env] Acceptance staging configuration mismatch: ${mismatches.join(', ')}`);
+  }
+  let keyScope;
+  try {
+    keyScope = JSON.parse(Buffer.from(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY.split('.')[1], 'base64url').toString());
+  } catch {
+    throw new Error('[release-env] Acceptance builds require the staging public anon key.');
+  }
+  if (keyScope.role !== 'anon' || keyScope.ref !== 'fzrlbodokgisxcyblmhm') {
+    throw new Error('[release-env] Acceptance key must be public and belong to staging.');
   }
 }
 

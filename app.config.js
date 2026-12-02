@@ -9,7 +9,11 @@ module.exports = ({ config }) => {
 
   return {
     ...config,
-    ...(process.env.EXPO_UPDATES_CHANNEL ? {
+    ...(process.env.APP_VARIANT === 'release-acceptance' ? {
+      name: 'Ari Acceptance',
+      updates: { ...config.updates, enabled: false },
+    } : {}),
+    ...(process.env.EXPO_UPDATES_CHANNEL && process.env.APP_VARIANT !== 'release-acceptance' ? {
       updates: {
         ...config.updates,
         requestHeaders: {
@@ -20,6 +24,10 @@ module.exports = ({ config }) => {
     } : {}),
     android: {
       ...config.android,
+      // Development overlays are unused by the public application.
+      blockedPermissions: [...new Set([
+        ...(config.android?.blockedPermissions ?? []), 'android.permission.SYSTEM_ALERT_WINDOW',
+      ])],
       ...(googleServicesFile ? { googleServicesFile } : {}),
     },
   };

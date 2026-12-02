@@ -40,6 +40,7 @@ yarn-error.*
 .env*.local
 .env.development
 .env.production
+.env.eas-simulator
 
 # Firebase / Google Cloud service accounts
 *-service-account*.json

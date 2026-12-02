@@ -1,6 +1,8 @@
+import * as Crypto from 'expo-crypto';
+import { browserProviderSignIn } from './providerBrowserAuth';
 import { Platform } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { isSupabaseConfigured, supabase } from './supabase';
+import { isSupabaseConfigured, supabase, createTransientAuthClient } from './supabase';
 import { secureStorage } from './secureStorage';
 import { addBreadcrumb, captureError, Sentry } from '../config/sentry';
 import { trackAuthAttempt, trackAuthResult, type AuthStage } from './authTelemetry';
@@ -9,6 +11,7 @@ export interface AppleAuthResult {
   ok: boolean;
   error?: string;
   cancelled?: boolean;
+  reauthToken?: string;
 }
 
 function appleErrorCode(error: unknown): string | undefined {
@@ -47,7 +50,8 @@ export async function isAppleSignInAvailable(): Promise<boolean> {
   }
 }
 
-export async function signInWithApple(): Promise<AppleAuthResult> {
+export async function signInWithApple(expectedUserId?: string): Promise<AppleAuthResult> {
+  if (Platform.OS !== 'ios') return browserProviderSignIn('apple', expectedUserId);
   trackAuthAttempt({ provider: 'apple', flow: 'native', stage: 'configuration' });
   if (!isSupabaseConfigured()) {
     appleResult('configuration', 'failed', 'not_configured');
@@ -61,9 +65,13 @@ export async function signInWithApple(): Promise<AppleAuthResult> {
 
   trackAuthAttempt({ provider: 'apple', flow: 'native', stage: 'provider_picker' });
   let credential: AppleAuthentication.AppleAuthenticationCredential;
+  let rawNonce: string;
   try {
+    rawNonce = Crypto.randomUUID();
+    const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
     addBreadcrumb('auth', 'apple: native sign-in starting');
     credential = await AppleAuthentication.signInAsync({
+      nonce: hashedNonce,
       requestedScopes: [
         AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
         AppleAuthentication.AppleAuthenticationScope.EMAIL,
@@ -92,9 +100,11 @@ export async function signInWithApple(): Promise<AppleAuthResult> {
   trackAuthAttempt({ provider: 'apple', flow: 'native', stage: 'supabase_exchange' });
   let session: { access_token: string };
   try {
-    const { data, error } = await supabase.auth.signInWithIdToken({
+    const authClient = expectedUserId ? createTransientAuthClient() : supabase;
+    const { data, error } = await authClient.auth.signInWithIdToken({
       provider: 'apple',
       token: credential.identityToken,
+      nonce: rawNonce,
     });
     if (error || !data.session) {
       Sentry.captureMessage('supabase_apple_exchange_failed', {
@@ -104,6 +114,9 @@ export async function signInWithApple(): Promise<AppleAuthResult> {
       appleResult('supabase_exchange', 'failed', 'supabase_exchange_failed');
       return { ok: false, error: 'Apple sign-in failed. Please try again or use your email.' };
     }
+    if (expectedUserId) return data.session.user.id === expectedUserId
+      ? { ok: true, reauthToken: data.session.access_token }
+      : { ok: false, error: 'Use the same account to confirm deletion.' };
     session = data.session;
     appleResult('supabase_exchange', 'success');
   } catch (error) {

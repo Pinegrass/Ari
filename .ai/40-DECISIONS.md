@@ -1,5 +1,17 @@
 # Durable Decisions
 
+## 1 December 2026 — Provider signup with legacy access preserved
+
+Owner explicitly selected Google/Apple for new accounts and preservation of existing
+email/password accounts. No new SMTP subscription or disabled email confirmation.
+Provider-only users must explicitly choose their financial country before money
+screens; provider proof for account deletion must belong to the same account and
+reflect a recent OAuth authentication. Existing currency/data are never relabelled.
+Six display languages do not imply financial support beyond the four supported
+countries. Stage additive policy/schema and clients before coordinated production;
+account configuration and exact native/provider acceptance are independent gates.
+Browser access changes retain action-time approval and private credential takeover.
+
 ## 21 November 2026 — Free personal report reviews
 
 Ari remains free for this release. Weekly and monthly reviews use recorded
@@ -231,3 +243,32 @@ action clears storage. Web Locks protect cross-tab journals; same-origin malicio
 JavaScript remains outside this storage guarantee. Coordinate legacy clients before
 strict server rollout. Server-only RLS receipt tables intentionally have no client
 policy; test setup must not expand service/client privileges to create fixtures.
+
+
+## December 2 — recorded-money coaching boundaries
+
+Aggregate currency values before JSON conversion, preserving minor units. Compare
+budgets over their actual calendar period. Recorded income minus expenses is a
+recorded net, with unknown actual savings, balance and coverage. Rates without
+positive recorded income remain null. Unknown/different goal currencies supply
+names only, not inferred or converted comparable amounts. These rules apply to
+legacy AI context as well as the deterministic report engine.
+
+## December 2 — native storage and secure OTA compatibility
+
+Pass decoded Uint8Array to the Android AES combined-data bridge; retain existing
+Base64 storage and AES-GCM owner binding. Mocks must enforce the native bridge
+contract so Node-only API permissiveness cannot hide failed native writes.
+Native acceptance can invalidate previously built artifacts. Rebuild the final
+source after fixes. Security patching config-plugin code can change fingerprints;
+never force public57 runtime to distribute an otherwise incompatible OTA.
+
+
+## December 2 — Confirmed owner erasure and offline identity
+
+Only server-confirmed account deletion sets the durable minimal local owner fence.
+Erase that captured owner's ledger key/payloads/orphans, proven legacy rows and local
+financial caches/vault; preserve foreign/unresolved rows. Logout keeps pending work.
+Report incomplete local cleanup separately and never retry a confirmed server DELETE.
+Account/session changes fence queued mutations and late responses. Cached profiles
+must match the SecureStore token subject; this local check never authorizes API use.

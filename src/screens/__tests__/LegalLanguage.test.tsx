@@ -4,7 +4,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import PrivacyPolicyScreen from '../PrivacyPolicyScreen';
 import TermsScreen from '../TermsScreen';
 
-let mockLanguage: 'en' | 'hi' = 'hi';
+let mockLanguage: 'en' | 'hi' | 'ar' = 'hi';
 const mockSetLanguage = jest.fn();
 jest.mock('../../i18n/LanguageContext', () => ({ useLanguage: () => ({
   language: mockLanguage, phrase: (text: string) => text, setLanguage: mockSetLanguage,
@@ -40,4 +40,13 @@ it('keeps all terms and the separate no-card trial checkout in both languages', 
   mockLanguage = 'en'; view.rerender(<TermsScreen onBack={jest.fn()} />);
   expect(view.getByText('12. Contact')).toBeTruthy();
   expect(view.getByText(/A purchase requires a separate checkout/).props.accessibilityLanguage).toBe('en');
+});
+
+it('labels fallback English notices as English for Arabic screen readers', () => {
+  mockLanguage = 'ar';
+  const privacy = render(<PrivacyPolicyScreen onBack={jest.fn()} />);
+  expect(privacy.getByText(/Confirm deletion with your account password/).props.accessibilityLanguage).toBe('en');
+  privacy.unmount();
+  const terms = render(<TermsScreen onBack={jest.fn()} />);
+  expect(terms.getByText(/These Terms form a binding agreement/).props.accessibilityLanguage).toBe('en');
 });
