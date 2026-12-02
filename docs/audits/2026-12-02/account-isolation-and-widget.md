@@ -1,4 +1,4 @@
-# Android account isolation and widget acceptance â€” 2 December 2026
+# Android account isolation and widget acceptance — 2 December 2026
 
 This audit supersedes pending native statements in the earlier native-reports-and-ledger.md.
 Only nonce-owned staging identities and synthetic transactions were used. Production
@@ -14,7 +14,7 @@ Android1.3.0(72), staging bindings, x86_64 only, OTA/Sentry disabled.
 Account AUS/USD had income2000.25 onNovember1, expenses12.34/7.66 inNovember,
 and21.45 onDecember2. Home and local rows retained exact cents and correct currency.
 December overall budget200 showed21.45 spent/178.55 left. Owned goal300 rendered.
-WeeklyNovember26â€“December2 showed41.45 spend,0 recorded income,3 entries/3 days.
+WeeklyNovember26–December2 showed41.45 spend,0 recorded income,3 entries/3 days.
 December month-to-date showed21.45 spend/1 entry/1 day. FullNovember showed
 income2000.25/spend20/recorded net1980.25. Budget CTA/back preserved selected month.
 Missing income prompted recording income instead of asserting actual savings.
@@ -58,7 +58,7 @@ Both fixture credential files and duplicate A file removed. Metadata-only receip
 and redacted native event log remain privately under D:/Codex/Artifacts/Ari/2026-12-02.
 
 Six-language signup chooser visible; report API language compatibility uses the
-mobile mapping (Hindiâ†’hi, othersâ†’en). Sixteen API owner/currency/period checks pass.
+mobile mapping (Hindi→hi, others→en). Sixteen API owner/currency/period checks pass.
 This does not certify fluent translations or provider login. Google/Apple flows,
 latest iOS native and Play-signed OAuth remain unverified. No publication performed.
 
