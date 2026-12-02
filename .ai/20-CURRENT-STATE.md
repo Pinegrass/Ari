@@ -6,7 +6,7 @@ No SMTP purchase or email-confirmation weakening. Git author/committer must be
 
 ## Source and verification
 
-- Mobile worldwide: `c96b159d6c97370fe825ad04208f0f263f8a1fe1`, PR16 (base
+- Mobile worldwide: `42c28717170c33859fbb047d79fddccb0bec4a64`, PR16 (base
   `codex/ari-store-metadata`). Provider-first signup, explicit country setup,
   same-owner recent provider proof for deletion, six locales and no Android overlay.
   Ledger fix `3c7c16018c739fafaf982df7459de616e23e8a74`:777 tests/82 suites pass
@@ -49,14 +49,55 @@ native file picker; legacy-password deletion and signed-out return. Admin confir
 fixture404 and removed private credentials. Session `01a2352a-204b-765c-8609-42fd1e4805f0`
 is STOPPED and local connection reset. Personal phones were not touched.
 
-**Native blocker found:** reports saw3 server records while local ledger/export
-stayed0 across cold restart. Android Expo AES `fromCombined` bridge accepts bytes,
-but Ari supplied a Base64 string. Fixed by decoding stored ciphertext to Uint8Array;
-keys, ciphertext format, owner binding and authenticated readback stay intact. Mock
-now enforces the actual Android contract and reproduces the prior failure. Fresh
-staging APK `d1be9161-ab06-4f9d-b001-5a956feebb88` on source3c7c160 is IN_PROGRESS;
-its recorded runtime is509a1457. Native sync, transaction CSV and account JSON still
-need acceptance on this fix. Later copy commitc96b159 is not embedded in that APK.
+**Native ledger fix accepted:** APKd1be9161-ab06-4f9d-b001-5a956feebb88 on3c7c160
+FINISHED, SHA25622e3d1329f1392e669d1596d294a0befad8ba2a659156373e286e2a4c2ace798,
+runtime509a1457. Cloud01a23573-8ded-7918-a15e-b41a6d8e79ba exercised3 local rows,
+cold-restart persistence, transaction CSV and account JSON native file saves. File
+contents were not independently opened. Admin cleanup confirmed404; read-only DB
+checks found0 owned rows across45 owner columns. Session STOPPED; connection reset.
+No cloud session or fixture is active. Artifacts remain private under D:/Codex.
+
+Native rows revealed INR formatting for a US/USD account. Sourcefd1373ce2ec1aa9f3d8e19c4d2f929f28aa49a2a
+fixes shared currency formatting, remounts financial context by owner and binds widgets
+to current owner/session/profile/private mode/language with precise minor units. It
+masks unhydrated/expired/stale/unknown snapshots, fences delayed writes, and clears
+widgets on logout. All797 tests/83 suites plus1 skip and all4 CI46832406319 jobs pass;
+types/lint/config8 pass. Emulator staging profile now compiles onlyx86_64; production
+architecture settings unchanged. These changes still need native acceptance.
+
+**Account isolation/deletion source completed, native acceptance pending:** c50d03e
+scopes offline API snapshots by owner/session; all4 CI46833617682 jobs pass.
+Confirmed deletion now erases captured-owner ledger AES key, manifests/orphan
+ciphertexts and provably owned legacy rows, bill data, contribution vault, scoped
+API cache, streak/dismissal metadata, matching profile/widget. Foreign and unresolved
+legacy rows stay. Durable minimal deleted-owner marker prevents delayed writes from
+resurrecting data; ordinary logout retains pending work. Partial cleanup is reported
+separately from authoritative server success and does not replay DELETE. Profile
+cache matches the SecureStore local token subject; signout/stale startup/background
+responses and queued local mutations are fenced. Local token parsing is NOT server
+JWT verification. Privacy notice documents the minimal local deletion fence.
+Exact-source all4CI46846256821 pass:816 tests/84 suites plus1 existing skip,
+75.02% statements/71.73% branches/78.46% lines; types/lint/config8 pass. New x86_64
+staging APKd3ea5f79-f65d-40e6-a731-7e84cff2e687 FINISHED from42c2871,
+61571370 bytes/SHA256716846bfdfa2b56f05999ddc702d752283cbcf26afb57bb142863bda47a207be.
+Onlyx86_64 native libraries confirmed. Started cloud01a23609 then STOPPED for Apple
+manual handoff before fixture/testing; connection reset. No fixture created.
+Native currency/widget/isolation/deletion acceptance pending. Do not publish yet.
+
+An isolated worker candidate37a08b04540589452bd794f9f3679f2109fea73c is prepared in
+C:/Users/Augustus Rex/.codex/worktrees/ari-monthly-worker-fix/ari-backend-p0-review,
+branchcodex/ari-monthly-worker-compatible-fix, draftPR29 against pinned
+codex/ari-monthly-worker-baseline (711ed73). Structured-output/privacy fix plus monthly
+cents/recorded-net/names-only legacy goal safeguards; models/auth/migrations/worker
+entrypoint/scheduler match deployed711ed73 exactly. google-genai2.19 requires
+supabase2.31 for compatiblehttpx; fresh D:/Codex/Environments/ari-monthly-worker
+passes709 tests, pip check,64-dependency audit0. All3 CI46826880555 jobs pass, including
+protected-baseline contract. No deployment or batch replay; live provider proof
+passed isolated local synthetic provider proof on15412d1 using the existing worker
+key privately in memory, no DB/push configuration. Both old/new cases valid JSON/STOP;
+fixed363tokens. Prior case also passed: December1 failure not reproduced or causally
+proven. No key copied to staging/persisted/printed. Worker docs HEAD3e102a6; runtime
+code unchanged. This branch must only run the worker command.
 
 ## Live services and remaining gates
 
@@ -68,8 +109,10 @@ native identity deleted; no customer replay or notification gate activation.
 
 Apple browser Services ID `com.pinegrass.ari.web` saved/enabled/Ari-primary verified
 for the approved domains and two Supabase callbacks. Ari-only private key creation
-and secret configuration require the pending user manual browser step. Do not use
-CUA while takeover is pending. Google dev account is verified but lacks access to
+and secret configuration require manual browser work. Current Apple form is at
+Register for Ari Sign in with Apple, only47WKL6Q47D.com.pinegrass.ari scoped. User
+returned browser control; prepare manual Register/Download handoff. No key created.
+After requestUserTakeover, noCUA until user explicitly returns control. Google dev account is verified but lacks access to
 project884760562268 (`ari-app-db12a`); owner access is pending. Actual native/browser
 Google+Apple flows are UNVERIFIED. Legacy password-reset delivery is UNVERIFIED.
 
@@ -79,15 +122,35 @@ still uses google-genai1.2.0. Prepare a schema-compatible hotfix only after synt
 provider proof; do not deploy the entire country/auth branch to that worker. Isolated
 staging smoke service `4cb1b51a-a27f-41b6-b403-e9855781d276` (deploymente0e4005e)
 exits closed because its original source-service key reference supplied no usable
-Gemini key. Needs working existing key entered privately. No DB, push, domain,
+Gemini key. This unused service remains unchanged; local isolated proof used the
+existing production worker key and passed. No DB, push, domain,
 schedule or automatic restart on smoke. Daily/outbox sending stays disabled.
 
 UI languages EN/HI/ES/FR/PT-BR/AR; financial countries IN/US/GB/AU. Corrected visible
 Spanish/Arabic HTML entities and entry labels; privacy deletion copy now matches
 password/provider reauthentication. Legal fallback English has English speech tags.
 Full fluent/legal review and global legal notices are still gates. iOS native,
-provider, backup/isolated recovery, accessibility, store/market and pilot evidence
+provider, application recovery, accessibility, store/market and pilot evidence
 remain open. No store, TestFlight, production schema/API/web or OTA publication.
 
 Evidence: `docs/audits/2026-12-02/native-reports-and-ledger.md`. Private binaries,
 screenshots and simulator/fixture credentials stay outside Git under D:/Codex/Artifacts.
+
+
+## Fresh production logical recovery
+
+December2 read-only consistent public/auth/supabase_migrations backup505645 bytes,
+SHA256fc40c89f432e18e01bb4232ad2232d200f9cdb444ac905169cc1d1a3a5a93c5e.
+Isolated PostgreSQL17 networknone restore:all60 table counts match (32public/27auth/
+1migration), public invalid indexes0/unvalidated FK+check0, verification23.88seconds.
+Exact temporary container/volume removed/absence verified. Private ACL-restricted
+archive/results under D:/Codex/Artifacts/Ari/restore-2026-12-02. ProductionStorage
+objects0 by read-only query. Logical data recovery gate exercised; no running-app
+auth/PITR/role-ACL/provider/off-site recovery claim. Report:docs/audits/2026-12-02/
+production-logical-recovery.md. No production mutations/deployment.
+
+Additional bill-erasure verification fix: strict cancellation/readback failures now
+produce partial-cleanup status while still erasing owner bill rows. Late binding
+cannot restore a deleted owner.49 focused bill/deletion/export tests, types/target
+lint pass. This JS-only change postdates the42c2871 staging APK; final candidate
+must include it and pass exact-source CI/native acceptance.

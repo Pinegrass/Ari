@@ -62,3 +62,51 @@ separately: runtime6450c23e5c42758e053e02ad198e2c0fabeaa324,
 SHA2562a00bfa8d8469145a92ad08f9581ce5f682940659db83c55fa068f2f8a92302b.
 These pre-fix artifacts are not final release candidates. No store/TestFlight/OTA
 submission or production deployment was performed.
+
+## Later canary and account-isolation audit
+
+Fixed-ledger staging APKd1be9161/source3c7c160 FINISHED, SHA256
+22e3d1329f1392e669d1596d294a0befad8ba2a659156373e286e2a4c2ace798, runtime509a1457.
+Three entries appeared locally and survived a cold restart; transaction CSV and account
+JSON native file saves completed. Sourcefd1373c corrects observed INR rows for aUSD
+fixture, privacy/widget ownership and precision:797 tests/all4 CI46832406319 pass.
+Sourcec50d03e isolates previously global offline API caches;7 focused tests pass.
+Native verification of those later changes remains pending. Confirmed local account
+deletion currently only cleans bills and is an open P0 for ledger/goal/cache erasure.
+Cloud01a23573 STOPPED; Admin404/45 scoped DB columns count0; credentials removed.
+Worker37a08b0/PR29 passes709 tests/audit0/all3 CI46826880555 on pinned711ed73 baseline;
+no auth/model/migration/scheduler delta, deployment or customer batch replay.
+
+
+## Confirmed deletion and session isolation source checkpoint
+
+Deletion previously erased local bills only. The prepared fix erases captured-owner
+ledger AES key, both manifests, orphan ciphertext, provably owned legacy rows, goal
+contribution vault, derived API/streak/dismissal data and matching profile/widget.
+Foreign/unresolved rows stay. Tombstone prevents delayed resurrection; ordinary
+logout retains pending work. A partial local failure is distinct from confirmed
+server success; no server DELETE retry. Profile restore requires SecureStore subject
+match; late signout/startup and queued cross-owner writes are rejected. Token parsing
+is local cache ownership only. New native acceptance is still required.
+c50d03e all4CI46833617682 pass. Local full813 before final focused additions,
+focused47+40, types/lint/config8 pass. No active cloud session or fixture.
+
+
+## Latest candidate and manual checkpoint
+
+Deletion/isolation source42c2871 all4 CI46846256821 pass:816 tests/84suites plus1
+existing skip. Staging x86_64 APKd3ea5f79-f65d-40e6-a731-7e84cff2e687 FINISHED,
+61571370 bytes, SHA256716846bfdfa2b56f05999ddc702d752283cbcf26afb57bb142863bda47a207be.
+Cloud01a23609 started thenSTOPPED for Apple manual handoff before fixture/testing;
+connection reset, no fixture created. Native currency/widget/isolation/deletion
+acceptance remains pending. Subsequent sourcee25ebe9 verifies bill OS cancellation
+and storage erasure, preserves foreign data and blocks deleted-owner rebindings;
+49 focused bill/deletion/export tests/types/target lint pass, new exact-sourceCI
+pending. This last JS fix is not embedded in the42c2871 APK. No final publication.
+
+Fresh production logical60-table restore passed; seeproduction-logical-recovery.md.
+Local worker synthetic proof using existing key privately passed (both cases valid
+JSON/STOP; fixed363tokens), no DB/push configuration. Prior comparison also passed,
+so December1 cause not proven. No worker deployment or customer batch replay.
+Apple Register form prepared Ari-only; user must register/download private key,
+then securely configure Supabase. No key created or secret printed.

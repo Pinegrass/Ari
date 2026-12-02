@@ -106,3 +106,13 @@ contract so Node-only API permissiveness cannot hide failed native writes.
 Native acceptance can invalidate previously built artifacts. Rebuild the final
 source after fixes. Security patching config-plugin code can change fingerprints;
 never force public57 runtime to distribute an otherwise incompatible OTA.
+
+
+## December 2 — Confirmed owner erasure and offline identity
+
+Only server-confirmed account deletion sets the durable minimal local owner fence.
+Erase that captured owner's ledger key/payloads/orphans, proven legacy rows and local
+financial caches/vault; preserve foreign/unresolved rows. Logout keeps pending work.
+Report incomplete local cleanup separately and never retry a confirmed server DELETE.
+Account/session changes fence queued mutations and late responses. Cached profiles
+must match the SecureStore token subject; this local check never authorizes API use.
