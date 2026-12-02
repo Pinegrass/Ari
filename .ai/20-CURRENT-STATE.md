@@ -152,5 +152,6 @@ production-logical-recovery.md. No production mutations/deployment.
 Additional bill-erasure verification fix: strict cancellation/readback failures now
 produce partial-cleanup status while still erasing owner bill rows. Late binding
 cannot restore a deleted owner.49 focused bill/deletion/export tests, types/target
-lint pass. This JS-only change postdates the42c2871 staging APK; final candidate
+lint pass. Sourcee25ebe9 all4 CI46849834907 pass:819 tests/84suites plus1skip,
+types/lint/audit/config8 pass. This JS-only change postdates the42c2871 staging APK; final candidate
 must include it and pass exact-source CI/native acceptance.
