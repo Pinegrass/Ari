@@ -1,24 +1,35 @@
-# Latest checkpoint — Account erasure implemented; build and exercise candidate
+# Latest checkpoint — Apple Register/Download handoff; resume native acceptance
 
-Mobile PR16 on codex/ari-provider-signup. c50d03e offline cache all4CI46833617682 pass.
-New uncommitted confirmed-owner cleanup and auth/streak/queued-write isolation are
-implemented; full813 tests before final additions, focused47+40, types/lint/config8
-pass. Commit exact reviewed source with dev@pinegrass.in author/committer, push PR16
-and inspect all4 CI. Then build release-acceptance Android x86_64 staging APK.
-Exercise US/USD minor units, widgets/private mode, two-account isolation and native
-confirmed deletion. Preserve foreign/unresolved legacy data and ordinary logout work.
-No fixture or simulator is active. Token subject matching is local display ownership,
-not API authorization. Partial local cleanup must never replay confirmed DELETE.
+Mobile source42c2871 all4 CI46846256821 pass (816 tests/84suites plus1skip).
+Additional bill strict cleanup/readback/tombstone fix:49 focused tests/types/lint pass,
+commit/push and inspect exact-source CI. APKd3ea5f79-f65d-40e6-a731-7e84cff2e687 FINISHED
+on42c2871 (before bill strict verification),61571370 bytes, onlyx86_64 libraries,
+SHA256716846bfdfa2b56f05999ddc702d752283cbcf26afb57bb142863bda47a207be. File under
+D:/Codex/Artifacts/Ari/2026-12-02/Ari-account-privacy-acceptance-72.apk.
+Cloud01a23609-0dd0-749e-8fdb-f61ec55e27a8 started thenSTOPPED for Apple manual step
+before any fixture/acceptance. Dotenv reset; no fixture created or active session.
+Next test exact final source currency/cents/widget/private mode, two-account/offline
+isolation and confirmed deletion. New native or fingerprint-proven staging OTA only;
+never force public57 runtime. Historical061 archives are not final candidates.
 
-Staging APKd1be9161/source3c7c160 native sync3 rows/cold restart/CSV+JSON saves passed.
-Currency₹bug found and fixed in source, native verification pending. Session01a23573
-STOPPED, fixture/Admin404/45 scoped DB counts0, dotenv reset. No session/fixture active.
-After cleanup code/tests/CI, build the newx86_64 staging APK and test currency, widgets,
-private mode, two-account isolation and deletion; then rebuild final Android/iOS source.
-Historical061 native archives miss later fixes. Do not publish forced-runtime OTA.
+Apple browser tab6 at Register, keyname Ari Sign in with Apple, only primary
+47WKL6Q47D.com.pinegrass.ari. No key registered/downloaded yet. User returned browser
+control after confusion about a button. Prepare requestUserTakeover for user to click
+Register/Download, keep.p8 private, then return control. Once takeover requested,
+NO CUA or completion until user returns. Next configure Supabase production/staging
+Apple secret securely; no credentials in chat. Approved ServicesID remains enabled.
+Google project884760562268 dev access still denied; actual provider flows unverified.
 
-Worker37a08b0 draftPR29, baseline711ed73,709 tests/audit0/all3 CI46826880555 pass.
-WorktreeC:/Users/Augustus Rex/.codex/worktrees/ari-monthly-worker-fix/ari-backend-p0-review.
-APIcandidate7fd2f2b, stagec7f778f, prodfdd03c4, webb184c74 unchanged. See20-CURRENT-STATE.
-Apple/Gemini manual browser takeover STILL PENDING: noCUA/completion until user returns.
-Google project884760562268 dev access denied. No deployment/store/OTA/pilot acceptance.
+Gemini no longer needs user key entry. Isolated local synthetic comparison on worker
+15412d1 used existing production worker key only in process memory, APP_ENVstaging,
+dotenv disabled, no DB/service-role/push configuration. Both cases valid JSON/STOP,
+fixed363tokens; prior also passed so December1 cause not proven. Worker docs3e102a6,
+provider/runtime code37a08b0,709 tests/audit0/all3CI46826880555 pass. No deployment,
+customer batch replay or issue16 closure. Do not deploy worker baseline as HTTP API.
+
+Fresh production read-only logical backup/isolatedPG17 restore:all60 scoped table
+counts match, public invalid indexes0/unvalidated constraints0;23.88seconds. Exact
+temporary container/volume removed. ACL-restricted private archive/results under
+D:/Codex/Artifacts/Ari/restore-2026-12-02. ProductionStorageobjects0. Running-app auth,
+PITR/role-ACL/off-site/provider recovery remain unverified. APIhealth confirms prodfdd03c4,
+stagec7f778f; backendcandidate7fd2f2b and webb184c74 unchanged. No production release.
