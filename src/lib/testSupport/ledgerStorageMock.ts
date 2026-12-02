@@ -16,6 +16,10 @@ export const ledgerStorage = {
     await AsyncStorage.setItem(rowKey(account), JSON.stringify(snapshot.rows));
     await AsyncStorage.setItem(metaKey(account), JSON.stringify(snapshot.meta));
   },
+  async eraseDeletedAccount(account: string) {
+    await AsyncStorage.setItem(`ari_account_deleted_v1:${account}`, '1');
+    await this.clear(account);
+  },
   async clear(account: string | null) {
     await AsyncStorage.removeItem(rowKey(account));
     await AsyncStorage.removeItem(metaKey(account));

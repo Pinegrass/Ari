@@ -1,51 +1,41 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Native-free component fixtures. */
 import React from 'react';
-import { Animated } from 'react-native';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { Platform } from 'react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import RegisterScreen from '../RegisterScreen';
-
-const mockRegister = jest.fn();
-const mockNavigate = jest.fn();
-jest.mock('../../context/AuthContext', () => ({ useAuth: () => ({ register: mockRegister }) }));
-jest.mock('../../i18n/LanguageContext', () => ({ useLanguage: () => ({ phrase: (text: string) => text }) }));
-jest.mock('../../utils/detectCountry', () => ({ detectCountryFromDevice: () => 'US' }));
-jest.mock('../../components/CountryPicker', () => () => null);
+const mockGoogle = jest.fn();
+const mockLogin = jest.fn();
+const mockRefresh = jest.fn();
+const mockProfile = jest.fn();
+jest.mock('../../context/AuthContext', () => ({ useAuth: () => ({ login: mockLogin, refreshFromSession: mockRefresh }) }));
+jest.mock('../../api/auth', () => ({ getProviderProfile: () => mockProfile() }));
+jest.mock('../../lib/socialAuth', () => ({ useGoogleSignIn: () => ({ ready: true, signIn: mockGoogle }) }));
+jest.mock('../../lib/appleAuth', () => ({ isAppleSignInAvailable: async () => false, signInWithApple: jest.fn() }));
+jest.mock('expo-apple-authentication', () => ({}));
+jest.mock('../../components/LanguageControl', () => () => null);
 jest.mock('../../components/ui/Icon', () => () => null);
-jest.mock('../../components/ScreenShell', () => function MockScreenShell({ children }: { children: React.ReactNode }) { return children; });
-jest.mock('../../components/ui/Input', () => function MockInput({ onChangeText, value, placeholder }: Record<string, unknown>) {
-  const { TextInput } = require('react-native');
-  return <TextInput onChangeText={onChangeText} value={value} placeholder={placeholder} />;
+jest.mock('../../components/ScreenShell', () => ({ children }: { children: React.ReactNode }) => children);
+jest.mock('../../i18n/LanguageContext', () => ({ useLanguage: () => ({ phrase: (text: string) => text }) }));
+jest.mock('../../config/sentry', () => ({ Sentry: { captureMessage: jest.fn(), captureException: jest.fn() }, addBreadcrumb: jest.fn() }));
+jest.mock('../../lib/authTelemetry', () => ({ trackAuthAttempt: jest.fn(), trackAuthResult: jest.fn() }));
+const renderScreen = () => render(<RegisterScreen navigation={{ goBack: jest.fn() } as never} route={{ name: 'Register' } as never}/>);
+beforeEach(() => { jest.clearAllMocks(); (Platform as { OS: string }).OS = 'android'; mockProfile.mockResolvedValue({ id: 'owner', countrySetupRequired: true }); });
+it('offers provider signup and preserves an explicit existing-email login path', async () => {
+  const screen = renderScreen();
+  expect(screen.getByText('Continue with Google')).toBeTruthy();
+  expect(screen.queryByPlaceholderText('you@example.com')).toBeNull();
+  fireEvent.press(screen.getByText('Existing email account? Sign in'));
+  fireEvent.changeText(screen.getByPlaceholderText('you@example.com'), 'legacy@example.test');
+  fireEvent.changeText(screen.getByPlaceholderText('Your password'), 'existing-password');
+  fireEvent.press(screen.getByText('Sign In'));
+  await waitFor(() => expect(mockLogin).toHaveBeenCalledWith('legacy@example.test', 'existing-password'));
 });
-
-beforeEach(() => {
-  jest.clearAllMocks(); mockRegister.mockResolvedValue('verification_required');
-  jest.spyOn(Animated, 'spring').mockReturnValue({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() });
-});
-afterEach(() => jest.restoreAllMocks());
-
-async function submit() {
-  const screen = render(<RegisterScreen navigation={{ navigate: mockNavigate, goBack: jest.fn() } as never}
-    route={{ params: undefined } as never} />);
-  fireEvent.changeText(screen.getByPlaceholderText('Rahul Sharma'), 'Fixture User');
-  fireEvent.changeText(screen.getByPlaceholderText('rahul@example.com'), 'fixture@example.test');
-  fireEvent.changeText(screen.getByPlaceholderText('At least 6 characters'), 'fixture-not-real-password');
-  fireEvent.press(screen.getByLabelText('Continue to next step'));
-  fireEvent.press(screen.getByLabelText('Continue to next step'));
-  fireEvent.press(screen.getByLabelText('Start my journey'));
-  await waitFor(() => expect(screen.getByText('Check your email')).toBeTruthy());
-  return screen;
-}
-
-it('waits for verification instead of navigating to the signed-in application', async () => {
-  const screen = await submit();
-  expect(mockNavigate).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByText('Sign in'));
-  expect(mockNavigate).toHaveBeenCalledWith('Login', undefined, { pop: true });
-});
-
-it('clears the submitted password before another registration attempt', async () => {
-  const screen = await submit();
-  fireEvent.press(screen.getByText('Use another email'));
-  expect(screen.getByPlaceholderText('At least 6 characters').props.value).toBe('');
-  expect(mockRegister).toHaveBeenCalledTimes(1);
+it('coalesces rapid provider taps and forwards required country setup to the auth context', async () => {
+  let finish!: (value: { ok: boolean }) => void;
+  mockGoogle.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const screen = renderScreen();
+  const button = screen.getByLabelText('Continue with Google');
+  act(() => { fireEvent.press(button); fireEvent.press(button); });
+  expect(mockGoogle).toHaveBeenCalledTimes(1);
+  await act(async () => { finish({ ok: true }); });
+  await waitFor(() => expect(mockRefresh).toHaveBeenCalledWith({ id: 'owner', countrySetupRequired: true }, 'google'));
 });

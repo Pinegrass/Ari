@@ -1,3 +1,4 @@
+import { markAccountDeleted } from '../accountStorage';
 /**
  * Tests for the bill storage + local-notification scheduling layer. Stateful
  * in-memory mocks for AsyncStorage and expo-notifications let us assert the real
@@ -361,4 +362,28 @@ test('different INITIAL_SESSION discards tap even if previous owner later logs i
   await observeInitialBillSession('account-b');
   expect(await lookup).toBeNull();
   await setBillAccount('account-a');
+});
+
+it('reports failed reminder cancellation but still erases the confirmed owner bill rows', async () => {
+ mockStore.set('ari_bills:account:account-a', JSON.stringify([makeBill()]));
+ mockStore.set('ari_bills:account:account-b', JSON.stringify([makeBill({name:'Retained'})]));
+ jest.mocked(Notifications.getAllScheduledNotificationsAsync).mockRejectedValueOnce(new Error('OS unavailable'));
+ await expect(eraseDeletedAccountBills('account-a')).rejects.toThrow('incomplete');
+ expect(mockStore.has('ari_bills:account:account-a')).toBe(false);
+ expect(mockStore.has('ari_bills:account:account-b')).toBe(true);
+});
+
+it('detects a storage remove that did not erase the owner copy', async () => {
+ mockStore.set('ari_bills:account:account-a', JSON.stringify([makeBill()]));
+ jest.mocked(AsyncStorage.removeItem).mockResolvedValueOnce(undefined);
+ await expect(eraseDeletedAccountBills('account-a')).rejects.toThrow('incomplete');
+ expect(mockStore.has('ari_bills:account:account-a')).toBe(true);
+});
+
+it('cannot restore bills for a deleted owner through a late identity binding', async () => {
+ await markAccountDeleted('account-a');
+ await eraseDeletedAccountBills('account-a');
+ await setBillAccount('account-a');
+ await expect(saveBill(makeBill())).rejects.toThrow('deleted');
+ expect(await getBills()).toEqual([]);
 });

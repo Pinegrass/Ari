@@ -1,7 +1,9 @@
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
-import type { WidgetSnapshot } from '../lib/widgetData';
-import { formatCurrency } from '../utils/formatCurrency';
+import type { WidgetSnapshot, OwnedWidgetSnapshot } from '../lib/widgetData';
+import { formatCurrency, getLocale } from '../utils/locale';
+import { phrase } from '../i18n/phrases';
+import type { Language } from '../i18n/languages';
 
 /**
  * The "Spent today" + budget-ring home-screen widget (Android, D6). Rendered by
@@ -20,11 +22,9 @@ const MOSS = '#4B7355';
 const CLAY = '#B5502F';
 const INK_SOFT = '#5E6B60';
 
-function fmt(n: number): string {
-  return formatCurrency(Math.round(n));
-}
-
-export function renderAriWidget(snapshot: WidgetSnapshot | null) {
+export function renderAriWidget(snapshot: OwnedWidgetSnapshot | null, language: Language = snapshot?.language ?? 'en') {
+  const copy = (text: string) => phrase(language, text);
+  const fmt = (amount: number) => snapshot ? formatCurrency(amount, getLocale(snapshot.country)) : '••••';
   const s: WidgetSnapshot = snapshot ?? {
     spentToday: 0,
     spentThisMonth: 0,
@@ -36,13 +36,14 @@ export function renderAriWidget(snapshot: WidgetSnapshot | null) {
 
   // Progress bar as two flex-weighted cells (the widget host has no % widths).
   // Keep a minimum sliver of fill so a tiny spend is still visible.
-  const fillWeight = Math.max(Math.round(s.budgetFraction * 100), 2);
+  const fillWeight = snapshot && s.monthBudget > 0 ? Math.max(Math.round(s.budgetFraction * 100), 2) : 0;
   const restWeight = Math.max(100 - fillWeight, 0);
   const barColor = s.overBudget ? CLAY : MOSS;
 
   return (
     <FlexWidget
       clickAction="OPEN_ADD"
+      accessibilityLabel={`${copy('Recorded spending today')}: ${fmt(s.spentToday)}. ${copy('Recorded spending this month')}: ${fmt(s.spentThisMonth)}${s.monthBudget > 0 ? ` / ${fmt(s.monthBudget)}` : ''}. ${copy('Add expense')}.`}
       style={{
         height: 'match_parent',
         width: 'match_parent',
@@ -55,7 +56,7 @@ export function renderAriWidget(snapshot: WidgetSnapshot | null) {
     >
       <FlexWidget style={{ flexDirection: 'column' }}>
         <TextWidget
-          text="SPENT TODAY"
+          text={copy('Recorded spending today')}
           style={{ fontSize: 11, color: INK_SOFT, letterSpacing: 1 }}
         />
         <TextWidget
@@ -81,14 +82,14 @@ export function renderAriWidget(snapshot: WidgetSnapshot | null) {
         <TextWidget
           text={
             s.monthBudget > 0
-              ? `${fmt(s.spentThisMonth)} of ${fmt(s.monthBudget)} this month`
-              : `${fmt(s.spentThisMonth)} this month`
+              ? `${copy('Recorded spending this month')}: ${fmt(s.spentThisMonth)} / ${fmt(s.monthBudget)}`
+              : `${copy('Recorded spending this month')}: ${fmt(s.spentThisMonth)}`
           }
           style={{ fontSize: 11, color: INK_SOFT, marginTop: 6 }}
         />
       </FlexWidget>
 
-      <TextWidget text="+ Add expense" style={{ fontSize: 12, color: MOSS }} />
+      <TextWidget text={`+ ${copy('Add expense')}`} style={{ fontSize: 12, color: MOSS }} />
     </FlexWidget>
   );
 }

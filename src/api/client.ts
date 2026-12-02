@@ -156,7 +156,7 @@ export async function apiRequest<T>(
 /** Destructive account deletion is never automatically replayed. The only
  * pre-discard side effect allowed is captured-owner local cleanup after an
  * authoritative success; stale account response data still cannot escape. */
-export async function deleteAccountRequest(password: string, confirmedCleanup: () => Promise<void>): Promise<{ message: string }> {
+export async function deleteAccountRequest(confirmation: string | { reauthToken: string }, confirmedCleanup: () => Promise<void>): Promise<{ message: string }> {
   const revision = requestSessionRevision();
   const token = await getToken();
   const assertSession = () => {
@@ -164,7 +164,7 @@ export async function deleteAccountRequest(password: string, confirmedCleanup: (
   };
   assertSession();
   const result = await _doRequest<{ message: string }>('/auth/account', {
-    method: 'DELETE', body: JSON.stringify({ password }),
+    method: 'DELETE', body: JSON.stringify(typeof confirmation === 'string' ? { password: confirmation } : confirmation),
   }, token);
   if (result.ok) await confirmedCleanup();
   assertSession();

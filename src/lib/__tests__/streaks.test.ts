@@ -1,3 +1,6 @@
+import { observeRequestAccount, resetRequestSession } from '../requestSession';
+import { cacheScope } from '../offlineCache';
+import { eraseDeletedAccountStreak } from '../streaks';
 /**
  * Tests for the streak engine (src/lib/streaks.ts).
  *
@@ -40,7 +43,7 @@ const TODAY = toLocalISODate(new Date());
 /** Build a LoggedDay list from date strings (count 1 each). */
 const days = (...dates: string[]): LoggedDay[] => dates.map((date) => ({ date, count: 1 }));
 
-beforeEach(() => mockStore.clear());
+beforeEach(() => { mockStore.clear(); jest.clearAllMocks(); resetRequestSession(); observeRequestAccount('streak-owner'); });
 
 // --- shiftISODate ---------------------------------------------------------
 
@@ -182,14 +185,15 @@ describe('streak cache', () => {
   });
 
   it('returns null for malformed JSON', async () => {
-    mockStore.set(STREAK_CACHE_KEY, '{oops');
+    mockStore.set('ari_streak_cache_v2:streak-owner', '{oops');
     expect(await readStreakCache()).toBeNull();
   });
 
   it('returns null for a snapshot computed on a different day (stale)', async () => {
     mockStore.set(
-      STREAK_CACHE_KEY,
+      'ari_streak_cache_v2:streak-owner',
       JSON.stringify({
+        ownerId: 'streak-owner',
         current: 7,
         longest: 7,
         loggedToday: false,
@@ -207,4 +211,18 @@ describe('streak cache', () => {
       writeStreakCache({ current: 1, longest: 1, loggedToday: true })
     ).resolves.toBeUndefined();
   });
+});
+
+
+it('isolates streaks, ignores unowned legacy and rejects delayed writes after a switch', async () => {
+  const first = cacheScope();
+  await writeStreakCache({ current: 4, longest: 4, loggedToday: true }, first);
+  observeRequestAccount('other-owner');
+  mockStore.set(STREAK_CACHE_KEY, JSON.stringify({ current: 99, date: TODAY }));
+  expect(await readStreakCache()).toBeNull();
+  await writeStreakCache({ current: 99, longest: 99, loggedToday: true }, first);
+  await writeStreakCache({ current: 1, longest: 1, loggedToday: false });
+  await eraseDeletedAccountStreak('streak-owner');
+  expect((await readStreakCache())?.current).toBe(1);
+  expect(mockStore.has('ari_streak_cache_v2:streak-owner')).toBe(false);
 });

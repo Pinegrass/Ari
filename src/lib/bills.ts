@@ -14,6 +14,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
+import { assertAccountStorageActive, isAccountDeleted } from './accountStorage';
 
 import {
   upcomingReminders,
@@ -46,8 +47,14 @@ export const currentBillAccount = () => accountId;
 export function eraseDeletedAccountBills(owner: string): Promise<void> {
   if (accountId === owner) { accountId = null; generation += 1; }
   return serialized(async () => {
-    await cancelByPrefix(`${ID_PREFIX}${encodeURIComponent(owner)}:`);
-    await AsyncStorage.removeItem(storageKey(owner));
+    const results = await Promise.allSettled([
+      cancelByPrefix(`${ID_PREFIX}${encodeURIComponent(owner)}:`, true),
+      (async () => {
+        await AsyncStorage.removeItem(storageKey(owner));
+        if (await AsyncStorage.getItem(storageKey(owner))) throw new Error('Bill erasure was not confirmed');
+      })(),
+    ]);
+    if (results.some(result => result.status === 'rejected')) throw new Error('Local bill cleanup was incomplete');
   });
 }
 
@@ -100,6 +107,10 @@ export interface BillNotificationData {
 async function readBills(context: ReturnType<typeof snapshot>, strict = false): Promise<Bill[]> {
   if (!current(context)) return [];
   try {
+    if (await isAccountDeleted(context.owner)) {
+      if (strict) throw new Error('This account was deleted');
+      return [];
+    }
     const raw = await AsyncStorage.getItem(storageKey(context.owner!));
     if (!current(context)) return [];
     if (!raw) return [];
@@ -163,6 +174,8 @@ export async function resolveStartupBillNotification(data: BillNotificationData,
 }
 
 async function writeBills(bills: Bill[], context: ReturnType<typeof snapshot>): Promise<void> {
+  if (!current(context)) throw new Error('Bill account changed');
+  await assertAccountStorageActive(context.owner);
   if (!current(context)) throw new Error('Bill account changed');
   await AsyncStorage.setItem(storageKey(context.owner!), JSON.stringify(bills));
   if (!current(context)) throw new Error('Bill account changed');
@@ -245,7 +258,7 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   return req.status === 'granted';
 }
 
-async function cancelByPrefix(prefix: string): Promise<void> {
+async function cancelByPrefix(prefix: string, strict = false): Promise<void> {
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(
@@ -253,7 +266,11 @@ async function cancelByPrefix(prefix: string): Promise<void> {
         .filter((n) => typeof n.identifier === 'string' && n.identifier.startsWith(prefix))
         .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier))
     );
-  } catch {
+    if (strict && (await Notifications.getAllScheduledNotificationsAsync()).some(n => n.identifier?.startsWith(prefix))) {
+      throw new Error('Bill reminder cancellation was not confirmed');
+    }
+  } catch (error) {
+    if (strict) throw error;
     /* best-effort — a failed cancel just means a possible stale reminder */
   }
 }

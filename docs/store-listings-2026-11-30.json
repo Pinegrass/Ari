@@ -1,0 +1,60 @@
+{
+  "status": "draft_not_uploaded",
+  "version": "1.3.0",
+  "translationReview": "fluent_review_pending",
+  "pricing": "free",
+  "website": "https://aritomo.in",
+  "supportUrl": "https://aritomo.in/support",
+  "privacyUrl": "https://aritomo.in/privacy",
+  "accountDeletionUrl": "https://aritomo.in/account-deletion",
+  "locales": {
+    "en": {
+      "playLocale": "en-US",
+      "appleLocale": "en-US",
+      "name": "Ari",
+      "subtitle": "Track, budget and review",
+      "shortDescription": "Track expenses, plan budgets and review your money habits",
+      "description": "Understand your recorded spending with Ari.\n\nTrack income and expenses, set category budgets and follow savings goals. Weekly and monthly reviews help you revisit your activity, spot patterns and choose a small money habit to work on.\n\nAsk Tomo, Ari's AI spending coach, about your recorded finances. AI usage limits apply. Reviews use the entries you record; missing entries do not mean zero spending. Ari does not know your bank balance or actual savings.\n\nUse menus in English, Hindi, Spanish, French, Brazilian Portuguese or Arabic. Supported financial profiles currently cover India, the United States, the United Kingdom and Australia. Language availability does not add other financial markets.\n\nPrivate Mode hides supported amounts. Account export and deletion are available in Settings.\n\nAri is free and requires no subscription. It is a personal-finance tracker and spending-coaching tool, not a bank, broker, tax-filing service or professional adviser."
+    },
+    "hi": {
+      "playLocale": "hi-IN",
+      "appleLocale": "hi",
+      "name": "Ari",
+      "subtitle": "खर्च, बजट और पैसों की समझ",
+      "shortDescription": "खर्च दर्ज करें, बजट बनाएं और पैसों से जुड़ी आदतों की समीक्षा करें",
+      "description": "Ari के साथ अपने दर्ज खर्च को समझें।\n\nआय और खर्च दर्ज करें, श्रेणी के अनुसार बजट बनाएं और बचत के लक्ष्य देखें। साप्ताहिक और मासिक रिपोर्ट से अपनी एंट्री देखें, खर्च के रुझान समझें और पैसों से जुड़ी किसी छोटी आदत पर काम करें।\n\nअपने दर्ज वित्तीय विवरण के बारे में Ari के AI खर्च सहायक Tomo से पूछें। AI के उपयोग की सीमा लागू होती है। रिपोर्ट आपकी दर्ज एंट्री पर आधारित होती है; एंट्री न होने का मतलब शून्य खर्च नहीं है। Ari को आपके बैंक बैलेंस या वास्तविक बचत की जानकारी नहीं होती।\n\nमेनू अंग्रेज़ी, हिन्दी, स्पेनिश, फ़्रेंच, ब्राज़ीलियाई पुर्तगाली और अरबी में उपलब्ध हैं। वित्तीय प्रोफ़ाइल फिलहाल भारत, अमेरिका, यूनाइटेड किंगडम और ऑस्ट्रेलिया के लिए समर्थित हैं। भाषा उपलब्ध होने से अन्य वित्तीय बाज़ार समर्थित नहीं हो जाते।\n\nप्राइवेट मोड समर्थित रकम छिपाता है। सेटिंग में खाते का डेटा एक्सपोर्ट करने और खाता मिटाने के विकल्प हैं।\n\nAri मुफ़्त है और सदस्यता ज़रूरी नहीं है। यह व्यक्तिगत वित्त का रिकॉर्ड रखने और खर्च समझने का टूल है; बैंक, ब्रोकर, टैक्स फ़ाइलिंग सेवा या पेशेवर सलाहकार नहीं है।"
+    },
+    "es": {
+      "playLocale": "es-ES",
+      "appleLocale": "es-ES",
+      "name": "Ari",
+      "subtitle": "Gastos, metas y presupuesto",
+      "shortDescription": "Registra gastos, planifica presupuestos y revisa tus hábitos financieros",
+      "description": "Entiende tus gastos registrados con Ari.\n\nRegistra ingresos y gastos, crea presupuestos por categoría y sigue tus metas de ahorro. Las revisiones semanales y mensuales te ayudan a repasar tu actividad, detectar patrones y elegir un pequeño hábito financiero que mejorar.\n\nPregunta a Tomo, el asistente de gastos con IA de Ari, sobre tus finanzas registradas. Se aplican límites de uso de IA. Las revisiones se basan en tus registros; la falta de registros no significa que no hayas gastado. Ari no conoce tu saldo bancario ni tus ahorros reales.\n\nLos menús están disponibles en inglés, hindi, español, francés, portugués de Brasil y árabe. Los perfiles financieros admitidos actualmente corresponden a India, Estados Unidos, Reino Unido y Australia. La disponibilidad de un idioma no amplía los mercados financieros admitidos.\n\nEl modo privado oculta los importes compatibles. Puedes exportar los datos de tu cuenta y eliminarla desde Ajustes.\n\nAri es gratis y no requiere suscripción. Es una herramienta de registro financiero personal y orientación sobre gastos, no un banco, bróker, servicio de presentación de impuestos ni asesor profesional."
+    },
+    "fr": {
+      "playLocale": "fr-FR",
+      "appleLocale": "fr-FR",
+      "name": "Ari",
+      "subtitle": "Dépenses, budget et objectifs",
+      "shortDescription": "Suivez vos dépenses, préparez vos budgets et examinez vos habitudes",
+      "description": "Comprenez vos dépenses enregistrées avec Ari.\n\nEnregistrez vos revenus et dépenses, créez des budgets par catégorie et suivez vos objectifs d’épargne. Les bilans hebdomadaires et mensuels vous aident à revoir votre activité, repérer des tendances et choisir une petite habitude financière à améliorer.\n\nPosez des questions sur vos finances enregistrées à Tomo, l’assistant de dépenses d’Ari basé sur l’IA. Des limites d’utilisation de l’IA s’appliquent. Les bilans reposent sur vos saisies ; l’absence de saisies ne signifie pas l’absence de dépenses. Ari ne connaît ni votre solde bancaire ni votre épargne réelle.\n\nLes menus sont disponibles en anglais, hindi, espagnol, français, portugais du Brésil et arabe. Les profils financiers pris en charge couvrent actuellement l’Inde, les États-Unis, le Royaume-Uni et l’Australie. La disponibilité d’une langue n’étend pas les marchés financiers pris en charge.\n\nLe mode privé masque les montants pris en charge. L’exportation des données du compte et sa suppression sont disponibles dans les réglages.\n\nAri est gratuit et ne nécessite aucun abonnement. Il s’agit d’un outil de suivi des finances personnelles et d’accompagnement des dépenses, pas d’une banque, d’un courtier, d’un service de déclaration fiscale ni d’un conseiller professionnel."
+    },
+    "pt-BR": {
+      "playLocale": "pt-BR",
+      "appleLocale": "pt-BR",
+      "name": "Ari",
+      "subtitle": "Gastos, metas e orçamento",
+      "shortDescription": "Registre gastos, planeje orçamentos e reveja seus hábitos financeiros",
+      "description": "Entenda seus gastos registrados com o Ari.\n\nRegistre receitas e despesas, defina orçamentos por categoria e acompanhe metas de poupança. As revisões semanais e mensais ajudam a rever sua atividade, perceber padrões e escolher um pequeno hábito financeiro para melhorar.\n\nPergunte ao Tomo, o assistente de gastos com IA do Ari, sobre suas finanças registradas. Há limites de uso da IA. As revisões usam os registros que você faz; a ausência de registros não significa que você não gastou. O Ari não conhece seu saldo bancário nem sua poupança real.\n\nOs menus estão disponíveis em inglês, hindi, espanhol, francês, português do Brasil e árabe. Os perfis financeiros compatíveis atualmente abrangem Índia, Estados Unidos, Reino Unido e Austrália. A disponibilidade de um idioma não amplia os mercados financeiros compatíveis.\n\nO modo privado oculta os valores compatíveis. A exportação dos dados da conta e a exclusão da conta estão disponíveis nas configurações.\n\nO Ari é gratuito e não exige assinatura. É uma ferramenta de registro de finanças pessoais e orientação sobre gastos, não um banco, uma corretora, um serviço de declaração de impostos ou um consultor profissional."
+    },
+    "ar": {
+      "playLocale": "ar",
+      "appleLocale": "ar-SA",
+      "name": "Ari",
+      "subtitle": "مصروفات وميزانيات وأهداف",
+      "shortDescription": "سجّل نفقاتك وخطط ميزانيتك وراجع عاداتك المالية",
+      "description": "افهم نفقاتك المسجلة مع Ari.\n\nسجّل الدخل والنفقات، وحدد ميزانية لكل فئة، وتابع أهداف الادخار. تساعدك المراجعات الأسبوعية والشهرية على مراجعة نشاطك وملاحظة الأنماط واختيار عادة مالية صغيرة لتحسينها.\n\nاسأل تومو، مساعد النفقات بالذكاء الاصطناعي في Ari، عن شؤونك المالية المسجلة. تُطبق حدود على استخدام الذكاء الاصطناعي. تعتمد المراجعات على البيانات التي تسجلها؛ وغياب البيانات لا يعني عدم وجود نفقات. لا يعرف Ari رصيدك المصرفي أو مدخراتك الفعلية.\n\nتتوفر القوائم بالإنجليزية والهندية والإسبانية والفرنسية والبرتغالية البرازيلية والعربية. تشمل الملفات المالية المدعومة حاليًا الهند والولايات المتحدة والمملكة المتحدة وأستراليا. توفر اللغة لا يضيف أسواقًا مالية أخرى.\n\nيخفي الوضع الخاص المبالغ المدعومة. تتوفر خيارات تصدير بيانات الحساب وحذفه في الإعدادات.\n\nAri مجاني ولا يتطلب اشتراكًا. إنه أداة لتسجيل الشؤون المالية الشخصية وفهم النفقات، وليس بنكًا أو وسيطًا أو خدمة لتقديم الإقرارات الضريبية أو مستشارًا مهنيًا."
+    }
+  }
+}

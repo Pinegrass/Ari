@@ -7,6 +7,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
+import { assertAccountStorageActive, isAccountDeleted, markAccountDeleted, withAccountStorage } from './accountStorage';
 
 export interface LedgerMeta {
   seeded: boolean;
@@ -97,7 +98,11 @@ async function encrypt<T>(account: string | null, snapshot: LedgerSnapshot<T>, c
 
 async function decrypt<T>(account: string | null, ciphertext: string): Promise<LedgerSnapshot<T>> {
   const key = await encryptionKey(account, false);
-  const sealed = Crypto.AESSealedData.fromCombined(ciphertext);
+  // Android's fromCombined bridge requires Uint8Array even though BinaryInput
+  // also permits Base64 strings on iOS/web. Keep the stored format unchanged.
+  const binary = atob(ciphertext);
+  const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+  const sealed = Crypto.AESSealedData.fromCombined(bytes);
   const plaintext = await Crypto.aesDecryptAsync(sealed, key, {
     output: 'bytes', additionalData: new TextEncoder().encode(owner(account)),
   });
@@ -118,6 +123,30 @@ async function removeLegacy(account: string | null, coveredIds?: Set<string>) {
         || (coveredIds && rows.some(row => !coveredIds.has(row.id)))) continue;
     await AsyncStorage.removeItem(rowsKey);
     await AsyncStorage.removeItem(metaKey);
+  }
+}
+
+async function eraseOwnedLegacy(account: string): Promise<void> {
+  const owned = (row: unknown) => !!row && typeof row === 'object' && belongsTo(row as LegacyRow, account);
+  for (const [rowsKey, metaKey] of [
+    [legacyKey(LEGACY_ROWS, account), legacyKey(LEGACY_META, account)],
+    [LEGACY_ROWS, LEGACY_META],
+  ]) {
+    const raw = await AsyncStorage.getItem(rowsKey);
+    if (!raw) continue;
+    const rows: unknown = JSON.parse(raw);
+    if (!Array.isArray(rows)) throw new Error('Legacy data needs manual owner-safe cleanup');
+    const remaining = rows.filter(row => !owned(row));
+    if (remaining.length === rows.length) continue;
+    if (remaining.length) {
+      await AsyncStorage.setItem(rowsKey, JSON.stringify(remaining));
+      // A mixed-owner cursor has no proof for the remaining owner's feed.
+      await AsyncStorage.setItem(metaKey, JSON.stringify(EMPTY_META));
+    } else {
+      await AsyncStorage.multiRemove([rowsKey, metaKey]);
+    }
+    const written = await AsyncStorage.getItem(rowsKey);
+    if (written && (JSON.parse(written) as unknown[]).some(owned)) throw new Error('Owned legacy data was not erased');
   }
 }
 
@@ -178,6 +207,7 @@ async function committed<T>(account: string | null): Promise<LedgerSnapshot<T> |
 
 export const ledgerStorage = {
   async read<T extends LegacyRow>(account: string | null): Promise<LedgerSnapshot<T>> {
+    if (await isAccountDeleted(account)) return { rows: [], meta: { ...EMPTY_META } };
     const snapshot = await committed<T>(account);
     if (snapshot) {
       // A crash after commit may leave the old plaintext. Retry cleanup only
@@ -241,20 +271,46 @@ export const ledgerStorage = {
   },
 
   async write<T>(account: string | null, snapshot: LedgerSnapshot<T>): Promise<void> {
-    validateSnapshot(snapshot);
-    const commits = await manifests(account);
-    const latest = Math.max(commits.a?.sequence ?? 0, commits.b?.sequence ?? 0);
-    const slot = latest % 2 === 0 ? 'a' : 'b';
-    const oldData = commits[slot]?.dataKey;
-    const nextData = dataKey(account);
-    const ciphertext = await encrypt(account, snapshot, latest === 0);
-    await AsyncStorage.setItem(nextData, ciphertext);
-    const written = await AsyncStorage.getItem(nextData);
-    if (!written) throw new Error('Encrypted transaction write was not durable');
-    await decrypt(account, written); // authenticated readback before commit
-    const manifest: Manifest = { version: 2, sequence: latest + 1, dataKey: nextData };
-    await AsyncStorage.setItem(manifestKey(account, slot), JSON.stringify(manifest));
-    if (oldData) await AsyncStorage.removeItem(oldData).catch(() => {});
+    return withAccountStorage(account, async () => {
+      await assertAccountStorageActive(account);
+      validateSnapshot(snapshot);
+      const commits = await manifests(account);
+      const latest = Math.max(commits.a?.sequence ?? 0, commits.b?.sequence ?? 0);
+      const slot = latest % 2 === 0 ? 'a' : 'b';
+      const oldData = commits[slot]?.dataKey;
+      const nextData = dataKey(account);
+      const ciphertext = await encrypt(account, snapshot, latest === 0);
+      await AsyncStorage.setItem(nextData, ciphertext);
+      const written = await AsyncStorage.getItem(nextData);
+      if (!written) throw new Error('Encrypted transaction write was not durable');
+      await decrypt(account, written); // authenticated readback before commit
+      const manifest: Manifest = { version: 2, sequence: latest + 1, dataKey: nextData };
+      await AsyncStorage.setItem(manifestKey(account, slot), JSON.stringify(manifest));
+      if (oldData) await AsyncStorage.removeItem(oldData).catch(() => {});
+    });
+  },
+
+  async eraseDeletedAccount(account: string): Promise<void> {
+    return withAccountStorage(account, async () => {
+      let fenced = false;
+      try { await markAccountDeleted(account); fenced = true; } catch { /* Still erase all owned data. */ }
+      const dataPrefix = `${PREFIX}.data.${account}.`;
+      const ownedKey = (key: string) => key.startsWith(dataPrefix)
+        || key === manifestKey(account, 'a') || key === manifestKey(account, 'b');
+      const results = await Promise.allSettled([
+        (async () => {
+          await SecureStore.deleteItemAsync(keyName(account));
+          if (await SecureStore.getItemAsync(keyName(account))) throw new Error('Ledger key erasure was not confirmed');
+        })(),
+        (async () => {
+          const keys = (await AsyncStorage.getAllKeys()).filter(ownedKey);
+          if (keys.length) await AsyncStorage.multiRemove(keys);
+          if ((await AsyncStorage.getAllKeys()).some(ownedKey)) throw new Error('Ledger data erasure was not confirmed');
+        })(),
+        eraseOwnedLegacy(account),
+      ]);
+      if (!fenced || results.some(result => result.status === 'rejected')) throw new Error('Local ledger cleanup was incomplete');
+    });
   },
 
   async clear(account: string | null): Promise<void> {

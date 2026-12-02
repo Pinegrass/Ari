@@ -10,8 +10,13 @@ import {
   computeWidgetSnapshot,
   saveWidgetSnapshot,
   loadWidgetSnapshot,
+  loadWidgetLanguage,
+  clearWidgetSnapshot,
+  currentWidgetRevision,
+  type WidgetScope,
 } from '../lib/widgetData';
 import type { Transaction } from '../types';
+import { toLocalISODate } from '../utils/dateHelpers';
 
 /** Push the current snapshot to the OS widget host. Best-effort. */
 export async function pushWidgetUpdate(): Promise<void> {
@@ -22,10 +27,11 @@ export async function pushWidgetUpdate(): Promise<void> {
       import('react-native-android-widget'),
       import('./AriWidget'),
     ]);
-    const snapshot = await loadWidgetSnapshot();
+    const revision = currentWidgetRevision();
+    const [snapshot, language] = await Promise.all([loadWidgetSnapshot(), loadWidgetLanguage()]);
     await requestWidgetUpdate({
       widgetName: ARI_WIDGET_NAME,
-      renderWidget: () => renderAriWidget(snapshot),
+      renderWidget: () => renderAriWidget(revision === currentWidgetRevision() ? snapshot : null, language),
       widgetNotFound: () => {
         /* widget not on the home screen — nothing to update */
       },
@@ -41,13 +47,24 @@ export async function pushWidgetUpdate(): Promise<void> {
  */
 export async function refreshAriWidget(
   transactions: Transaction[],
-  budgets: { limit: number }[],
+  budgets: { limit: number; userId?: string; month?: string }[],
+  scope: WidgetScope,
   now: Date = new Date(),
 ): Promise<void> {
   try {
-    await saveWidgetSnapshot(computeWidgetSnapshot(transactions, budgets, now));
+    const month = toLocalISODate(now).slice(0, 7);
+    const overall = scope.overallBudget;
+    const overallLimit = overall?.userId === scope.ownerId && overall.month === month ? overall.limit : null;
+    await saveWidgetSnapshot(computeWidgetSnapshot(
+      transactions.filter(row => row.userId === scope.ownerId),
+      budgets.filter(row => row.userId === scope.ownerId && row.month === month), now, overallLimit), scope);
     await pushWidgetUpdate();
   } catch {
     /* a widget refresh must never affect the write that triggered it */
   }
+}
+
+export async function clearAriWidget(): Promise<void> {
+  await clearWidgetSnapshot();
+  await pushWidgetUpdate();
 }

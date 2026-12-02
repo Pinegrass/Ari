@@ -1,4 +1,4 @@
-import { apiRequest } from './client';
+import { apiRequest, ApiError } from './client';
 import type { User, RegisterPayload } from '../types';
 import { currentBillAccount, exportOwnedBills } from '../lib/bills';
 import { requestAccountId, requestSessionRevision } from '../lib/requestSession';
@@ -24,18 +24,15 @@ export const login = (email: string, password: string) =>
     body: JSON.stringify({ email, password }),
   });
 
-export const register = async (payload: RegisterPayload): Promise<AuthSessionResponse | VerificationRequiredResponse> => {
-  const result = await apiRequest<AuthSessionResponse | VerificationRequiredResponse>('/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({ ...payload, registrationContract: 'email-verification-v1' }),
-  });
-  // Pending verification is not a session, even if an erroneous response also
-  // includes credentials. Discard those fields before the context sees them.
-  if (result?.verificationRequired === true) return { verificationRequired: true };
-  if (!result || typeof result.token !== 'string' || !result.token || typeof result.user?.id !== 'string') {
-    throw new Error('Invalid registration response');
-  }
-  return result;
+export const register = async (_payload: RegisterPayload): Promise<AuthSessionResponse | VerificationRequiredResponse> => {
+  throw new ApiError(403, 'Use Google or Apple to create an account.', { code: 'social_signup_required' });
+};
+
+/** Refuse provider login against an older API that silently assumes INR. */
+export const getProviderProfile = async () => {
+  const user = await getMe();
+  if (typeof user.countrySetupRequired !== 'boolean') throw new ApiError(426, 'Sign-in requires the updated Ari service.');
+  return user;
 };
 
 export const getMe = () => apiRequest<User>('/auth/me');
@@ -83,3 +80,8 @@ export const patchMe = (payload: PatchMePayload) =>
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+
+/** First-run selection is a separate, idempotent server contract. */
+export const completeOnboarding = (name: string, country: string) =>
+  apiRequest<User>('/auth/onboarding', { method: 'POST',
+    body: JSON.stringify({ contract: 'provider-onboarding-v1', name, country }) });

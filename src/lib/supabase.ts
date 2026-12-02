@@ -1,6 +1,7 @@
 import 'react-native-url-polyfill/auto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { secureStorage } from './secureStorage';
+import { randomUUID } from 'expo-crypto';
 
 /**
  * Ari mobile Supabase client.
@@ -60,4 +61,22 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(
     process.env.EXPO_PUBLIC_SUPABASE_URL && process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
   );
+}
+
+/** Browser PKCE / reauthentication never replace the signed-in account. */
+export function createTransientAuthClient(): SupabaseClient {
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) throw new Error('Sign-in is not configured.');
+  return createClient(url, key, { auth: {
+    flowType: 'pkce', persistSession: false, autoRefreshToken: false,
+    detectSessionInUrl: false, storageKey: `ari-auth-${randomUUID()}`,
+  } });
+}
+
+export function browserAuthConfiguration() {
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) throw new Error('Sign-in is not configured.');
+  return { url: url.replace(/\/$/, ''), key };
 }

@@ -1,0 +1,53 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Isolated native screen fixtures. */
+import React from 'react';
+import { Alert } from 'react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import AccountSetupScreen from '../AccountSetupScreen';
+const mockSave = jest.fn();
+const mockLogout = jest.fn();
+const mockGetUser = jest.fn();
+const mockReauthenticate = jest.fn();
+const mockDelete = jest.fn();
+jest.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner', name: 'Fixture' }, completeOnboarding: mockSave, logout: mockLogout }) }));
+jest.mock('../../i18n/LanguageContext', () => ({ useLanguage: () => ({ phrase: (text: string) => text }) }));
+jest.mock('../../components/LanguageControl', () => () => null);
+jest.mock('../../components/ui/Icon', () => () => null);
+jest.mock('../../components/ScreenShell', () => ({ children }: { children: React.ReactNode }) => children);
+jest.mock('../../components/CountryPicker', () => function MockCountryPicker({ onChange, value }: { onChange: (value: string) => void; value: string }) {
+  const { Button } = require('react-native'); return <Button title={value || 'Choose US'} onPress={() => onChange('US')}/>;
+});
+jest.mock('../../lib/supabase', () => ({ supabase: { auth: { getUser: () => mockGetUser() } } }));
+jest.mock('../../lib/socialAuth', () => ({ signInWithGoogle: (...args: unknown[]) => mockReauthenticate(...args) }));
+jest.mock('../../lib/appleAuth', () => ({ signInWithApple: jest.fn() }));
+jest.mock('../../api/account', () => ({ deleteAccount: (...args: unknown[]) => mockDelete(...args) }));
+beforeEach(() => { jest.clearAllMocks(); });
+it('requires a country and retains the draft after a failed save before retry', async () => {
+  mockSave.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
+  const screen = render(<AccountSetupScreen/>);
+  fireEvent.press(screen.getByText('Continue'));
+  expect(mockSave).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText('Choose US'));
+  fireEvent.press(screen.getByText('Continue'));
+  await waitFor(() => expect(screen.getByText(/Could not finish account setup\. Please try again\./)).toBeTruthy());
+  expect(screen.getByText('US')).toBeTruthy();
+  expect(screen.getByDisplayValue('Fixture')).toBeTruthy();
+  fireEvent.press(screen.getByText('Continue'));
+  await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(2));
+  expect(mockSave).toHaveBeenLastCalledWith('Fixture', 'US');
+});
+it('allows a provider account to delete before choosing a country', async () => {
+  mockGetUser.mockResolvedValue({ data: { user: { id: 'owner', identities: [{ provider: 'google' }] } } });
+  mockReauthenticate.mockResolvedValue({ ok: true, reauthToken: 'fresh-proof' });
+  mockDelete.mockResolvedValue({ localBillCleanupComplete: true });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const screen = render(<AccountSetupScreen/>);
+  fireEvent.press(screen.getByText('Delete Account'));
+  await waitFor(() => expect(alert).toHaveBeenCalled());
+  const choices = alert.mock.calls[0][2]!;
+  await act(async () => { choices.find(choice => choice.text === 'Confirm deletion with Google')!.onPress!(); });
+  await waitFor(() => expect(mockDelete).toHaveBeenCalledWith({ reauthToken: 'fresh-proof' }));
+  expect(mockReauthenticate).toHaveBeenCalledWith('owner');
+  expect(mockLogout).toHaveBeenCalled();
+  expect(mockSave).not.toHaveBeenCalled();
+  alert.mockRestore();
+});
