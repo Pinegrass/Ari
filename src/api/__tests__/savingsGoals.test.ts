@@ -1,9 +1,16 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { markAccountDeleted } from '../../lib/accountStorage';
 import * as SecureStore from 'expo-secure-store';
 import { apiRequest, ApiError } from '../client';
-import { contributeToGoal, getPendingGoalContribution, PendingGoalContributionError } from '../savingsGoals';
+import { contributeToGoal, getPendingGoalContribution, PendingGoalContributionError, eraseDeletedAccountContributions } from '../savingsGoals';
 
 let mockAccount = 'alice';
 let mockRevision = 1;
+const mockDisk = new Map<string, string>();
+jest.mock('@react-native-async-storage/async-storage', () => ({__esModule:true, default:{
+ getItem: jest.fn(async (key:string)=>mockDisk.get(key) ?? null),
+ setItem: jest.fn(async (key:string,value:string)=>{mockDisk.set(key,value);}),
+}}));
 const mockVault = new Map<string, string>();
 jest.mock('../../lib/requestSession', () => ({
   requestAccountId: () => mockAccount, requestSessionRevision: () => mockRevision,
@@ -24,7 +31,7 @@ jest.mock('../client', () => ({
 }));
 
 beforeEach(() => {
-  jest.clearAllMocks(); mockVault.clear(); mockAccount = 'alice'; mockRevision = 1;
+  jest.clearAllMocks(); mockDisk.clear(); mockVault.clear(); mockAccount = 'alice'; mockRevision = 1;
   (apiRequest as jest.Mock).mockImplementation(async (path: string) =>
     path.endsWith('contribution-contract') ? { contract: 'goal-contribution-v1' }
       : { id: 'goal', currentAmount: 100 });
@@ -94,4 +101,18 @@ it('keeps an explicit recovery operation even after another action acknowledged 
   expect(sends).toHaveLength(2);
   expect(JSON.parse(sends[0][1].body).operationId).toBe(retry.operationId);
   expect(sends[1][1].body).toEqual(sends[0][1].body);
+});
+
+it('erases a captured owner journal, preserves the current owner and fences future contributions', async () => {
+ mockVault.set('ari_goal_contribution_v2.alice', 'pending A');
+ mockVault.set('ari_goal_contribution_v2.bob', 'pending B');
+ await markAccountDeleted('alice');
+ mockAccount = 'bob'; mockRevision++;
+ await eraseDeletedAccountContributions('alice');
+ expect(mockVault.get('ari_goal_contribution_v2.bob')).toBe('pending B');
+ expect(mockVault.has('ari_goal_contribution_v2.alice')).toBe(false);
+ mockAccount = 'alice'; mockRevision++;
+ await expect(contributeToGoal('goal', 100)).rejects.toThrow('deleted');
+ expect(apiRequest).not.toHaveBeenCalled();
+ expect(AsyncStorage.getItem).toHaveBeenCalled();
 });

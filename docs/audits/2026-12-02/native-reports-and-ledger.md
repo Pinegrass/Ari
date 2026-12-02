@@ -62,3 +62,31 @@ separately: runtime6450c23e5c42758e053e02ad198e2c0fabeaa324,
 SHA2562a00bfa8d8469145a92ad08f9581ce5f682940659db83c55fa068f2f8a92302b.
 These pre-fix artifacts are not final release candidates. No store/TestFlight/OTA
 submission or production deployment was performed.
+
+## Later canary and account-isolation audit
+
+Fixed-ledger staging APKd1be9161/source3c7c160 FINISHED, SHA256
+22e3d1329f1392e669d1596d294a0befad8ba2a659156373e286e2a4c2ace798, runtime509a1457.
+Three entries appeared locally and survived a cold restart; transaction CSV and account
+JSON native file saves completed. Sourcefd1373c corrects observed INR rows for aUSD
+fixture, privacy/widget ownership and precision:797 tests/all4 CI46832406319 pass.
+Sourcec50d03e isolates previously global offline API caches;7 focused tests pass.
+Native verification of those later changes remains pending. Confirmed local account
+deletion currently only cleans bills and is an open P0 for ledger/goal/cache erasure.
+Cloud01a23573 STOPPED; Admin404/45 scoped DB columns count0; credentials removed.
+Worker37a08b0/PR29 passes709 tests/audit0/all3 CI46826880555 on pinned711ed73 baseline;
+no auth/model/migration/scheduler delta, deployment or customer batch replay.
+
+
+## Confirmed deletion and session isolation source checkpoint
+
+Deletion previously erased local bills only. The prepared fix erases captured-owner
+ledger AES key, both manifests, orphan ciphertext, provably owned legacy rows, goal
+contribution vault, derived API/streak/dismissal data and matching profile/widget.
+Foreign/unresolved rows stay. Tombstone prevents delayed resurrection; ordinary
+logout retains pending work. A partial local failure is distinct from confirmed
+server success; no server DELETE retry. Profile restore requires SecureStore subject
+match; late signout/startup and queued cross-owner writes are rejected. Token parsing
+is local cache ownership only. New native acceptance is still required.
+c50d03e all4CI46833617682 pass. Local full813 before final focused additions,
+focused47+40, types/lint/config8 pass. No active cloud session or fixture.

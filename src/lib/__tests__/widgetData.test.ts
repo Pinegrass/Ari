@@ -1,5 +1,5 @@
 import {
-  computeWidgetSnapshot,
+  computeWidgetSnapshot, eraseDeletedAccountWidget,
   saveWidgetSnapshot,
   loadWidgetSnapshot,
   clearWidgetSnapshot,
@@ -207,4 +207,12 @@ describe('save/load snapshot roundtrip', () => {
     expect(value?.spentToday).toBe(12.34);
     expect(value?.monthBudget).toBe(50.55);
   });
+});
+
+it('keeps the current owner widget when an earlier account finishes deletion', async () => {
+ await saveWidgetSnapshot(computeWidgetSnapshot([txn({amount:12.34})], [], NOW), scope);
+ await eraseDeletedAccountWidget('old-owner');
+ expect((await loadWidgetSnapshot())?.spentToday).toBe(12.34);
+ await eraseDeletedAccountWidget('u1');
+ expect(await loadWidgetSnapshot()).toBeNull();
 });

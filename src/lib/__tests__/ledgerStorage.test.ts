@@ -13,6 +13,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
       if (mockFailManifest && key.includes('.manifest.')) throw new Error('interrupted commit');
       mockData[key] = value;
     }),
+    getAllKeys: jest.fn(async () => Object.keys(mockData)),
+    multiRemove: jest.fn(async (keys: string[]) => { keys.forEach(key => delete mockData[key]); }),
     removeItem: jest.fn(async (key: string) => { delete mockData[key]; }),
   },
 }));
@@ -152,4 +154,38 @@ it('does not regenerate a lost key or silently accept damaged ciphertext', async
   await expect(ledgerStorage.read('alice')).rejects.toThrow();
   expect(SecureStore.getItemAsync).toHaveBeenCalled();
   expect(AsyncStorage.removeItem).not.toHaveBeenCalled();
+});
+
+
+it('erases only the confirmed owner, including orphan ciphertext and mixed legacy owned rows', async () => {
+  await ledgerStorage.write('alice', snapshot('owned', 1));
+  await ledgerStorage.write('bob', { rows: [row('foreign', 'bob')], meta: { seeded: true, changeCursor: 2 } });
+  mockData['ari.txn.v2.data.alice.orphan'] = 'orphan';
+  mockData.ari_txn_store_v1 = JSON.stringify([row('legacy-a'), row('legacy-b', 'bob'), row('unresolved', ''),
+    { ...row('proved-inflight', ''), inFlight: { accountId: 'alice' } }]);
+  mockData['ari_txn_store_meta_v1'] = JSON.stringify({ seeded: true, changeCursor: 99 });
+  await ledgerStorage.eraseDeletedAccount('alice');
+  expect(Object.keys(mockData).some(key => key.startsWith('ari.txn.v2.data.alice.'))).toBe(false);
+  expect(mockSecrets['ari.txn.v2.key.alice']).toBeUndefined();
+  expect(JSON.parse(mockData.ari_txn_store_v1).map((r: {id: string}) => r.id)).toEqual(['legacy-b', 'unresolved']);
+  expect(JSON.parse(mockData.ari_txn_store_meta_v1)).toEqual({ seeded: false, changeCursor: 0 });
+  expect((await ledgerStorage.read('bob')).rows[0].id).toBe('foreign');
+  expect((await ledgerStorage.read('alice')).rows).toEqual([]);
+  await expect(ledgerStorage.write('alice', snapshot('resurrected', 3))).rejects.toThrow('deleted');
+});
+
+it('reports key-erasure failure but still removes ciphertext and blocks future writes', async () => {
+  await ledgerStorage.write('alice', snapshot('owned', 1));
+  jest.mocked(SecureStore.deleteItemAsync).mockRejectedValueOnce(new Error('locked vault'));
+  await expect(ledgerStorage.eraseDeletedAccount('alice')).rejects.toThrow('incomplete');
+  expect(Object.keys(mockData).some(key => key.startsWith('ari.txn.v2.data.alice.'))).toBe(false);
+  await expect(ledgerStorage.write('alice', snapshot('late', 2))).rejects.toThrow('deleted');
+});
+
+it('still erases owned payload and key when writing the deletion fence fails', async () => {
+ await ledgerStorage.write('alice', snapshot('owned', 1));
+ jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('storage full'));
+ await expect(ledgerStorage.eraseDeletedAccount('alice')).rejects.toThrow('incomplete');
+ expect(mockSecrets['ari.txn.v2.key.alice']).toBeUndefined();
+ expect(Object.keys(mockData).some(key => key.startsWith('ari.txn.v2.data.alice.'))).toBe(false);
 });

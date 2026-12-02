@@ -1185,5 +1185,6 @@
   "{name} paid": "{name} pagado",
   "· due": "· debidos",
   "— so answers are about": "- así que las respuestas son sobre",
-  "← Back": "← Volver"
+  "← Back": "← Volver",
+  "Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.": "Tu cuenta del servidor se ha eliminado, pero no se pudieron borrar algunos datos financieros locales. Contacta con soporte. Se conservaron los datos de otras cuentas."
 }

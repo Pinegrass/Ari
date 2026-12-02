@@ -49,6 +49,9 @@ export async function eraseOfflineCacheForAccount(owner: string): Promise<void> 
     const keys = await AsyncStorage.getAllKeys();
     const owned = keys.filter(key => key.startsWith(prefixFor(owner)));
     if (owned.length) await AsyncStorage.multiRemove(owned);
+    if ((await AsyncStorage.getAllKeys()).some(key => key.startsWith(prefixFor(owner)))) {
+      throw new Error('Offline cache cleanup was not confirmed');
+    }
   });
   await purgeLegacyOfflineCaches();
 }

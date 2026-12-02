@@ -16,6 +16,7 @@ const translatedPhrases: Record<string, Record<string, string>> = {
   'pt-BR': { ...ptBR, ...syncReviewPhrases['pt-BR'], ...goalSafetyPhrases['pt-BR'] }, ar: { ...ar, ...syncReviewPhrases.ar, ...goalSafetyPhrases.ar },
 };
 export const hindiPhrases: Record<string, string> = {
+  "Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.": "आपका सर्वर खाता हटा दिया गया है, लेकिन कुछ स्थानीय वित्तीय डेटा मिटाया नहीं जा सका। कृपया सहायता से संपर्क करें। दूसरे खातों का डेटा सुरक्षित रखा गया है।",
   ...syncReviewPhrases.hi, ...goalSafetyPhrases.hi,
   "Check your email": "अपना ईमेल देखें",
   "If this address can be registered, check its inbox to verify your email before signing in.": "अगर इस पते से खाता बनाया जा सकता है, तो साइन इन करने से पहले अपना इनबॉक्स खोलकर ईमेल की पुष्टि करें।",

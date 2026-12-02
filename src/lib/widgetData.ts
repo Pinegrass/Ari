@@ -13,6 +13,8 @@ import { secureStorage } from './secureStorage';
 import { requestAccountId, requestSessionRevision } from './requestSession';
 import { getLocale } from '../utils/locale';
 import { isLanguage, type Language } from '../i18n/languages';
+import { isAccountDeleted } from './accountStorage';
+import { localTokenOwner } from './sessionIdentity';
 
 const WIDGET_KEY = 'ari_widget_snapshot';
 
@@ -78,19 +80,6 @@ function validSnapshot(value: OwnedWidgetSnapshot): boolean {
     && Number.isFinite(Date.parse(value.updatedAt));
 }
 
-// This checks local display ownership of a token already kept in SecureStore;
-// it does not verify a JWT signature or authorize an API operation.
-function tokenOwner(token: string | null): string | null {
-  try {
-    if (!token) return null;
-    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const claims = JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, '=')));
-    if (!Number.isFinite(claims.exp) || claims.exp * 1000 <= Date.now()) return null;
-    const owner = claims.sub ?? claims.user_id;
-    return typeof owner === 'string' && owner ? owner : null;
-  } catch { return null; }
-}
-
 function toLocalDate(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -139,7 +128,7 @@ export function saveWidgetSnapshot(snapshot: WidgetSnapshot, scope: WidgetScope)
   const session = requestSessionRevision();
   return mutateWidget(async revision => {
     if (revision !== widgetRevision) return;
-    if (!scope.ready || runtimePrivate === true || scope.isPrivate || !scope.ownerId || !validLocale(scope.country, scope.currency)
+    if (!scope.ready || runtimePrivate === true || scope.isPrivate || !scope.ownerId || await isAccountDeleted(scope.ownerId) || !validLocale(scope.country, scope.currency)
         || !isLanguage(scope.language) || scope.ownerId !== requestAccountId()
         || session !== requestSessionRevision()) {
       await AsyncStorage.removeItem(WIDGET_KEY);
@@ -149,13 +138,26 @@ export function saveWidgetSnapshot(snapshot: WidgetSnapshot, scope: WidgetScope)
       country: scope.country!, currency: scope.currency!, language: scope.language };
     if (!validSnapshot(owned)) { await AsyncStorage.removeItem(WIDGET_KEY); return; }
     await AsyncStorage.setItem(WIDGET_KEY, JSON.stringify(owned));
-    if (revision !== widgetRevision || session !== requestSessionRevision()
+    if (revision !== widgetRevision || session !== requestSessionRevision() || await isAccountDeleted(scope.ownerId)
         || scope.ownerId !== requestAccountId()) await AsyncStorage.removeItem(WIDGET_KEY);
   });
 }
 
 export function clearWidgetSnapshot(): Promise<void> {
   return mutateWidget(async () => { await AsyncStorage.removeItem(WIDGET_KEY); });
+}
+
+export function eraseDeletedAccountWidget(owner: string): Promise<void> {
+  return mutateWidget(async () => {
+    const raw = await AsyncStorage.getItem(WIDGET_KEY);
+    if (!raw) return;
+    let value: Partial<OwnedWidgetSnapshot> = {};
+    try { value = JSON.parse(raw); } catch { /* Unowned derived legacy cache can be discarded. */ }
+    if (!value || value.version !== 2 || value.ownerId === owner) {
+      await AsyncStorage.removeItem(WIDGET_KEY);
+      if (await AsyncStorage.getItem(WIDGET_KEY)) throw new Error('Widget cleanup was not confirmed');
+    }
+  });
 }
 
 export async function loadWidgetLanguage(): Promise<Language> {
@@ -177,7 +179,8 @@ export async function loadWidgetSnapshot(): Promise<OwnedWidgetSnapshot | null> 
     if (runtimePrivate === true || !raw || !cachedUser || (privacy !== null && privacy !== '0')) return null;
     const parsed = JSON.parse(raw) as OwnedWidgetSnapshot;
     const user = JSON.parse(cachedUser);
-    if (!validSnapshot(parsed) || user.id !== parsed.ownerId || tokenOwner(token) !== parsed.ownerId
+    if (!validSnapshot(parsed) || await isAccountDeleted(parsed.ownerId)) return null;
+    if (!validSnapshot(parsed) || user.id !== parsed.ownerId || localTokenOwner(token, true) !== parsed.ownerId
         || user.country !== parsed.country || user.currency !== parsed.currency
         || user.countrySetupRequired === true
         || revision !== widgetRevision || session !== requestSessionRevision()

@@ -1,3 +1,4 @@
+import { observeRequestAccount, resetRequestSession } from '../../lib/requestSession';
 import React from 'react';
 import {Text} from 'react-native';
 import {act,render,waitFor} from '@testing-library/react-native';
@@ -25,11 +26,11 @@ jest.mock('../../lib/authTelemetry',()=>({authApiErrorCode:jest.fn(),trackAuthAt
 function Probe(){const {user,loading}=useAuth();return <Text>{loading?'loading':user?'cached account':'signed out'}</Text>;}
 let rejectValidation:(reason:unknown)=>void;
 beforeEach(()=>{
- jest.clearAllMocks();
+ jest.clearAllMocks(); resetRequestSession();
  jest.mocked(isSupabaseConfigured).mockReturnValue(false);
- jest.spyOn(secureStorage,'getItem').mockResolvedValue('cached-token');
+ jest.spyOn(secureStorage,'getItem').mockResolvedValue('e30.' + btoa(JSON.stringify({sub:'cached-owner'})) + '.signature');
  jest.spyOn(secureStorage,'removeItem').mockResolvedValue();
- (AsyncStorage.getItem as jest.Mock).mockResolvedValue(JSON.stringify({id:101,name:'Cached',tier:'free'}));
+ (AsyncStorage.getItem as jest.Mock).mockImplementation(async (key:string)=>key === 'ari_user' ? JSON.stringify({id:'cached-owner',name:'Cached',tier:'free'}) : null);
  (authApi.getMe as jest.Mock).mockImplementation(()=>new Promise((_,reject)=>{rejectValidation=reject;}));
 });
 it('renders cached data while cold-start validation is still pending',async()=>{
@@ -59,10 +60,10 @@ it('still clears the cached session after a real unauthorized response',async()=
 });
 
 it('binds startup measurement only after server identity validation',async()=>{
- (authApi.getMe as jest.Mock).mockResolvedValueOnce({id:'validated-owner',name:'Owner',tier:'free'});
+ (authApi.getMe as jest.Mock).mockResolvedValueOnce({id:'cached-owner',name:'Owner',tier:'free'});
  render(<AuthProvider><Probe/></AuthProvider>);
- await waitFor(()=>expect(identifyRestoredUser).toHaveBeenCalledWith('validated-owner'));
- expect(setBillAccount).toHaveBeenCalledWith('validated-owner');
+ await waitFor(()=>expect(identifyRestoredUser).toHaveBeenCalledWith('cached-owner'));
+ expect(setBillAccount).toHaveBeenCalledWith('cached-owner');
  await waitFor(()=>expect(refreshTomoCheckins).toHaveBeenCalled());
 });
 
@@ -73,9 +74,9 @@ it('clears visible and cached identity on authoritative provider signout',async(
   signOut=()=>{void callback('SIGNED_OUT',null);};
   return {data:{subscription:{unsubscribe:jest.fn()}}} as never;
  });
- (authApi.getMe as jest.Mock).mockResolvedValueOnce({id:'validated-owner',name:'Owner',tier:'free'});
+ (authApi.getMe as jest.Mock).mockResolvedValueOnce({id:'cached-owner',name:'Owner',tier:'free'});
  const screen=render(<AuthProvider><Probe/></AuthProvider>);
- await waitFor(()=>expect(setBillAccount).toHaveBeenCalledWith('validated-owner'));
+ await waitFor(()=>expect(setBillAccount).toHaveBeenCalledWith('cached-owner'));
  await act(async()=>{signOut();});
  expect(screen.getByText('signed out')).toBeTruthy();
  expect(setBillAccount).toHaveBeenLastCalledWith(null);
@@ -95,4 +96,39 @@ it('provider initial restoration preserves matching pending taps without binding
  await act(async()=>{initial();});
  expect(observeInitialBillSession).toHaveBeenCalledWith('restored-owner');
  expect(setBillAccount).not.toHaveBeenCalled();
+});
+
+it('never hydrates a cached profile belonging to a different SecureStore identity',async()=>{
+ (AsyncStorage.getItem as jest.Mock).mockImplementation(async (key:string)=>key === 'ari_user' ? JSON.stringify({id:'other-owner',tier:'free'}) : null);
+ const screen=render(<AuthProvider><Probe/></AuthProvider>);
+ await waitFor(()=>expect(authApi.getMe).toHaveBeenCalled());
+ expect(screen.queryByText('cached account')).toBeNull();
+ await act(async()=>{rejectValidation(new ApiError(0,'offline'));});
+ expect(screen.getByText('signed out')).toBeTruthy();
+});
+
+it('does not restore a late startup response after authoritative provider signout',async()=>{
+ jest.mocked(isSupabaseConfigured).mockReturnValue(true);
+ let signOut!:()=>void;
+ let resolveMe!:(user:unknown)=>void;
+ jest.mocked(supabase.auth.onAuthStateChange).mockImplementation(callback=>{
+  signOut=()=>{void callback('SIGNED_OUT',null);};
+  return {data:{subscription:{unsubscribe:jest.fn()}}} as never;
+ });
+ (authApi.getMe as jest.Mock).mockImplementation(()=>new Promise(resolve=>{resolveMe=resolve;}));
+ const screen=render(<AuthProvider><Probe/></AuthProvider>);
+ await waitFor(()=>expect(authApi.getMe).toHaveBeenCalled());
+ await act(async()=>{signOut(); resolveMe({id:'cached-owner',tier:'free'});});
+ expect(screen.getByText('signed out')).toBeTruthy();
+ expect(identifyRestoredUser).not.toHaveBeenCalled();
+ expect(secureStorage.removeItem).toHaveBeenCalledWith('ari_token');
+});
+
+it('does not accept an old unauthorized response after another owner has signed in',async()=>{
+ render(<AuthProvider><Probe/></AuthProvider>);
+ await waitFor(()=>expect(authApi.getMe).toHaveBeenCalled());
+ observeRequestAccount('new-owner');
+ jest.mocked(secureStorage.getItem).mockResolvedValue('e30.'+btoa(JSON.stringify({sub:'new-owner'}))+'.signature');
+ await act(async()=>{rejectValidation(new ApiError(401,'old request'));});
+ expect(secureStorage.removeItem).not.toHaveBeenCalled();
 });

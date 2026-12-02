@@ -5,8 +5,8 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useRef,
 } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import * as authApi from '../api/auth';
 import { ApiError } from '../api/client';
@@ -23,6 +23,8 @@ import { addBreadcrumb, captureError, setUserContext, clearUserContext } from '.
 import type { User } from '../types';
 import { refreshEntitlements, syncRevenueCatUser } from '../lib/revenuecat';
 import { clearAriWidget } from '../widgets/updateWidget';
+import { cacheUser, readCachedUser, isProfileSessionCurrent } from '../lib/accountProfileCache';
+import { localTokenOwner } from '../lib/sessionIdentity';
 import {
   authApiErrorCode,
   trackAuthAttempt,
@@ -42,31 +44,6 @@ interface AuthContextValue {
   /** Hydrate the context from an already-persisted session (e.g. after
    * Google OAuth or phone-OTP stash the access_token themselves). */
   refreshFromSession: (user: User, provider?: Exclude<AuthMethodProvider, 'email'>) => Promise<void>;
-}
-
-// AsyncStorage key for the cached User row. We hydrate this on cold start so
-// the user lands on Dashboard immediately instead of bouncing through
-// Login → Loading on every transient network hiccup. Validated in background
-// against /auth/me; on a real 401 we wipe everything.
-const USER_CACHE_KEY = 'ari_user';
-
-async function cacheUser(u: User | null): Promise<void> {
-  try {
-    if (u) await AsyncStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
-    else await AsyncStorage.removeItem(USER_CACHE_KEY);
-  } catch {
-    /* noop — best-effort cache */
-  }
-}
-
-async function readCachedUser(): Promise<User | null> {
-  try {
-    const raw = await AsyncStorage.getItem(USER_CACHE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as User;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -101,6 +78,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const authEpoch = useRef(0);
 
   // Wrap the React setter so anywhere we update `user`, the AsyncStorage
   // cache stays in lockstep. Avoids subtle drift between cache + state.
@@ -115,9 +93,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!user?.trialEndsAt) return;
     let active = true;
+    const epoch = authEpoch.current;
     const refresh = () => {
-      void authApi.getMe().then(me => {
-        if (active) setUserAndCache(me);
+      void authApi.getMe().then(async me => {
+        if (active && me.id === user.id && await isProfileSessionCurrent(me.id)
+            && epoch === authEpoch.current) setUserAndCache(me);
       }).catch(() => { /* Backend still enforces trial expiry while offline. */ });
     };
     const remaining = Date.parse(user.trialEndsAt) - Date.now();
@@ -129,6 +109,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id, user?.trialEndsAt, setUserAndCache]);
 
   useEffect(() => {
+    let active = true;
+    const epoch = authEpoch.current;
     if (!user) {
       void syncRevenueCatUser(null).catch((error) => {
         if (__DEV__) console.warn('[RevenueCat] identity sync failed', error);
@@ -138,14 +120,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Login-time entitlement refresh: SDK-side Pro + server-side free means a
     // webhook was missed — the backend verifies with RevenueCat and repairs.
     void refreshEntitlements(String(user.id), user.tier)
-      .then((pro) => {
-        if (pro && user.tier !== 'pro') {
+      .then(async (pro) => {
+        if (active && pro && user.tier !== 'pro' && await isProfileSessionCurrent(user.id)
+            && epoch === authEpoch.current) {
           setUserAndCache({ ...user, tier: 'pro' });
         }
       })
       .catch((error) => {
         if (__DEV__) console.warn('[RevenueCat] entitlement refresh failed', error);
       });
+    return () => { active = false; };
   }, [setUserAndCache, user]);
 
   // Cold-start hydration. The order matters:
@@ -156,17 +140,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   //      keep what we have and the user stays signed in.
   useEffect(() => {
     let cancelled = false;
+    const epoch = authEpoch.current;
     (async () => {
       try {
         const token = await secureStorage.getItem('ari_token');
+        if (cancelled || epoch !== authEpoch.current) return;
         if (!token) {
+          resetRequestSession();
           await cacheUser(null);
           if (!cancelled) setLoading(false);
           return;
         }
 
-        const cached = await readCachedUser();
-        if (cached && !cancelled) {
+        const cached = await readCachedUser(token);
+        if (cached && !cancelled && epoch === authEpoch.current) {
           observeRequestAccount(cached.id);
           setUser(cached);
           // Cached data is usable offline; server validation must not block navigation.
@@ -174,11 +161,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         addBreadcrumb('auth', 'startup: validating cached session');
+        if (cancelled || epoch !== authEpoch.current) return;
         try {
           const me = await authApi.getMe();
-          if (!cancelled) { setUserAndCache(me); identifyRestoredUser(me.id); }
+          if (!cancelled && await isProfileSessionCurrent(me.id) && epoch === authEpoch.current) {
+            setUserAndCache(me); identifyRestoredUser(me.id);
+          }
         } catch (err) {
-          if (err instanceof ApiError && err.status === 401) {
+          const owner = localTokenOwner(token);
+          if (err instanceof ApiError && err.status === 401 && owner
+              && await isProfileSessionCurrent(owner) && epoch === authEpoch.current) {
             // Real auth failure — token is invalid or expired beyond refresh.
             addBreadcrumb('auth', 'startup: 401 from /me, clearing session', 'warning');
             resetRequestSession();
@@ -212,7 +204,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let sub: { unsubscribe: () => void } | null = null;
     try {
       const { data } = supabase.auth.onAuthStateChange((event, session) => {
-        if(event === 'SIGNED_OUT') { resetRequestSession(); resetAnalytics(); void setBillAccount(null).catch(() => {}); void cancelTomoCheckins(); setUser(null); void cacheUser(null); }
+        if(event === 'SIGNED_OUT') {
+          authEpoch.current += 1;
+          resetRequestSession(); resetAnalytics();
+          void secureStorage.removeItem('ari_token');
+          void clearAriWidget().catch(() => {});
+          void setBillAccount(null).catch(() => {}); void cancelTomoCheckins();
+          setUser(null); setLoading(false); void cacheUser(null);
+        }
         if(session?.user?.id) {
           observeRequestAccount(session.user.id);
           if (!isBillAccount(session.user.id)) {
@@ -252,6 +251,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const login = useCallback(async (email: string, password: string) => {
+    authEpoch.current += 1;
     addBreadcrumb('auth', 'login: attempt');
     trackAuthAttempt({ provider: 'email', flow: 'password', stage: 'credential_exchange' });
     try {
@@ -285,6 +285,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [setUserAndCache]);
 
   const logout = useCallback(async () => {
+    authEpoch.current += 1;
+    // Invalidate a pending cached read before any best-effort network work.
+    void cacheUser(null);
     void setBillAccount(null).catch(() => {});
     void cancelTomoCheckins();
     resetRequestSession();
@@ -324,6 +327,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     u: User,
     provider?: Exclude<AuthMethodProvider, 'email'>,
   ) => {
+    authEpoch.current += 1;
     if (typeof u.countrySetupRequired !== 'boolean') throw new ApiError(426, 'Updated account service required');
     setUserAndCache(u);
     setUserContext({ id: u.id, email: u.email, name: u.name });
@@ -341,7 +345,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [setUserAndCache]);
 
   const updateProfile = useCallback(async (patch: authApi.PatchMePayload) => {
+    const revision = requestSessionRevision();
     const updated = await authApi.patchMe(patch);
+    if (revision !== requestSessionRevision() || requestAccountId() !== updated.id) throw new Error('Account changed');
     setUserAndCache(updated);
   }, [setUserAndCache]);
 

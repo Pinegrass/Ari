@@ -6,7 +6,7 @@ No SMTP purchase or email-confirmation weakening. Git author/committer must be
 
 ## Source and verification
 
-- Mobile worldwide: `c96b159d6c97370fe825ad04208f0f263f8a1fe1`, PR16 (base
+- Mobile worldwide: `c50d03e4619c1e85819280e6146e8fa99e17f4d2`, PR16 (base
   `codex/ari-store-metadata`). Provider-first signup, explicit country setup,
   same-owner recent provider proof for deletion, six locales and no Android overlay.
   Ledger fix `3c7c16018c739fafaf982df7459de616e23e8a74`:777 tests/82 suites pass
@@ -49,14 +49,47 @@ native file picker; legacy-password deletion and signed-out return. Admin confir
 fixture404 and removed private credentials. Session `01a2352a-204b-765c-8609-42fd1e4805f0`
 is STOPPED and local connection reset. Personal phones were not touched.
 
-**Native blocker found:** reports saw3 server records while local ledger/export
-stayed0 across cold restart. Android Expo AES `fromCombined` bridge accepts bytes,
-but Ari supplied a Base64 string. Fixed by decoding stored ciphertext to Uint8Array;
-keys, ciphertext format, owner binding and authenticated readback stay intact. Mock
-now enforces the actual Android contract and reproduces the prior failure. Fresh
-staging APK `d1be9161-ab06-4f9d-b001-5a956feebb88` on source3c7c160 is IN_PROGRESS;
-its recorded runtime is509a1457. Native sync, transaction CSV and account JSON still
-need acceptance on this fix. Later copy commitc96b159 is not embedded in that APK.
+**Native ledger fix accepted:** APKd1be9161-ab06-4f9d-b001-5a956feebb88 on3c7c160
+FINISHED, SHA25622e3d1329f1392e669d1596d294a0befad8ba2a659156373e286e2a4c2ace798,
+runtime509a1457. Cloud01a23573-8ded-7918-a15e-b41a6d8e79ba exercised3 local rows,
+cold-restart persistence, transaction CSV and account JSON native file saves. File
+contents were not independently opened. Admin cleanup confirmed404; read-only DB
+checks found0 owned rows across45 owner columns. Session STOPPED; connection reset.
+No cloud session or fixture is active. Artifacts remain private under D:/Codex.
+
+Native rows revealed INR formatting for a US/USD account. Sourcefd1373ce2ec1aa9f3d8e19c4d2f929f28aa49a2a
+fixes shared currency formatting, remounts financial context by owner and binds widgets
+to current owner/session/profile/private mode/language with precise minor units. It
+masks unhydrated/expired/stale/unknown snapshots, fences delayed writes, and clears
+widgets on logout. All797 tests/83 suites plus1 skip and all4 CI46832406319 jobs pass;
+types/lint/config8 pass. Emulator staging profile now compiles onlyx86_64; production
+architecture settings unchanged. These changes still need native acceptance.
+
+**Account isolation/deletion source completed, native acceptance pending:** c50d03e
+scopes offline API snapshots by owner/session; all4 CI46833617682 jobs pass.
+Confirmed deletion now erases captured-owner ledger AES key, manifests/orphan
+ciphertexts and provably owned legacy rows, bill data, contribution vault, scoped
+API cache, streak/dismissal metadata, matching profile/widget. Foreign and unresolved
+legacy rows stay. Durable minimal deleted-owner marker prevents delayed writes from
+resurrecting data; ordinary logout retains pending work. Partial cleanup is reported
+separately from authoritative server success and does not replay DELETE. Profile
+cache matches the SecureStore local token subject; signout/stale startup/background
+responses and queued local mutations are fenced. Local token parsing is NOT server
+JWT verification. Privacy notice documents the minimal local deletion fence.
+Full local run813 tests passed before final focused additions; final focused47 plus
+40 profile/ledger/widget/auth tests pass, types/lint/config8 pass. CI/new staging
+native currency/widget/isolation/deletion acceptance pending. Do not publish yet.
+
+An isolated worker candidate37a08b04540589452bd794f9f3679f2109fea73c is prepared in
+C:/Users/Augustus Rex/.codex/worktrees/ari-monthly-worker-fix/ari-backend-p0-review,
+branchcodex/ari-monthly-worker-compatible-fix, draftPR29 against pinned
+codex/ari-monthly-worker-baseline (711ed73). Structured-output/privacy fix plus monthly
+cents/recorded-net/names-only legacy goal safeguards; models/auth/migrations/worker
+entrypoint/scheduler match deployed711ed73 exactly. google-genai2.19 requires
+supabase2.31 for compatiblehttpx; fresh D:/Codex/Environments/ari-monthly-worker
+passes709 tests, pip check,64-dependency audit0. All3 CI46826880555 jobs pass, including
+protected-baseline contract. No deployment or batch replay; live provider proof
+still needs the private existing key. This branch must only run the worker command.
 
 ## Live services and remaining gates
 

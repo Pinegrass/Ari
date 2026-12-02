@@ -17,6 +17,7 @@ import type { Transaction, TransactionType, Category } from '../types';
 import type { TransactionChange } from '../api/transactions';
 import { requestAccountId, requestSessionRevision } from './requestSession';
 import { ledgerStorage, type LedgerMeta } from './ledgerStorage';
+import { isAccountDeleted } from './accountStorage';
 
 const EMPTY_META: LedgerMeta = { seeded: false, changeCursor: 0 };
 
@@ -110,8 +111,19 @@ let revision = 0;
 // clobber each other. Every mutation
 // runs through this chain; reads do not need it.
 let writeChain: Promise<unknown> = Promise.resolve();
-function withLock<T>(fn: () => Promise<T>): Promise<T> {
-  const run = writeChain.then(fn, fn);
+let mutationScope: { account: string | null; session: number } | null = null;
+function withLock<T>(fn: () => Promise<T>, requireCurrentSession = true): Promise<T> {
+  const account = requestAccountId();
+  const session = requestSessionRevision();
+  const guarded = async () => {
+    if (requireCurrentSession && (account !== requestAccountId() || session !== requestSessionRevision())) {
+      throw new Error('Account changed before the local write');
+    }
+    mutationScope = { account, session };
+    try { return await fn(); }
+    finally { mutationScope = null; }
+  };
+  const run = writeChain.then(guarded, guarded);
   writeChain = run.then(
     () => undefined,
     () => undefined
@@ -122,6 +134,12 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
 async function load(): Promise<LocalTxn[]> {
   const accountId = requestAccountId();
   const key = accountId ?? '__anonymous__';
+  const deleted = await isAccountDeleted(accountId);
+  if (key !== storeKey()) throw new Error('Account changed during transaction load');
+  if (deleted) {
+    cache = []; cacheMeta = { ...EMPTY_META }; cacheKey = key;
+    return cache;
+  }
   if (cacheKey !== key) { cache = null; cacheMeta = null; cacheKey = key; revision += 1; }
   if (cache) return cache;
   const snapshot = await ledgerStorage.read<LocalTxn>(accountId);
@@ -137,6 +155,9 @@ async function load(): Promise<LocalTxn[]> {
 
 async function persist(rows: LocalTxn[], meta?: LedgerMeta): Promise<void> {
   const accountId = requestAccountId();
+  if (!mutationScope || mutationScope.account !== accountId || mutationScope.session !== requestSessionRevision()) {
+    throw new Error('Account changed before transaction persistence');
+  }
   const key = accountId ?? '__anonymous__';
   const nextMeta = meta ?? cacheMeta ?? EMPTY_META;
   await ledgerStorage.write(accountId, { rows, meta: nextMeta });
@@ -621,12 +642,24 @@ export const localStore = {
   /** Explicit destructive reset for tests/account deletion; logout detaches. */
   async clear(): Promise<void> {
     return withLock(async () => {
-      await ledgerStorage.clear(requestAccountId());
+      const account = requestAccountId();
+      await ledgerStorage.clear(account);
+      if (account !== requestAccountId()) return;
       revision += 1;
       cache = [];
       cacheMeta = { ...EMPTY_META };
       cacheKey = storeKey();
     });
+  },
+
+  /** Confirmed deletion uses its captured owner, never the current session. */
+  async eraseDeletedAccount(account: string): Promise<void> {
+    return withLock(async () => {
+      try { await ledgerStorage.eraseDeletedAccount(account); }
+      finally {
+        if (cacheKey === account) { cache = null; cacheMeta = null; cacheKey = null; revision += 1; }
+      }
+    }, false);
   },
 
   /** Logout fences memory but preserves pending work under its owner's key. */

@@ -354,10 +354,9 @@ export default function SettingsScreen() {
       track('account_deleted', { source: 'settings' });
       haptics.medium();
       setDeleteVisible(false);
-      Alert.alert(phrase('Account Deleted'), deletion.localBillCleanupComplete
+      Alert.alert(phrase('Account Deleted'), deletion.localDataCleanupComplete
         ? phrase('Your account has been permanently deleted. We are sorry to see you go.')
-        : language === 'hi' ? 'आपका सर्वर खाता हट गया है, लेकिन इस डिवाइस पर बिल की स्थानीय कॉपी मिटने की पुष्टि नहीं हुई। स्थानीय सफ़ाई के लिए सहायता लें। दूसरे खातों के बिल नहीं मिटाए गए हैं।'
-          : 'Your server account was deleted, but local bill cleanup could not be verified. Please contact support for local cleanup. Bills belonging to other accounts were preserved.');
+        : phrase('Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.'));
       await logout();
     } catch {
       if (requestSessionRevision() !== revision) return;
