@@ -19,6 +19,16 @@ import { DataProvider, useData } from '../DataContext';
 import { localStore } from '../../lib/localStore';
 import * as txnApi from '../../api/transactions';
 import * as tomoApi from '../../api/tomo';
+import * as budgetApi from '../../api/budgets';
+import { refreshAriWidget } from '../../widgets/updateWidget';
+import { getCurrentMonth } from '../../utils/dateHelpers';
+
+jest.mock('../../widgets/updateWidget', () => ({ refreshAriWidget: jest.fn() }));
+jest.mock('../../api/budgets', () => ({
+  getBudgets: jest.fn().mockResolvedValue([]),
+  getOverallBudget: jest.fn().mockResolvedValue(null),
+  saveOverallBudget: jest.fn(),
+}));
 
 jest.mock('../PrivacyContext', () => ({ usePrivacy: () => ({ isPrivate: false }) }));
 jest.mock('../../i18n/LanguageContext', () => ({ useLanguage: () => ({ language: 'en' }) }));
@@ -136,6 +146,38 @@ it('remounts financial state before another account renders', async () => {
   rerender(undefined);
   expect(result.current.transactions).toEqual([]);
   expect(result.current.summary).toBeNull();
+});
+
+it('loads the current overall budget for the widget on Home load and refresh', async () => {
+  const month = getCurrentMonth();
+  const overall = { userId: 'test-user', month, limit: 200 };
+  (budgetApi.getOverallBudget as jest.Mock).mockResolvedValue(overall);
+  const { result } = renderHook(() => useData(), { wrapper });
+  await act(async () => { await result.current.fetchAll(); });
+  expect(budgetApi.getOverallBudget).toHaveBeenCalledWith(month);
+  expect(refreshAriWidget).toHaveBeenLastCalledWith(expect.any(Array), [],
+    expect.objectContaining({ ownerId: 'test-user', overallBudget: overall }));
+
+  const changed = { ...overall, limit: 300 };
+  (budgetApi.getOverallBudget as jest.Mock).mockResolvedValue(changed);
+  await act(async () => { await result.current.refresh(); });
+  expect(result.current.overallBudget).toEqual(changed);
+  expect(refreshAriWidget).toHaveBeenLastCalledWith(expect.any(Array), [],
+    expect.objectContaining({ overallBudget: changed }));
+});
+
+it('updates the widget context after saving or clearing an overall budget', async () => {
+  const month = getCurrentMonth();
+  const { result } = renderHook(() => useData(), { wrapper });
+  for (const limit of [200, null]) {
+    const saved = { userId: 'test-user', month, limit };
+    (budgetApi.saveOverallBudget as jest.Mock).mockResolvedValue(saved);
+    await act(async () => {
+      expect(await result.current.saveOverallBudget({ month, limit })).toEqual(saved);
+    });
+    expect(refreshAriWidget).toHaveBeenLastCalledWith(expect.any(Array), [],
+      expect.objectContaining({ overallBudget: saved }));
+  }
 });
 
 it('pulls a versioned server change into the account store', async () => {

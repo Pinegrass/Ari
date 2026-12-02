@@ -97,7 +97,7 @@ interface DataContextValue {
   ) => Promise<SaveOutcome>;
   saveBudget: (data: { category: string; limit: number; month: string }) => Promise<void>;
   deleteBudget: (id: string) => Promise<void>;
-  saveOverallBudget: (data: { month: string; limit: number | null }) => Promise<void>;
+  saveOverallBudget: (data: { month: string; limit: number | null }) => Promise<OverallBudget>;
   createSavingsGoal: (data: {
     name: string;
     targetAmount: number;
@@ -410,6 +410,7 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
         fetchSummary(),
         fetchDailyData(),
         fetchUserCategories(),
+        fetchBudgets(),
       ]);
       results.forEach((r) => {
         if (r.status === 'rejected') {
@@ -419,7 +420,7 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoadingData(false);
     }
-  }, [fetchTransactions, fetchSummary, fetchDailyData, fetchUserCategories]);
+  }, [fetchTransactions, fetchSummary, fetchDailyData, fetchUserCategories, fetchBudgets]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -430,6 +431,7 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
         fetchDailyData(),
         fetchNudge(),
         fetchInsights(),
+        fetchBudgets(),
       ]);
       results.forEach((r) => {
         if (r.status === 'rejected') {
@@ -439,7 +441,7 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setRefreshing(false);
     }
-  }, [fetchTransactions, fetchSummary, fetchDailyData, fetchNudge, fetchInsights]);
+  }, [fetchTransactions, fetchSummary, fetchDailyData, fetchNudge, fetchInsights, fetchBudgets]);
 
   const addTransaction = useCallback(
     async (data: {
@@ -606,6 +608,7 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
     async (data: { month: string; limit: number | null }) => {
       const overall = await budgetApi.saveOverallBudget(data);
       setOverallBudget(overall);
+      return overall;
     },
     []
   );

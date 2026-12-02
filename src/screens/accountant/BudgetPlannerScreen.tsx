@@ -30,7 +30,7 @@ export default function BudgetPlannerScreen() {
   const navigation = useNavigation();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
-  const { saveBudget, deleteBudget } = useData();
+  const { saveBudget, deleteBudget, saveOverallBudget } = useData();
   const { locale } = useLocale();
   const { formatAmount } = usePrivacy();
 
@@ -132,7 +132,7 @@ export default function BudgetPlannerScreen() {
     }
     setSavingOverall(true);
     try {
-      const saved = await budgetApi.saveOverallBudget({ month, limit: amount });
+      const saved = await saveOverallBudget({ month, limit: amount });
       setOverallBudget(saved);
       haptics.medium();
       setShowOverallModal(false);
@@ -147,7 +147,7 @@ export default function BudgetPlannerScreen() {
     setOverallError('');
     setSavingOverall(true);
     try {
-      const cleared = await budgetApi.saveOverallBudget({ month, limit: null });
+      const cleared = await saveOverallBudget({ month, limit: null });
       setOverallBudget(cleared);
       haptics.medium();
       setShowOverallModal(false);
