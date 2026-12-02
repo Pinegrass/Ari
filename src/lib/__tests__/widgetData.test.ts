@@ -202,7 +202,7 @@ describe('save/load snapshot roundtrip', () => {
 
   it('computes only the current owner rows and budgets for a widget refresh', async () => {
     await refreshAriWidget([txn({ amount: 12.34 }), txn({ userId: 'u2', amount: 9000 })],
-      [{ userId: 'u1', limit: 50.55 }, { userId: 'u2', limit: 8000 }], scope, NOW);
+      [{ userId: 'u1', month: '2026-07', limit: 50.55 }, { userId: 'u2', month: '2026-07', limit: 8000 }, {userId:'u1',month:'2026-06',limit:9000}], scope, NOW);
     const value = await loadWidgetSnapshot();
     expect(value?.spentToday).toBe(12.34);
     expect(value?.monthBudget).toBe(50.55);
@@ -213,6 +213,27 @@ it('keeps the current owner widget when an earlier account finishes deletion', a
  await saveWidgetSnapshot(computeWidgetSnapshot([txn({amount:12.34})], [], NOW), scope);
  await eraseDeletedAccountWidget('old-owner');
  expect((await loadWidgetSnapshot())?.spentToday).toBe(12.34);
+ await eraseDeletedAccountWidget('u1');
+ expect(await loadWidgetSnapshot()).toBeNull();
+});
+
+it('uses the overall owner/month budget instead of adding category limits to it', async () => {
+ const budgets=[{userId:'u1',month:'2026-07',limit:50.55}];
+ const overallBudget={userId:'u1',month:'2026-07',limit:200.25};
+ await refreshAriWidget([txn({amount:21.45})],budgets,{...scope,overallBudget},NOW);
+ expect((await loadWidgetSnapshot())?.monthBudget).toBe(200.25);
+ expect((await loadWidgetSnapshot())?.budgetFraction).toBeCloseTo(21.45/200.25);
+ for(const invalid of [{...overallBudget,userId:'u2'},{...overallBudget,month:'2026-06'}]) {
+  await refreshAriWidget([txn({amount:21.45})],budgets,{...scope,overallBudget:invalid},NOW);
+  expect((await loadWidgetSnapshot())?.monthBudget).toBe(50.55);
+ }
+});
+
+it('reports failed confirmed widget erasure instead of swallowing a silent storage failure', async () => {
+ await saveWidgetSnapshot(computeWidgetSnapshot([txn({amount:12.34})],[],NOW),scope);
+ jest.mocked(AsyncStorage.removeItem).mockResolvedValueOnce(undefined);
+ await expect(eraseDeletedAccountWidget('u1')).rejects.toThrow('cleanup was not confirmed');
+ expect(await loadWidgetSnapshot()).not.toBeNull();
  await eraseDeletedAccountWidget('u1');
  expect(await loadWidgetSnapshot()).toBeNull();
 });

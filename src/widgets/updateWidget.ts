@@ -16,6 +16,7 @@ import {
   type WidgetScope,
 } from '../lib/widgetData';
 import type { Transaction } from '../types';
+import { toLocalISODate } from '../utils/dateHelpers';
 
 /** Push the current snapshot to the OS widget host. Best-effort. */
 export async function pushWidgetUpdate(): Promise<void> {
@@ -46,14 +47,17 @@ export async function pushWidgetUpdate(): Promise<void> {
  */
 export async function refreshAriWidget(
   transactions: Transaction[],
-  budgets: { limit: number; userId?: string }[],
+  budgets: { limit: number; userId?: string; month?: string }[],
   scope: WidgetScope,
   now: Date = new Date(),
 ): Promise<void> {
   try {
+    const month = toLocalISODate(now).slice(0, 7);
+    const overall = scope.overallBudget;
+    const overallLimit = overall?.userId === scope.ownerId && overall.month === month ? overall.limit : null;
     await saveWidgetSnapshot(computeWidgetSnapshot(
       transactions.filter(row => row.userId === scope.ownerId),
-      budgets.filter(row => row.userId === scope.ownerId), now), scope);
+      budgets.filter(row => row.userId === scope.ownerId && row.month === month), now, overallLimit), scope);
     await pushWidgetUpdate();
   } catch {
     /* a widget refresh must never affect the write that triggered it */

@@ -73,3 +73,11 @@ it('continues all erasures when the durable fence fails and reports incomplete c
   expect(eraseDeletedAccountWidget).toHaveBeenCalledWith('owner-a');
   expect(deleteAccountRequest).toHaveBeenCalledTimes(1);
 });
+
+it('reports failed widget erasure separately from server success without replay', async () => {
+ jest.mocked(eraseDeletedAccountWidget).mockRejectedValueOnce(new Error('widget cleanup unavailable'));
+ const result=await deleteAccount('password');
+ expect(result.localDataCleanupComplete).toBe(false);
+ expect(result.localBillCleanupComplete).toBe(true);
+ expect(deleteAccountRequest).toHaveBeenCalledTimes(1);
+});

@@ -1186,5 +1186,6 @@
   "· due": "المستحقات",
   "— so answers are about": "- لذا الأجوبة حول",
   "← Back": "♪ ♪",
-  "Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.": "تم حذف حسابك من الخادم، ولكن تعذّر مسح بعض البيانات المالية المحلية. يُرجى التواصل مع الدعم. تم الاحتفاظ ببيانات الحسابات الأخرى."
+  "Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.": "تم حذف حسابك من الخادم، ولكن تعذّر مسح بعض البيانات المالية المحلية. يُرجى التواصل مع الدعم. تم الاحتفاظ ببيانات الحسابات الأخرى.",
+  "Entries: {count} · Days with activity: {days}": "القيود: {count} · أيام النشاط: {days}"
 }

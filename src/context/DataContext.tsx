@@ -298,10 +298,10 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void refreshAriWidget(transactions, budgets, {
       ownerId: user?.id ?? null, country: user?.country ?? null,
-      currency: user?.currency ?? null, language, isPrivate,
+      currency: user?.currency ?? null, language, isPrivate, overallBudget,
       ready: transactions.length > 0 || hasConfirmedTransactionSnapshot,
     });
-  }, [transactions, budgets, user?.id, user?.country, user?.currency, language, isPrivate, hasConfirmedTransactionSnapshot]);
+  }, [transactions, budgets, overallBudget, user?.id, user?.country, user?.currency, language, isPrivate, hasConfirmedTransactionSnapshot]);
 
   const fetchSummary = useCallback(async () => {
     try {

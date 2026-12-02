@@ -8,7 +8,7 @@
  * `requestWidgetUpdate` live in `src/widgets/` and consume `loadWidgetSnapshot`.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Transaction } from '../types';
+import type { Transaction, OverallBudget } from '../types';
 import { secureStorage } from './secureStorage';
 import { requestAccountId, requestSessionRevision } from './requestSession';
 import { getLocale } from '../utils/locale';
@@ -23,7 +23,7 @@ export interface WidgetSnapshot {
   spentToday: number;
   /** Total expense amount in the current month. */
   spentThisMonth: number;
-  /** Sum of this month's category budget limits (0 if none set). */
+  /** Overall monthly limit, or category limits when no overall limit is set. */
   monthBudget: number;
   /** spentThisMonth / monthBudget, clamped to [0, 1]. 0 when no budget. */
   budgetFraction: number;
@@ -40,6 +40,7 @@ export interface WidgetScope {
   language: Language;
   isPrivate: boolean;
   ready: boolean;
+  overallBudget?: Pick<OverallBudget, 'userId' | 'month' | 'limit'> | null;
 }
 
 export interface OwnedWidgetSnapshot extends WidgetSnapshot {
@@ -58,11 +59,12 @@ export function setWidgetPrivacy(value: boolean): void {
   if (runtimePrivate !== value) { runtimePrivate = value; widgetRevision++; }
 }
 
-function mutateWidget(operation: (revision: number) => Promise<void>): Promise<void> {
+function mutateWidget(operation: (revision: number) => Promise<void>, bestEffort = true): Promise<void> {
   const revision = ++widgetRevision;
   const next = writes.then(() => operation(revision), () => operation(revision));
   writes = next.catch(() => {});
-  return next.catch(() => {}); // A widget mirror must never break an account action.
+  // Mirroring is best-effort, but confirmed erasure must report failure.
+  return bestEffort ? next.catch(() => {}) : next;
 }
 
 function validLocale(country: unknown, currency: unknown): country is string {
@@ -96,6 +98,7 @@ export function computeWidgetSnapshot(
   transactions: Transaction[],
   budgets: { limit: number }[],
   now: Date,
+  overallBudgetLimit?: number | null,
 ): WidgetSnapshot {
   const todayStr = toLocalDate(now);
   const monthStr = todayStr.slice(0, 7);
@@ -109,7 +112,9 @@ export function computeWidgetSnapshot(
     if (date === todayStr) spentToday += t.amount;
   }
 
-  const monthBudget = budgets.reduce((sum, b) => sum + (b.limit > 0 ? b.limit : 0), 0);
+  const monthBudget = Number.isFinite(overallBudgetLimit) && overallBudgetLimit! > 0
+    ? overallBudgetLimit!
+    : budgets.reduce((sum, b) => sum + (b.limit > 0 ? b.limit : 0), 0);
   const budgetFraction =
     monthBudget > 0 ? Math.min(spentThisMonth / monthBudget, 1) : 0;
 
@@ -157,7 +162,7 @@ export function eraseDeletedAccountWidget(owner: string): Promise<void> {
       await AsyncStorage.removeItem(WIDGET_KEY);
       if (await AsyncStorage.getItem(WIDGET_KEY)) throw new Error('Widget cleanup was not confirmed');
     }
-  });
+  }, false);
 }
 
 export async function loadWidgetLanguage(): Promise<Language> {

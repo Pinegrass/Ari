@@ -1186,5 +1186,6 @@
   "· due": "· à recevoir",
   "— so answers are about": "— donc les réponses sont sur",
   "← Back": "← Retour",
-  "Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.": "Votre compte sur le serveur a été supprimé, mais certaines données financières locales n’ont pas pu être effacées. Contactez l’assistance. Les données des autres comptes ont été conservées."
+  "Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.": "Votre compte sur le serveur a été supprimé, mais certaines données financières locales n’ont pas pu être effacées. Contactez l’assistance. Les données des autres comptes ont été conservées.",
+  "Entries: {count} · Days with activity: {days}": "Opérations : {count} · Jours avec activité : {days}"
 }

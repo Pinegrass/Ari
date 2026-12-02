@@ -36,13 +36,14 @@ export function renderAriWidget(snapshot: OwnedWidgetSnapshot | null, language: 
 
   // Progress bar as two flex-weighted cells (the widget host has no % widths).
   // Keep a minimum sliver of fill so a tiny spend is still visible.
-  const fillWeight = snapshot ? Math.max(Math.round(s.budgetFraction * 100), 2) : 0;
+  const fillWeight = snapshot && s.monthBudget > 0 ? Math.max(Math.round(s.budgetFraction * 100), 2) : 0;
   const restWeight = Math.max(100 - fillWeight, 0);
   const barColor = s.overBudget ? CLAY : MOSS;
 
   return (
     <FlexWidget
       clickAction="OPEN_ADD"
+      accessibilityLabel={`${copy('Recorded spending today')}: ${fmt(s.spentToday)}. ${copy('Recorded spending this month')}: ${fmt(s.spentThisMonth)}${s.monthBudget > 0 ? ` / ${fmt(s.monthBudget)}` : ''}. ${copy('Add expense')}.`}
       style={{
         height: 'match_parent',
         width: 'match_parent',

@@ -7,7 +7,7 @@ import type { OwnedWidgetSnapshot } from '../../lib/widgetData';
 jest.mock('react-native-android-widget', () => {
   const { Text, View } = require('react-native');
   return {
-    FlexWidget: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
+    FlexWidget: ({ children, accessibilityLabel }: { children: React.ReactNode; accessibilityLabel?: string }) => <View accessibilityLabel={accessibilityLabel}>{children}</View>,
     TextWidget: ({ text }: { text: string }) => <Text>{text}</Text>,
   };
 });
@@ -40,4 +40,14 @@ it('retains the chosen language while financial details are masked', () => {
   const screen = render(renderAriWidget(null, 'ar'));
   expect(screen.getByText('المصروفات المسجلة اليوم')).toBeTruthy();
   expect(screen.getByText('••••')).toBeTruthy();
+});
+
+it('exposes only visible localized amounts and budget to screen readers', () => {
+ const screen=render(renderAriWidget(snapshot));
+ expect(screen.getByLabelText(/Recorded spending today: \$12.34/)).toBeTruthy();
+ expect(screen.getByLabelText(/Recorded spending this month: \$12.34 \/ \$50.55/)).toBeTruthy();
+ screen.unmount();
+ const hidden=render(renderAriWidget(null));
+ expect(hidden.getByLabelText(/Recorded spending today: ••••/)).toBeTruthy();
+ expect(hidden.queryByLabelText(/12.34|50.55/)).toBeNull();
 });
