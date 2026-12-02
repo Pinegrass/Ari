@@ -253,3 +253,12 @@ recorded net, with unknown actual savings, balance and coverage. Rates without
 positive recorded income remain null. Unknown/different goal currencies supply
 names only, not inferred or converted comparable amounts. These rules apply to
 legacy AI context as well as the deterministic report engine.
+
+## December 2 — native storage and secure OTA compatibility
+
+Pass decoded Uint8Array to the Android AES combined-data bridge; retain existing
+Base64 storage and AES-GCM owner binding. Mocks must enforce the native bridge
+contract so Node-only API permissiveness cannot hide failed native writes.
+Native acceptance can invalidate previously built artifacts. Rebuild the final
+source after fixes. Security patching config-plugin code can change fingerprints;
+never force public57 runtime to distribute an otherwise incompatible OTA.
