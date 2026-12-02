@@ -1,5 +1,6 @@
-# December 2 release checkpoint
+# December2 release checkpoint
 
-Current evidence: [native reports and ledger verification](native-reports-and-ledger.md).
-Current source/service/gates: [.ai current state](../../../.ai/20-CURRENT-STATE.md).
-Earlier checkpoint is preserved under .ai/archive/2026-12-02-before-native-ledger-checkpoint.
+Latest: [Android account isolation and widget acceptance](account-isolation-and-widget.md).
+Source/service/gates: [.ai current state](../../../.ai/20-CURRENT-STATE.md).
+Production data recovery: [logical recovery](production-logical-recovery.md).
+Earlier native evidence is historical in native-reports-and-ledger.md.
