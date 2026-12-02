@@ -1,17 +1,9 @@
 # Active release task
 
-1. Apple keyR49NMQ85NA registered/downloaded; Ari-only scope verified. Locally signed
-   browser secret verified/expiresMay31,2027. Supabase prod/stage forms prepared with
-   webfirst/nativepreserved; user must paste secret/Save both. NoCUA after takeover
-   until user returns. Then verify persisted config and actual provider flow.
-2. Mobile42c2871 all4CI46846256821/816 tests pass. Later bill strict-erasure49 focused
-   tests/types/lint pass; sourcee25ebe9 all4CI46849834907 pass with819 tests.
-3. APKd3ea5f79 FINISHED on42c2871 before last bill verification fix. Fresh native or
-   fingerprint-proven staging OTA and full native currency/widget/isolation/deletion
-   acceptance needed. Session01a23609 STOPPED, dotenv reset, no fixture created.
-4. Gemini isolated synthetic provider proof passed using existing worker key privately.
-   WorkerPR29 docs3e102a6/runtime37a08b0 has709 tests/audit0/CI pass, no deployment or
-   customer replay. Issue16 remains open until actual scheduled acceptance.
-5. Logical60-table production restore passed and temporary container removed. Finish
-   application recovery, Google access/provider, iOS native, fluent/legal/market/store
-   and elapsed pilot gates. Free app; dev@pinegrass.in Git identity. No forcedpublic57OTA.
+1. Android58a2053 APK6b549a29 native budget/count/privacy/navigation/deletion accepted;825 tests/all4CI pass. Session stopped/fixture erased. Proceed to provider/iOS gates.
+2. Apple Supabase secret paste/Save still pending; browser takeover pending, NO CUA.
+3. Obtain Google project access and verify fresh/returning provider flows, Play signing and provider deletion.
+4. Build/inspect/test final iOS source; historical061 IPA is not final.
+5. Review fluent/legal/financial-market/store/pilot/application-recovery gates.
+6. WorkerPR29 synthetic proof passed; deployment/scheduled acceptance still open, no customer replay.
+7. No forcedpublic57OTA. Billing resolved. Free app, Gitdev@pinegrass.in.
