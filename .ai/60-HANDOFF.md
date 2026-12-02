@@ -13,13 +13,21 @@ Next test exact final source currency/cents/widget/private mode, two-account/off
 isolation and confirmed deletion. New native or fingerprint-proven staging OTA only;
 never force public57 runtime. Historical061 archives are not final candidates.
 
-Apple browser tab6 at Register, keyname Ari Sign in with Apple, only primary
-47WKL6Q47D.com.pinegrass.ari. No key registered/downloaded yet. User returned browser
-control after confusion about a button. Prepare requestUserTakeover for user to click
-Register/Download, keep.p8 private, then return control. Once takeover requested,
-NO CUA or completion until user returns. Next configure Supabase production/staging
-Apple secret securely; no credentials in chat. Approved ServicesID remains enabled.
-Google project884760562268 dev access still denied; actual provider flows unverified.
+Apple keyR49NMQ85NA registered/downloaded by owner onDecember2. Read-only Apple
+key detail verifies only47WKL6Q47D.com.pinegrass.ari, team47WKL6Q47D. User-provided
+sourceC:/Users/Augustus Rex/OneDrive/Pinegrass/Apple p8/AuthKey_R49NMQ85NA.p8 read
+privately; other.p8/profile files untouched. Private key not copied/uploaded/printed.
+Locally signed/verified ES256 browser client secret forcom.pinegrass.ari.web is in
+ACL-restricted D:/Codex/Secrets/Ari/apple-oauth/apple-client-secret.txt (NEVER Git).
+Expires2027-05-31T09:27:10Z; rotate before expiry. Receipt outsideGit under Dec2artifacts.
+Production Supabase tab10 and stagingtab11 Apple dialogs prepared with Client IDs
+com.pinegrass.ari.web,com.pinegrass.ari (webfirst per currentSupabase docs); SecretKey
+blank. No saves/config changes applied. Native/clientemail settings preserved.
+Prepare manual takeover: user copies derived secret viaPowerShell and pastes into
+Secret Key (for OAuth), thenSave onboth preparedtabs. Browser rules require user
+credential entry/submission. After takeover NO CUA until user returns. Then verify
+both persistedconfigs and actual OAuthredirect/provider flow. Google project access
+still pending. Do not claim Apple login working before exercise.
 
 Gemini no longer needs user key entry. Isolated local synthetic comparison on worker
 15412d1 used existing production worker key only in process memory, APP_ENVstaging,
