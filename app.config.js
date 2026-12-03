@@ -12,6 +12,7 @@ module.exports = ({ config }) => {
     ...(process.env.APP_VARIANT === 'release-acceptance' ? {
       name: 'Ari Acceptance',
       updates: { ...config.updates, enabled: false },
+      plugins: [...(config.plugins ?? []), './scripts/with-acceptance-ios-pods.cjs'],
     } : {}),
     ...(process.env.EXPO_UPDATES_CHANNEL && process.env.APP_VARIANT !== 'release-acceptance' ? {
       updates: {
