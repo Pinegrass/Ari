@@ -45,13 +45,16 @@ client retained verified. Secret outsideGit expires2027-05-31T09:27:10Z.
 App Store draft selects7, EnglishUK truthful free/six-language/four-market copy,
 owner reviewer contact and privacyURL https://aritomo.in/privacy saved. Contact
 values outsideGit. Apple validation still requires age ratings, medium Dynamic
-Island screenshot, content rights, App Privacy practices and private reviewer
-username/password. China mainland additionally needs security assessment/AIGC
+Island screenshot, content rights, App Privacy practices and private review password paste (username/notes now saved). China mainland additionally needs security assessment/AIGC
 filings. No public review submission or rollout. Other locale drafts/fluent review
 pending. Google IAB tab5 is prepared at admin Verify that it is you (password required);
-manual takeover not yet requested at this checkpoint. Review-only demo-account
-exception proposed to owner, decision pending; docs/app-review-access-plan.md.
-No persistent reviewer identity created.
+private verification required; a manual handoff is being prepared. Owner approved
+the separate Apple review account. One persistent fixture exists with8 fictional
+entries, budget and goal, normal-user login/US-USD setup pass, push disabled. No SMTP
+or public signup change. Username/notes saved in Apple draft; password private at
+D:/Codex/Secrets/Ari/app-review/password.txt, owner paste/Save pending. Temporary
+copy helper stopped/port closed and browser clipboard cleared; no password printed.
+Do not submit for review before backend and other gates pass. See docs/app-review-access-plan.md.
 
 QA-only mobilea89890d targets acceptance CocoaPods modular headers; production
 config values unchanged. Simbuildc3d42b4a/sourcea89890d same applicationJS as3970b61
@@ -59,7 +62,7 @@ passed email/US-USD setup/cents/monthly-shortcut/weekly-empty/Back/Home privacy.
 Session01a23a8e STOPPED; fixture Admin404/45owner counts0, credentials removed,
 dotenv reset. Screenshot1206x2622 is acceptance-build evidence, not productionIPA.
 iOS offline/two-account/export/provider-deletion/all-layout acceptance separate.
-MobilePR17 draft includes QA configuration/docs; CI47056423774 all checks pass.
+MobilePR17 draft includes QA configuration/docs; CI47138808009 all4 checks pass.
 
 ## Backend, web and worker boundaries
 
@@ -69,8 +72,15 @@ missing countrySetupRequired; two additive profile migrations preserved all92
 country/currency values. Provider-only Before User Created hook live; legacy email
 auth/confirmation retained. Email signup/spoof403;12hosted auth/setup/read/deletion
 checks pass, canaryAdmin404/41owner counts0, all canary prefixes absent. No SMTP.
-BackendD:/Codex/Worktrees/ari-backend-p0-review branchcodex/ari-production-provider-login,
-docs0e2400d. Broader7fd2f2b remains staging,785tests/71hosted checks. Strict ledger/
+BackendD:/Codex/Worktrees/ari-backend-p0-review now branchcodex/ari-native-release-contracts,
+HEAD839d4be/PR36 draft. Production still8338784. Runtime/requirements match staged
+7fd2f2b; production auth files unchanged, master merged. All5CI47141395493 PASS,
+785tests, PostgreSQL signup/ledger/goals and exact store3970b61 mobile bridge. An
+automatic merge duplicated a fixture flag; initial CI failed, removed and22Python
+files compile.71hosted checks remain prior staging evidence, not a new production
+acceptance. Review fixture proved production contribution-contract/change feed405
+and missing goal currency. See backend docs/native-release-contract-cutover-2026-12-03.md.
+Strict ledger/
 goal APIs require compatible clients; do not promote over public57 blindly.
 Webb184c741/PR8 unpromoted,146unit/7browser/CIpass. Public support/privacy/deletion
 links200; Vercel website/domain verified. No DNS change.

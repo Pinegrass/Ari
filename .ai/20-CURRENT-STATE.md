@@ -116,7 +116,8 @@ email signup/spoof403; Google/Apple checks allowed. Existing email auth/confirma
 remain enabled.12hosted auth/onboarding/read/deletion checks pass; disposable
 canary Admin404/41 owner counts0, all production fixture prefixes absent. Owner
 retried and confirmed login works; exact successful provider unspecified.
-Backend current checkout branchcodex/ari-production-provider-login, docs0e2400d.
+Backend current checkout branchcodex/ari-native-release-contracts, candidate839d4be/PR36.
+Production remains8338784; original hotfix docs0e2400d retained in the merge.
 Broader7fd2f2b remains staging; strict goal/ledger release is separate.
 
 Google dev account verified but lacks project884760562268/ari-app-db12a access.
@@ -172,3 +173,19 @@ App Store privacy URL https://aritomo.in/privacy saved and verified in-app.
 Apple validation also requires age ratings, content rights, App Privacy practices,
 medium Dynamic Island screenshot and private review username/password. No public
 review submission; China mainland security/AIGC requirements remain unresolved.
+
+App Review account exception explicitly authorized after explanation. One isolated
+normal-user review identity created, login/US-USD setup/8 fictional transactions/
+budget/goal read-back pass. Push preference disabled, no SMTP/email or public signup
+change. Username and notes saved to App Store draft; generated password remains
+private at D:/Codex/Secrets/Ari/app-review/password.txt for owner paste/Save. Temporary
+copy helper stopped, port closed, browser clipboard cleared. No secret inGit/chat.
+
+Review fixture GET contribution-contract and transaction changes both405 on8338784,
+new goal lacks currency. Integrated staged7fd2f2b with master as839d4be/PR36 draft;
+runtime/requirements match7fd2f2b, production auth files unchanged. Exact store3970b61
+PG bridge pinned. Initial CI caught duplicate test-fixture flag from automatic merge;
+removed,22 merged Python files compile,785tests and all5CI47141395493 PASS. No production
+schema/API/worker change. Coordinate public73 availability before strict goal writes.
+Google IAB tab5 requires admin private verification; Apple tab3 needs private review
+password paste/Save only. Public review submission remains blocked on other gates.

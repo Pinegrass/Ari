@@ -1,13 +1,16 @@
 # App Review access plan - 3 December 2026
 
-Status: owner decision requested; no persistent reviewer account created.
+Status: owner approved the review-only account. One isolated normal-user fixture
+exists; login/US-USD setup and8 fictional entries, budget and goal read-back pass.
+Push disabled. Username/review notes saved in Apple draft; private password paste
+and native acceptance after the backend cutover remain pending. No review submission.
 
 Apple's current version form requires a review username and password while
 Sign-in required is selected. The app has account-based features and no fully
 featured offline demo mode. Do not uncheck the requirement or enter placeholder
 credentials to bypass validation.
 
-Proposed review-only exception to the owner's provider-first customer signup:
+Approved review-only workflow alongside provider-first customer signup:
 
 1. Provision one distinctly named Ari App Review identity using a company-domain
    QA address, confirmed through the server Admin API without sending mail.
@@ -26,8 +29,9 @@ Proposed review-only exception to the owner's provider-first customer signup:
 
 No SMTP provider or public email signup is needed for this workflow. An approved
 review account is a separate administrative fixture, not a change to customer
-registration. Until the owner selects this exception, keep the fields blank and
-record the submission blocker honestly.
+registration. The owner selected this exception. Current blockers are private password entry,
+native acceptance and the production contract upgrade described in backendPR36;
+do not submit or claim the review account fully accepted before those pass.
 
 References checked December3:
 

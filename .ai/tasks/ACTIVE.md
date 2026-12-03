@@ -15,3 +15,11 @@ privacy acceptance passed. No data clear/uninstall/financial mutation. Private
 address outsideGit. App Store privacy URL saved; validation
 still requires age/content/privacy declarations, medium Dynamic Island screenshot
 and private review username/password. China mainland filings unresolved.
+
+Owner approved Apple demo account. Created one normal-user fixture with8 fictional
+entries/budget/goal; credentials private, no SMTP or signup-policy change. Apple
+username/notes saved, private password paste pending. Review checks exposed live
+contribution-contract/change-feed405 and missing goal currency. Integrated candidate
+839d4be/PR36 all5CI47141395493 PASS,785tests/exact store3970b61 PG bridge. Keep strict
+cutover behind available native73 and Google public OAuth verification. Owner Google
+private verification and Apple test-password paste/Save needed in prepared IAB tabs.

@@ -194,3 +194,24 @@ Production remains pinned711ed73, cron30 3 1 * *, restartNEVER, no staged change
 No deployment/manual replay. Staging Postgres/slow-provider/scheduled acceptance
 gates still apply. GitHub connector is a different account; GitHub operations use
 verified dev-pinegrass CLI and commit author/committer dev@pinegrass.in.
+
+## Review account and native API integration
+
+Owner approved the separately explained review-only email/password account with
+fictional records. One normal-user identity, password login, confirmed US-USD
+profile,8 sample entries, one budget and one goal verified. Push disabled. No
+SMTP, outbound email or public signup change. Credentials remain in protected
+D:/Codex/Secrets/Ari/app-review; username/review notes saved in Apple draft, password
+private paste/Save pending. A temporary loopback copy helper could not bridge the
+browser's virtual clipboard; stopped/port closed and browser clipboard cleared.
+No password printed or committed. The account is not yet fully accepted for review.
+
+The fixture exposed missing production contribution/change-feed GET contracts
+(405) and absent goal currency. Integrated the staged candidate with current master
+as backend839d4be/PR36, preserving production auth. Runtime/requirements match
+staged7fd2f2b. CI now pins actual store3970b61 for the PG mobile bridge. Initial merge
+duplicated a test fixture keyword; fixed,22 merged Python files compile.785tests
+and all5CI47141395493 passed. Production remains8338784; no DDL/API/worker cutover.
+Coordinate strict goal enforcement with public availability of73, then retest the
+isolated review fixture before submission. Google admin verification is still
+needed to inspect public OAuth audience/consent. No public release claimed.
