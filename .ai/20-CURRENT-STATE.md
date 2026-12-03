@@ -136,8 +136,9 @@ production; broader ledger/goal migrations and candidate remain staging-only.
 iOS QA session01a23a8e STOPPED; fixture Admin404/45 owner columns0, private credentials
 removed and dotenv reset. Native email/US-USD setup/report navigation/cents/Home
 masking smoke check passed; other iOS provider/offline/export/layout checks remain.
-Apple review contact and one Android internal tester saved in-app. Actual Android
-Play install/Google sign-in pending; private review credentials remain unconfigured.
+Apple review contact and two owner-authorized Android internal testers saved in-app.
+Physical OnePlus Play73 upgrade/Google sign-in passed; private review credentials
+remain unconfigured.
 Daily/outbox sending remains disabled. Production provider API/schema/hook and
 internal Android/TestFlight publications are recorded above. No public store
 rollout, web/worker or OTA publication. Expo/GitHub billing resolved; CI exercised.
@@ -160,8 +161,13 @@ Installed Ari is Play-installed1.3.0(57); no uninstall/data clear/account deleti
 or financial mutation. Authorized tester joined successfully on the phone after
 switching Chrome to the correct account. Play then explicitly reports the installed
 app belongs to a different Google account and asks that account be invited. The
-additional account invitation is awaiting owner approval; keep personal emails and
-phone screenshots outsideGit. Actual73 install/Google sign-in remain pending.
+additional invitation was explicitly approved and saved; selected list now2 users.
+Tester access confirmed; Play upgraded57 to73 in place. Explicit Sign Out, existing-
+account entry and Continue with Google reached Home with the same account/history.
+Weekly/current-month/prior-calendar-month reports and bounded habits passed. Back
+returns to Accountant or Home according to entry point. Home and weekly/monthly
+report privacy/accessibility masking passed; original privacy preference restored.
+Controller closed. No personal financial values/emails/screenshots inGit; public57.
 App Store privacy URL https://aritomo.in/privacy saved and verified in-app.
 Apple validation also requires age ratings, content rights, App Privacy practices,
 medium Dynamic Island screenshot and private review username/password. No public

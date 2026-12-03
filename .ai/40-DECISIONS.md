@@ -292,3 +292,8 @@ A selected tester account does not establish delivery when Google Play associate
 the existing installation with another account. Record the association blocker and
 obtain approval before adding another personal email to the tester list. Keep
 private account identifiers and physical-device screenshots outsideGit.
+
+Owner approved the installation-owner invitation. Verify installed version and Play
+installer before acceptance. Fresh Google button-to-Home on Play73 proves the tested
+native path, not global OAuth audience/consent publication or independent iOS Apple
+sign-in. Restore temporary privacy preference changes after device acceptance.

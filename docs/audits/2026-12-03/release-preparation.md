@@ -167,3 +167,30 @@ and password remain blank. No public App Review submission was made. China
 mainland additionally requires security-assessment/AIGC information shown by Apple.
 The1206x2622 monthly screenshot is acceptance-build evidence and is not silently
 represented as a capture from the production IPA.
+
+## Physical Play73 acceptance passed
+
+Owner explicitly approved the installation-owner invitation. Selected Ari-only
+list now2 authorized testers; other app lists remain unselected. Tester access
+confirmed on phone. Play upgraded57 to73 in place; package metadata independently
+reports1.3.0/versionCode73 and installercom.android.vending. Explicit Sign Out,
+existing-account entry and Continue with Google reached Home with the same existing
+account and history. No new identity or financial records were created.
+
+Weekly/current-month empty state/prior-calendar-month reports and bounded personal
+habit suggestions loaded. Report Back returned to Accountant when entered there
+and to Home when entered from Home. Private Mode masked Home amounts/transaction
+accessibility labels; weekly/monthly report amounts/entry counts masked, personal
+habits suppressed. Original privacy preference restored. No uninstall/data clear/
+account deletion/financial mutation. Controller closed. Private outcome receipt
+oneplus-release-acceptance-result.json excludes personal financial values. Public57.
+
+This proves the tested Play-native Google path, not GCP public OAuth audience/consent
+publication, independent iOS Apple login or every native scenario. Previous mobile
+docs CI47056423774 completed all checks successfully.
+
+Worker read-only December3 check: issue16 OPEN; draftPR29 all3CI46849646487 pass.
+Production remains pinned711ed73, cron30 3 1 * *, restartNEVER, no staged changes.
+No deployment/manual replay. Staging Postgres/slow-provider/scheduled acceptance
+gates still apply. GitHub connector is a different account; GitHub operations use
+verified dev-pinegrass CLI and commit author/committer dev@pinegrass.in.
