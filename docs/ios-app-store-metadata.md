@@ -3,20 +3,24 @@
 Bundlecom.pinegrass.ari; extensioncom.pinegrass.ari.share-extension; App Store Connect
 app6789322260. Current six-language name/subtitle/description drafts are in
 [store-listings-2026-11-30.json](store-listings-2026-11-30.json). Drafts need fluent
-review and have not been uploaded. Ari remains free; no subscription purchase is
+review; EnglishUK description/promotional copy and links are saved in the current
+App Store draft. Other locales remain drafts. Ari remains free; no subscription is
 required. Review category/age rating through the current Apple questionnaire.
 
 Supporthttps://aritomo.in/support; privacyhttps://aritomo.in/privacy;
 marketinghttps://aritomo.in; account deletionhttps://aritomo.in/account-deletion.
-Owner reviewer contact/phone and a privately provisioned review account remain
-required. Never publish a test password in metadata or reuse obsolete demo access
+Owner-provided reviewer contact/phone are saved onDecember3. Privately provisioned
+review access remains required. Never publish a test password in metadata or reuse obsolete demo access
 without verifying it against the submitted source.
 
-Codemagic signing now succeeds. Build6b0da88fae3def2365e72de5 exports a signed
-1.3.0(7) IPA on a4269a1, with the main app and ShareExtension. This is newer than
-the previous c61d12b artifact but predates the later chat/voice language change.
-It has not been uploaded to TestFlight and is not exact-source native acceptance.
-The owner selected Codemagic; no Apple password workaround or EAS signing reset.
+Codemagic publishing build6b11003a05cdf6a951f7e925 uploaded source3970b61,
+1.3.0(7), with matching main/share versions. Apple processed and Approved it for
+existing Aritester internal group3. Uploaded IPA SHA256
+bbdc9f219d5f0916a9661f53cb869f8122b80cae36f273e1c5d804d7e6a01a45;
+runtime6c334e7946ea720e8c97c752e0661aaea6f38ffa. The App Store draft now selects7.
+No public App Review submission or rollout. Main/share signed entitlements and
+profile CMS signatures inspected; full Apple trust/code-directory/device validation
+is separate. See December3 release audit for native acceptance and live login fix.
 
 Capture actual accepted-build screenshots. Use the current device slots and
 [Apple screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications),

@@ -24,12 +24,30 @@ Google Web client ID matches the native bundle. This is configuration consistenc
 not actual login or Play App Signing certificate acceptance. Store submission was
 not performed. Private AAB and inspection receipts under Dec3 artifacts.
 
-Codemagic6b1067ad7db6af2a2766c32c started from codex/ari-store-metadata, selecting
-Ari - iOS signed build (no upload), workflowari-ios-build-only, defaultmacOSM2,
-SSH/VNC off and priority override off. The UI reached Preparing build machine /
-Fetching app sources. No TestFlight/App Store upload was requested. Exact source,
-terminal success, archive inspection and native iOS acceptance remain unverified.
-Browser checks paused while private credential handoff is pending.
+Codemagic build-only6b1067ad finished and was inspected. Publishing workflow
+6b11003a05cdf6a951f7e925 pinned3970b61 produced iOS1.3.0(7), uploaded successfully,
+and Apple processed/Approved it for Aritester INTERNAL group3 testers. Uploaded
+IPA35188736bytes, SHA256bbdc9f219d5f0916a9661f53cb869f8122b80cae36f273e1c5d804d7e6a01a45,
+runtime6c334e7946ea720e8c97c752e0661aaea6f38ffa. Main/share versions and exact
+bundle IDs match, signed production entitlements/Apple Sign-In/app group match,
+profile CMS signatures verified, expires2027-07-10. Full Apple trust/code-directory
+and physical-device verification are separate. Production API/Supabase/anon scope
+and OTA production binding inspected; no staging/service role in the JS bundle.
+Apple upload warning90725 is the future April2027 iOS27SDK deadline, not a rejection.
+TestFlight test instructions saved. App Store draft now selects build7 instead of5;
+truthful EnglishUK description/promotional copy/free pricing statement/support and
+marketing URLs saved. No public review submission or rollout.
+
+Android73 was accepted and published to Play INTERNAL release4 at11:17 IST.
+Obsolete57 draft attachment removed from this test release; production57 unchanged.
+Warnings: no configured testers, increased size versus old internal5, missing R8
+mapping. No lost supported devices. Track reports Available to internal testers,
+but no tester accounts are assigned; owner has not supplied an Android Play email.
+Play signing SHA1 is27:AC:20:7F:58:BC:45:EB:4B:76:C7:D7:2A:15:58:D8:6E:69:CD:E7;
+SHA25696:25:D8:77:C7:A3:76:78:A1:28:9D:34:51:D3:7C:B9:6F:E8:E8:7E:AA:D7:AF:6E:01:A8:AA:8B:92:A4:B8:44.
+Public assetlinks matches. Native google-services lists upload signer3eb52ae4...;
+check the Play signer Android client server-side in GCP before claiming it works.
+A different bundled client does not prove the Play client is absent in GCP.
 
 ## Staging backend accepted
 
@@ -47,28 +65,47 @@ across45 owner columns. No email/provider AI/push sent. Private receipts are und
 D:/Codex/Artifacts/Ari/2026-12-03. Backend docsccbc1ee record the rollout separately;
 runtime remains pinned7fd2f2b. Production APIfdd03c4 and production schema/hook unchanged.
 
-## Private authentication handoff
+## Authentication repaired and accepted on iPhone
 
-User explicitly returned browser control; both Supabase Apple forms were reopened.
-Persisted Client IDs were onlycom.pinegrass.ari and OAuth secrets absent. Forms are
-prepared withcom.pinegrass.ari.web,com.pinegrass.ari, preserving enabled/native/email
-settings; no Save by agent. Public OAuth checks still400/missing OAuth secret on
-both projects. Existing private derived secret expires2027-05-31T09:27:10Z.
-Owner must paste and Save in both forms under browser credential-entry policy.
+Owner saved both Supabase Apple OAuth secrets and returned control. Both projects
+now redirect302 to Apple with web Services ID and exact callbacks; native client
+retained, enabled. Secret expires2027-05-31T09:27:10Z; never inGit. No takeover pending.
 
-Googledev@pinegrass.in still lacks project884760562268 permissions. Existing
-admin@pinegrass.in account selection reached Verify that it’s you; owner must
-complete that private verification before access/configuration can be inspected.
-No IAM grant, access-request message or password entry was performed.
+Owner installed iOS7 and reported both provider logins failing. New native requires
+countrySetupRequired, absent from productionfdd03c4. Backend hotfix8338784/PR35
+selects provider auth/onboarding/deletion onto the production baseline plus current
+master dependency updates; transaction and goal routes remain unchanged.735tests,
+CI47048703236/master47050285261 both2pass. Railway deploymentf47614ea SUCCESS,
+health exact8338784. Two additive migrations preserve all92 existing profiles'
+country/currency fingerprint. Provider-only Before User Created hook enabled through
+the in-app browser; existing email auth/confirmation retained. Direct email signup
+and metadata spoof403 without identity/mail; Google/Apple function checks allow both.
+12 hosted contract/setup/legacy-read/deletion canary checks pass, Admin404/41 scoped
+columns0. Two harness attempts used unsupported httpx.delete(json=...) and were
+cleaned in finally; all canary prefixes independently absent. Owner explicitly
+retried and confirmed login works. Successful retry's provider unspecified.
+No new TestFlight download was needed for this server fix.
 
-Takeover requested on the production Apple tab; staging Apple and Google admin tabs
-marked handoff. User replied that help was needed, not that control was returned.
-NO CUA calls while that manual step remains pending. Supplied simpler local secret
-file copy guidance and asked which step is blocking. No secret printed/committed.
+Google dev account lacks project access; admin browser reauthentication remains
+pending. Owner now requires all dashboard/account work inside the in-app browser.
+
+## Native iOS acceptance build
+
+First EAS simulator build672259de failed CocoaPods static Swift modular headers.
+QA-only sourcea89890d writes targeted extraPods via Podfile.properties for
+GoogleUtilities, RecaptchaInterop andAppCheckCore, matching Codemagic. Introspection,
+8 release-env tests and unchanged production config-value checks pass. Retry
+c3d42b4a FINISHED, runtime94abffaf60094c485505cbcc8d681485770afda2. Same applicationJS
+as3970b61; only the staging build configuration differs. The completed smoke check
+and verified resource cleanup are recorded below.
+
+Support/privacy/account-deletion links all200 via directcurl. InitialPython/web
+network timeouts were not confirmed hosting failure; Vercel domain verified and
+no DNS changes performed. Website assetlinks matches Play signing SHA256.
 
 ## Remaining public launch gates
 
-Native provider and Play-signed flows, latest signed iOS acceptance, compatible web
+Independent both-provider/linking/deletion and Play-signed flows, full iOS acceptance, compatible web
 deployment, coordinated schema/API/client rollout, legacy recovery-email delivery,
 financial market expansion/review, fluent/legal/store review and elapsed pilot
 evidence are not complete. Four financial countries remainIN/US/GB/AU; six UI
@@ -76,4 +113,34 @@ languages do not make country coverage worldwide. Legacy goal contributions need
 new identified-operation clients before strict backend rollout. Public57 fingerprint
 mismatch still requires new native; never override runtime. WorkerPR29 is separate
 and must never run as API. MobilePR16 is merged; backend issue16 is a different,
-still-open item. No production API/schema/worker/store/TestFlight/OTA publication.
+still-open item. Production provider API/schema/hook and internal store/TestFlight publications are
+recorded above. No public store rollout or worker/OTA publication.
+
+
+## Completed iOS smoke check and cleanup
+
+Simulator buildc3d42b4a/sourcea89890d (same applicationJS as3970b61) passed existing
+email login, explicit US/USD first-run selection, Home refresh with one recorded
+$12.34 expense, Monthly shortcut selection, weekly period switch, previous weekly
+period empty state and Back to Home. Report spending/net/one-entry/one-active-day
+labels match the owned records. Home Private Mode masks amounts in the visible
+and accessibility tree, including transaction labels. Monthly native screenshot
+1206x2622 is privately recorded under December3 artifacts and visually checked.
+The report screenshot was captured from the acceptance build, not the production
+IPA. This does not prove iOS offline/two-account storage, export, provider deletion,
+all translated layouts or every device size. Those remain distinct checks.
+
+The bounded session endpoint became unavailable near its duration limit after the
+Home masking check. No repeated reconnect loop or second session was started.
+Session01a23a8e-7a0c-7929-8b9b-ecda0bac5018 explicitly STOPPED verified; dotenv reset.
+Owned staging identity deleted, Admin404 verified and45 scoped owner-column counts
+zero. Private credential file removed; only password-free scope/evidence remains.
+No active QA account or simulator remains from this checkpoint.
+
+Owner-provided Apple reviewer contact saved and persisted in the in-app browser;
+contact values stay out ofGit. Ari-only release-acceptance tester list created with
+one explicitly authorized account, selected for the Android internal track, saved
+and checked after reload. Other apps' tester lists were left unselected. Tester
+opt-in URL: https://play.google.com/apps/internaltest/4701618176600354245.
+Actual Play-signed installation/Google login is requested and pending. App Store
+review credentials remain unconfigured; no public App Review submission performed.

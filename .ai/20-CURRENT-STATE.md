@@ -50,18 +50,22 @@ Do not submit acceptance APKs or historical pre-fix Android72/iOS7 archives.
 
 ## Other prepared sources
 
-**December3 production builds:** Android1.3.0(73), EASac78dff3-214c-45ef-b47d-ae85afedf5e5,
-FINISHED from merged3970b61 with production configuration and inspected. AAB88836621bytes,
+**December3 store candidates:** Android73/source3970b61 inspected (AAB88836621bytes,
 SHA25677b8f1e94f6e6082cfcc9946e7b48659a7cd0c7e10a25be42bc1faad25a1536f,
-runtimeb57bf2f555828903246a01d8177ab9bbe7476b30. bundletool/JAR signature pass,
-upload certificate matches72; fourABIs, min24/target36, no overlay/SMS. Production
-API/Supabase/anon-scope verified, staging/service-role absent; OTA production enabled.
-Google Web client matches public production OAuth redirect. Actual provider/Play
-signing acceptance and store submission remain open. Codemagic signed
-build-only6b1067ad7db6af2a2766c32c started from codex/ari-store-metadata using
-ari-ios-build-only/macOSM2, SSH/priority overrides off. No upload requested.
-Latest iOS artifact/hash/signature/native/provider acceptance still pending.
-Detailed record: docs/audits/2026-12-03/release-preparation.md.
+runtimeb57bf2f555828903246a01d8177ab9bbe7476b30) and published to Play INTERNAL
+release4 at11:17 IST. One authorized tester is now configured; production remains57. Google Play
+signer SHA1 is27:AC:20:7F:58:BC:45:EB:4B:76:C7:D7:2A:15:58:D8:6E:69:CD:E7;
+website assetlinks matches Play SHA256. GCP Play-client binding remains unverified.
+Codemagic publishing6b11003a05cdf6a951f7e925 uploaded iOS1.3.0(7)/source3970b61.
+Apple processed and Approved it for existing Aritester internal group3. Uploaded
+IPA35188736bytes, SHA256bbdc9f219d5f0916a9661f53cb869f8122b80cae36f273e1c5d804d7e6a01a45,
+runtime6c334e7946ea720e8c97c752e0661aaea6f38ffa. Main/share CMS and signed
+entitlements inspected, production bindings/OTA valid. Full macOS/device validation
+separate. App Store draft selects7; truthful EnglishUK copy/links and TestFlight
+instructions saved. No public review submission. Native iOS QA ongoing in isolated
+staging buildc3d42b4a/sourcea89890d (same applicationJS); that source adds only
+acceptance-profile targeted modular pods.8release-env checks/introspection pass.
+Details: docs/audits/2026-12-03/release-preparation.md.
 
 Mobile checkout: C:/Users/Augustus Rex/.codex/worktrees/ari-global-android/Ari.
 Backend checkout: D:/Codex/Worktrees/ari-backend-p0-review; web checkout:
@@ -74,7 +78,8 @@ These repositories have independent Git histories; preserve unrelated canonical 
   785 tests/all5CI46736885022 pass. Staging-only source-pin deployment
   8ed3715d-7de2-45e4-a096-2d84ec19f7ee SUCCESS; health200 exactSHA,71 hosted checks
   pass, both fixture identities0 rows/45 owner columns each. Backend docsccbc1ee;
-  production unchanged. No schema/auth/entrypoint delta from prior stagingc7f778f.
+  That staging promotion had no schema/auth/entrypoint delta from prior stagingc7f778f;
+  the later production provider-only hotfix is recorded below.
 - Webb184c74140e35aa30500d089162089ab29900b71 / PR8:
   146 unit/7 Chromium/CI46501348307 pass, production flow unverified.
 - Isolated worker runtime37a08b04540589452bd794f9f3679f2109fea73c / draftPR29,
@@ -92,32 +97,47 @@ These repositories have independent Git histories; preserve unrelated canonical 
 
 ## Account access and release gates
 
-Apple keyR49NMQ85NA is registered/downloaded; Ari-only primary scope verified.
-ES256 browser secret is privately stored outsideGit at
-D:/Codex/Secrets/Ari/apple-oauth/apple-client-secret.txt, expires2027-05-31T09:27:10Z.
-Rotate before expiry. Supabase prod/stage forms prepared with
-com.pinegrass.ari.web first, com.pinegrass.ari second. Secret paste/Save by user
-is STILL PENDING. Public authorize checks for BOTH projects return400:
-Unsupported provider: missing OAuth secret. No credential content printed.
-User returned control onDecember3; both forms reopened and Client IDs prepared
-again, no Save by agent. A new credential takeover is pending: NO CUA calls until
-user explicitly returns. User needs help with the private step; supplied local
-secret-file Ctrl+A/Ctrl+C guidance, then paste/Save both. Async clarification pending.
+Apple keyR49NMQ85NA Ari-only scope verified; browser secret outsideGit expires
+2027-05-31T09:27:10Z. Owner saved BOTH Supabase forms; public authorize302 toApple,
+clientcom.pinegrass.ari.web and exact callbacks, nativecom.pinegrass.ari retained.
+No private browser takeover pending. Owner requires in-app browser for dashboard
+and account work; do not use Windows UI fallback.
+
+Owner installed iOS7 and reported both provider logins failing. Productionfdd03c4
+lacked countrySetupRequired required by the new native client. Focused hotfix
+8338784b2f44891ad9a442a0f299550e1fecbc6e/mergedPR35 fixes provider profile/onboarding,
+neutral defaults/deletion while preserving production transaction/goal routes.
+735tests; CI47048703236 and master47050285261 both2pass. Railway production
+f47614ea-8fb3-42cb-a5ad-028a85d51ad8 SUCCESS/health exactSHA. Two additive migrations
+preserved all92 existing country/currency values and confirmed existing profiles;
+new profiles default unconfirmed and client roles cannot update the flag.
+Provider-only Before User Created hook enabled through in-app browser. Hosted
+email signup/spoof403; Google/Apple checks allowed. Existing email auth/confirmation
+remain enabled.12hosted auth/onboarding/read/deletion checks pass; disposable
+canary Admin404/41 owner counts0, all production fixture prefixes absent. Owner
+retried and confirmed login works; exact successful provider unspecified.
+Backend current checkout branchcodex/ari-production-provider-login, docs0e2400d.
+Broader7fd2f2b remains staging; strict goal/ledger release is separate.
 
 Google dev account verified but lacks project884760562268/ari-app-db12a access.
 Existing admin@pinegrass.in account reached Verify that it's you; user verification
 is pending. No IAM grant, access-request message or password entry by agent.
 Owner access and Play App Signing certificate binding still need verification.
-Actual fresh/returning native/browser Google and Apple flows, provider deletion,
-legacy password-reset delivery, final iOS source/signing/native acceptance,
+Both-provider fresh/returning/linking and provider deletion, legacy password-reset
+delivery, remaining iOS native acceptance,
 fluent/legal/store/market review and elapsed pilot remain open.
 UI languagesEN/HI/ES/FR/PT-BR/AR; financial countriesIN/US/GB/AU.
 Report API currently acceptsEN/HI; other UI locales map toEN API and localize UI
 client-side. Six-language fluent backend prose is not proven.
 
-Production APIfdd03c4db0871521335c04a24d2c65e76f50f97b and staging
-7fd2f2bbddf13c296d87b1cdb12e0f9859692c61. Signup hook/migrations remain
-staging-only onfzrlbodokgisxcyblmhm; production schema/hook unchanged.
+Production API8338784b2f44891ad9a442a0f299550e1fecbc6e and staging
+7fd2f2bbddf13c296d87b1cdb12e0f9859692c61. Provider-profile migrations/hook are now
+production; broader ledger/goal migrations and candidate remain staging-only.
+iOS QA session01a23a8e STOPPED; fixture Admin404/45 owner columns0, private credentials
+removed and dotenv reset. Native email/US-USD setup/report navigation/cents/Home
+masking smoke check passed; other iOS provider/offline/export/layout checks remain.
+Apple review contact and one Android internal tester saved in-app. Actual Android
+Play install/Google sign-in pending; private review credentials remain unconfigured.
 Daily/outbox sending remains disabled. No production API/web/worker/schema,
 store/TestFlight or OTA publication. Expo/GitHub billing resolved; CI exercised.
 Keep strict goal/ledger rollout coordinated with available compatible clients:

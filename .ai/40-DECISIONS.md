@@ -272,3 +272,14 @@ financial caches/vault; preserve foreign/unresolved rows. Logout keeps pending w
 Report incomplete local cleanup separately and never retry a confirmed server DELETE.
 Account/session changes fence queued mutations and late responses. Cached profiles
 must match the SecureStore token subject; this local check never authorizes API use.
+
+
+## December 3 - provider contract rollout and browser preference
+
+Provider-first native clients require the explicit country-setup profile contract.
+Ship that compatible API before making such clients testable. A successful provider
+exchange or store build does not prove profile adoption. The live iPhone failure
+was repaired by a focused provider hotfix; keep strict ledger/goal rollouts separate
+until compatible clients are available. Record the exact production revision and
+an actual device retry. Owner requests the in-app browser for dashboard/account
+work; do not fall back to Windows UI control.

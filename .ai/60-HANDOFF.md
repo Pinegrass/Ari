@@ -1,49 +1,65 @@
-# Android73 inspected; finish private sign-in and iOS checks
+# Live login fixed; complete worldwide release acceptance
 
-MobilePR16 MERGED3970b61 into codex/ari-store-metadata. Tree matches accepted
-d78bd08/application58a2053;825 tests/all4CI passed. Reused mobile worktree at
-C:/Users/Augustus Rex/.codex/worktrees/ari-global-android/Ari, now codex/ari-launch-dec03.
-No product source change. New agent commits must use dev@pinegrass.in for both identities.
+Owner preference: use the in-app browser for dashboard/account work. No Windows
+UI fallback. Git author/committer dev@pinegrass.in; GitHub dev-pinegrass.
 
-Production Android1.3.0(73), EASac78dff3-214c-45ef-b47d-ae85afedf5e5 FINISHED.
-AAB88836621 bytes/SHA25677b8f1e94f6e6082cfcc9946e7b48659a7cd0c7e10a25be42bc1faad25a1536f,
-runtimeb57bf2f555828903246a01d8177ab9bbe7476b30. bundletool/JAR signature pass,
-upload cert matches72, all4ABIs/min24/target36, overlay/SMS absent. Production
-API/Supabase/public-anon bindings verified, staging/service-role absent, OTA production
-enabled. Google Web client matches public OAuth redirect. No store upload or real
-Play-signed provider acceptance. Private AAB/receipts under Dec3 artifacts.
+MobilePR16 merged3970b61, accepted application58a2053. Android73 inspected and
+published INTERNAL (release4) on December3 at11:17 IST. Production remains57.
+Internal track now selects one explicitly owner-authorized Android tester; actual
+Play installation/Google sign-in result is pending. Play signer SHA1 is
+27:AC:20:7F:58:BC:45:EB:4B:76:C7:D7:2A:15:58:D8:6E:69:CD:E7.
+Website assetlinks matches Play SHA256. GCP Play-client binding still unverified;
+dev lacks project access, admin browser verification is pending.
 
-Codemagic signed BUILD-ONLY6b1067ad7db6af2a2766c32c started from
-codex/ari-store-metadata, ari-ios-build-only/macOSM2, SSH/priority overrides off.
-UI reached Preparing build machine/Fetching app sources; terminal result, exact
-archive/version/source/signature/runtime/native acceptance still UNVERIFIED.
-Live URL:https://codemagic.io/app/6a508855952b7fd937e1b647/build/6b1067ad7db6af2a2766c32c
-No TestFlight/App Store upload requested.
+Codemagic publishing6b11003a05cdf6a951f7e925 uploaded source3970b61 iOS1.3.0(7).
+Apple shows Approved, Aritester INTERNAL group3 testers,90 days. Test notes saved.
+Uploaded IPA35188736bytes, SHA256
+bbdc9f219d5f0916a9661f53cb869f8122b80cae36f273e1c5d804d7e6a01a45,
+runtime6c334e7946ea720e8c97c752e0661aaea6f38ffa. Main/share profiles and signed
+entitlements inspected; full macOS codesign/device validation is separate.
+App Store draft selects7 instead of5; truthful EnglishUK free/six-language/four-
+market copy and aritomo.in links saved. No public review submission. Remaining
+locale drafts, current screenshots, private review access,
+privacy/availability/legal/pilot gates still need completion.
 
-Browser manual takeover is ACTIVE: NO CUA until user explicitly returns control.
-User returned once, then both Apple forms were prepared again with Client IDs
-com.pinegrass.ari.web,com.pinegrass.ari. Secrets missing; no agent Save.
-Productiontab13/stagingtab11. Existing secret outsideGit:
-D:/Codex/Secrets/Ari/apple-oauth/apple-client-secret.txt, expires2027-05-31T09:27:10Z.
-Owner must privately paste and Save BOTH. New takeover on production tab; user
-said help needed. Offered direct local-file Ctrl+A/Ctrl+C instead of PowerShell
-and asked which step is blocking; no answer yet. Do not expose secret or password.
-Googledev project access denied. Existing admin account is at Verify that it's you;
-private login must be completed by owner. Admin tab14. Actual provider flow pending.
-Codemagic tab15 marked deliverable; bindings in cua_repl releaseBrowser/appleProdTab/
-appleStageTab/adminCloudTab/codemagicReleaseTab. Use current inventory if stale.
+Apple secret user-saved in BOTH Supabase projects, verified302 to Apple with
+web client and exact callbacks; native client retained. Secret outsideGit expires
+2027-05-31T09:27:10Z. No private browser takeover pending.
 
-Backend7fd2f2b now STAGING SUCCESS, deployment8ed3715d-7de2-45e4-a096-2d84ec19f7ee,
-health200/exactSHA.71 hosted auth/ledger/goal/coaching/deletion checks pass.
-A stale November fixture expectation was corrected to December; both identities
-have0 rows across45 owner columns each. No email/provider AI/push. Backend docs
-ccbc1ee/PR28, runtime pinned7fd. Production remainsfdd03c4; schema/hook unchanged.
-Coordinate compatible clients before strict goal/ledger API rollout (legacy428).
+Owner reported BOTH provider logins failing in iOS7. Native getProviderProfile
+requires countrySetupRequired, absent from productionfdd03c4. Focused backend
+hotfix8338784b2f44891ad9a442a0f299550e1fecbc6e deployed SUCCESS, Railway
+f47614ea-8fb3-42cb-a5ad-028a85d51ad8.735tests, PR35 merged by fast-forward;
+CI47048703236 and master47050285261 both2pass. Transaction/goal routes unchanged.
+Two additive migrations preserve92 profiles' exact country/currency fingerprint.
+New provider-only hook enabled in-app; email auth/confirmation retained. Direct
+email signup/spoof403, Google/Apple function checks allowed.12 hosted checks pass;
+canary Admin404/41 owner columns0, all production canary prefixes absent. Owner
+retried and confirmed "Login works now"; exact successful provider unspecified.
+Backend checkout D:/Codex/Worktrees/ari-backend-p0-review now branch
+codex/ari-production-provider-login, docs0e2400d, production pinned8338784.
+Broader7fd2f2b/PR28 remains staging with71hosted checks. Do not promote strict
+ledger/goal APIs over public57 without compatible-client coordination. WorkerPR29
+is a worker-only baseline, NEVER API. Backend issue16 OPEN;19 CLOSED.
 
-All prior Android canaries STOPPED/fixture credentials removed; no new emulator.
-No public store/TestFlight/OTA or production API/schema/web/worker promotion.
-Public57 fingerprint mismatch: do not override runtime. Four financial countries,
-six UI languages; fluent/legal/store/market/application-recovery/pilot gates remain.
-WorkerPR29 runtime37a08b0 is old711 worker-only baseline; never deploy as API.
-MobilePR16 merged; backend issue16 is a separate still-open item.19 CLOSED.
-Current record:docs/audits/2026-12-03/release-preparation.md.
+QA-only mobilea89890d adds targeted modular pods in the acceptance profile;
+introspection/8release-env checks pass and production config values preserved.
+EAS iOS simulator buildc3d42b4a-069c-41ab-99e9-6da26a695f86 FINISHED, same
+applicationJS as3970b61. Runtime94abffaf60094c485505cbcc8d681485770afda2.
+Session01a23a8e STOPPED verified, dotenv reset. ONE owned staging fixture deleted,
+Admin404 and45 owner-column counts0, credential file removed. No active QA resource.
+Passed iOS email login/explicit US-USD setup, Home12.34cents refresh, Monthly
+shortcut, weekly/previous-period empty state, BackHome and Home privacy/accessibility
+masking. Monthly native screenshot visually checked in private Dec3 artifacts.
+Endpoint unavailable near duration limit after Home masking; no reconnect loop.
+iOS offline/two-account/export/provider-deletion/translated layouts remain unverified.
+Apple owner-provided reviewer contact saved; keep contact values outsideGit. Ari-only
+release-acceptance list with one owner-authorized Android tester saved/selected and
+verified after reload. Owner asked to install73 and test Google via
+https://play.google.com/apps/internaltest/4701618176600354245. Actual device result
+pending. App Store demo credentials still blank; no public review submission.
+
+Public support/privacy/deletion links all200; initial network timeouts were not
+a confirmed outage. No DNS change. Four financial countries/six UI languages;
+worldwide/fluent/legal/store/pilot gates remain. No public store or forced57OTA.
+New native contains reports; later OTA requires its matching runtime/channel.

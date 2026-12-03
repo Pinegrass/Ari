@@ -1,9 +1,8 @@
 # Active release task
 
-1. MobilePR16 merged3970b61, tree matches accepted application58a2053/d78bd08. Production Android73 EASac78dff3 FINISHED/inspected; runtimeb57bf2f5, signature/certificate/config valid. Codemagic iOS build-only6b1067ad started; verify terminal artifact/signing/runtime after browser control returns. No store upload.
-2. Apple Supabase secret paste/Save still pending; browser takeover pending, NO CUA.
-3. Googledev still lacks project access; admin account awaits user reauthentication. No CUA during renewed private takeover. User needs help; local secret-file copy guidance provided, clarification pending.
-4. Build/inspect/test final iOS source; historical061 IPA is not final.
-5. Backend7fd2f2b now staging SUCCESS/71 hosted checks, both fixtures45 scoped counts0. Production unchanged. Coordinate new clients before strict goal/ledger rollout. Review fluent/legal/financial-market/store/pilot/application-recovery gates.
-6. WorkerPR29 synthetic proof passed; deployment/scheduled acceptance still open, no customer replay.
-7. No forcedpublic57OTA. Billing resolved. Free app, Gitdev@pinegrass.in.
+1. Live iPhone login repaired by backend8338784/mergedPR35.735tests/CI2pass, production SUCCESS,12hosted checks/cleanup41columns0. Owner confirms login works. Provider-only signup hook enabled; legacy email preserved.
+2. iOS7 source3970b61 Approved in TestFlight (Aritester internal3). App Store draft selects7 and truthful EnglishUK copy saved. Complete native QA/current screenshots, private review access, other locales/store/privacy/legal/availability gates before public release.
+3. Android73 published INTERNAL; production57 unchanged. One owner-authorized tester selected; actual installation/Google sign-in pending. Verify Play signer client binding in GCP (admin private verification pending). Use in-app browser for dashboards.
+4. iOS QA session01a23a8e STOPPED; fixture Admin404/45 owner columns0, credential removed/dotenv reset. Email/US-USD setup/cents/monthly-weekly-period-back navigation/Home masking passed. Remaining iOS offline/export/provider-deletion/layout checks separate.
+5. Broader backend7fd2f2b remains staging,71hosted checks. Coordinate compatible clients before strict ledger/goal rollout; complete market/fluent/pilot/application recovery checks.
+6. WorkerPR29 scheduled acceptance pending; never API. Public57 runtime mismatch: no forced OTA. Free app; Gitdev@pinegrass.in.
