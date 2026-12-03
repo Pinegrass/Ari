@@ -116,4 +116,3 @@ Evidence: docs/audits/2026-12-03/release-preparation.md and ai-sharing-and-store
 Private artifacts D:/Codex/Artifacts/Ari/2026-12-03. Full earlier details in archive.
 
 Latest validation: isolated pinnedSDK2.19.0 full backend799PASS/4existingwarnings. No provider code/dependency change needed. Obsolete mobile paid-trial assertion updated; targeted rerun/currentCI pending. Native dialogs/OTA remain unverified. No deployment.
-

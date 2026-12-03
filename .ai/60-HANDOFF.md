@@ -61,4 +61,3 @@ No new billing action needed. 6UIlanguages/4financialcountries, fluent/legal/pro
 retention/pilot review still pending. Be exact about proven flows and release state.
 
 Update: isolated pinnedSDK full backend799PASS. No globalSDK compatibility workaround. Mobile old trial test updated to free policy; local full run otherwise progressing, targeted legal rerun/typecheck session28170. Finish exactCI. Source remains unpublished.
-
