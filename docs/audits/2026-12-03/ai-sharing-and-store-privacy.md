@@ -28,8 +28,16 @@ Focused evidence:36 mobile tests/5 suites, TypeScript and changed-file lint pass
 Python run used incompatible google-genai1.2.0; isolated2.19.0 passed. The mobile
 full run caught the obsolete paid-trial assertion, updated to the owner's free
 release choice. Delayed AI suggestions preserve a newer manually entered amount.
-Full exact-source CI and native permission-dialog acceptance
-remain required. Neither these source changes nor a matching update is published.
+Native permission-dialog acceptance remains required. Neither these source changes
+nor a matching update is published.
+
+Final cloud validation: mobile3a30d233653afd7422ee76ead2ba553c35e3e347 passed all4
+CI47158477935 checks; backend3d7f02eef0bd722093c9dd4e3a218600299492d5 passed
+CI47158604378, including PostgreSQL bridge pinned to that mobile candidate.
+Mobile842tests/85suites passed, one existing skip; backend799tests passed.
+The old local full-suite run caught paid-trial and unapproved-language test fixtures;
+both were corrected, targeted3+21tests passed and final cloud suite passed. Native
+dialog acceptance and rollout gates still apply. DraftPR17/36 updated, no deployment.
 
 ## Boundaries before rollout
 

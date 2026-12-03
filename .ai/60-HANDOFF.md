@@ -15,10 +15,10 @@ saved. Private owner pastefile D:/Codex/Secrets/Ari/app-review/password.txt. Own
 approved separate test account with8fictionalentries/budget/goal. Never print/chat/
 commit passwords or reset that fixture after sharing. Age18+ saved; AppPrivacy and
 ContentRights inspected/cancelled, no new declaration. Required screenshot/privacy/
-rights/nativefixture/backend cutover pending. No takeover yet at this checkpoint;
+rights/nativefixture/backend cutover pending. Private Apple credential handoff prepared at turn end;
 call documented takeover before requesting private credential entry.
 
-NEW source fixes in mobilePR17/backendPR36, currently uncommitted:
+NEW source fixes in mobilePR17/backendPR36, committed in mobile3a30d23 and backend3d7f02e:
 - Removed automatic600ms provider parse while typing. Local matching remains.
 - Explicit Suggest with AI; per-request six-language data/provider/Cancel prompt
   for parse/sharedtext/Tomo. No stored opt-in. Stale text/unmount/account revision
@@ -61,3 +61,5 @@ No new billing action needed. 6UIlanguages/4financialcountries, fluent/legal/pro
 retention/pilot review still pending. Be exact about proven flows and release state.
 
 Update: isolated pinnedSDK full backend799PASS. No globalSDK compatibility workaround. Mobile old trial test updated to free policy; local full run otherwise progressing, targeted legal rerun/typecheck session28170. Finish exactCI. Source remains unpublished.
+
+FINAL: mobile3a30d23/all4CI47158477935SUCCESS; backend3d7f02e/CI47158604378SUCCESS, pinnedmobilebridge3a30.799localbackend tests pass in isolatedpinnedSDK. Final mobile cloud fullsuite/type/lint/audit pass; oldlocalfullrun had stalelegal/languagefixtures, both fixed and targeted3+21PASS. No need repeat broadtests unless codechanges. DraftPR17/36 pushed/rewritten, bothGitidentitiesdev@pinegrass.in. No publicrelease/OTA/API/schema/worker change. Google owneraccount async question pending. Apple passwordblank, privatehandoff prepared; wait for owner to return browser control before CUA.

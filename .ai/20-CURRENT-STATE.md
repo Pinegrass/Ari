@@ -116,3 +116,5 @@ Evidence: docs/audits/2026-12-03/release-preparation.md and ai-sharing-and-store
 Private artifacts D:/Codex/Artifacts/Ari/2026-12-03. Full earlier details in archive.
 
 Latest validation: isolated pinnedSDK2.19.0 full backend799PASS/4existingwarnings. No provider code/dependency change needed. Obsolete mobile paid-trial assertion updated; targeted rerun/currentCI pending. Native dialogs/OTA remain unverified. No deployment.
+
+Final validated code: mobile3a30d233653afd7422ee76ead2ba553c35e3e347, all4CI47158477935SUCCESS. Backend3d7f02eef0bd722093c9dd4e3a218600299492d5, CI47158604378SUCCESS including pinnedmobilebridge3a30.799localbackendtests pass with pinnedSDK; final mobileCI fulltests/types/lint/audit pass. Legal and approved-language fixtures updated and targeted3+21tests pass; manualamountregression6screen tests pass. Code committed/pushed with author+committerdev@pinegrass.in, draftPR17/36 descriptions rewritten. No source publication/deployment. Private reviewpassword handoff is next; Google owneraccount question pending, not another verification request.

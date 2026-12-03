@@ -1,7 +1,7 @@
 # Active free worldwide release
 
-1. Finish current interactive AI-sharing fix validation and exact mobilePR17/backendPR36 CI.
-   36mobile/85backend focusedchecks pass. Use isolated pinnedSDK environment; global1.2.0 differs2.19.0.
+1. Code validation DONE: mobile3a30d23/all4CI47158477935PASS/842tests; backend3d7f02e/all5CI47158604378PASS/799tests.
+   PostgreSQL bridge pins updatedmobile3a30. Use isolated pinnedSDK environment; global1.2.0 differs2.19.0.
 2. Verify newnative/compatibleOTA permissiondialogs/Cancel/manualentry/chatdraft/account isolation.
    Existing Play73/iOS7 source3970b61 lacks later fix. Never force public57 runtime.
 3. Coordinate strictgoal/changefeed and AIheader with availableupdatedclients, missingadditiveDDL only.
