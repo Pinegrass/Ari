@@ -138,8 +138,9 @@ removed and dotenv reset. Native email/US-USD setup/report navigation/cents/Home
 masking smoke check passed; other iOS provider/offline/export/layout checks remain.
 Apple review contact and one Android internal tester saved in-app. Actual Android
 Play install/Google sign-in pending; private review credentials remain unconfigured.
-Daily/outbox sending remains disabled. No production API/web/worker/schema,
-store/TestFlight or OTA publication. Expo/GitHub billing resolved; CI exercised.
+Daily/outbox sending remains disabled. Production provider API/schema/hook and
+internal Android/TestFlight publications are recorded above. No public store
+rollout, web/worker or OTA publication. Expo/GitHub billing resolved; CI exercised.
 Keep strict goal/ledger rollout coordinated with available compatible clients:
 legacy unversioned goal contributions receive428. MobilePR16 merged; backend issue16
 is a separate still-open item, not evidence against the mobile merge.
@@ -153,3 +154,15 @@ See docs/audits/2026-12-02/production-logical-recovery.md.
 Native evidence: docs/audits/2026-12-02/account-isolation-and-widget.md.
 Current builds/rollout: docs/audits/2026-12-03/release-preparation.md.
 Private artifacts remain outsideGit under D:/Codex/Artifacts/Ari/2026-12-02.
+
+Owner explicitly authorized testing the connected OnePlus CPH2467 Android15.
+Installed Ari is Play-installed1.3.0(57); no uninstall/data clear/account deletion
+or financial mutation. Authorized tester joined successfully on the phone after
+switching Chrome to the correct account. Play then explicitly reports the installed
+app belongs to a different Google account and asks that account be invited. The
+additional account invitation is awaiting owner approval; keep personal emails and
+phone screenshots outsideGit. Actual73 install/Google sign-in remain pending.
+App Store privacy URL https://aritomo.in/privacy saved and verified in-app.
+Apple validation also requires age ratings, content rights, App Privacy practices,
+medium Dynamic Island screenshot and private review username/password. No public
+review submission; China mainland security/AIGC requirements remain unresolved.

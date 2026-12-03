@@ -63,3 +63,24 @@ Public support/privacy/deletion links all200; initial network timeouts were not
 a confirmed outage. No DNS change. Four financial countries/six UI languages;
 worldwide/fluent/legal/store/pilot gates remain. No public store or forced57OTA.
 New native contains reports; later OTA requires its matching runtime/channel.
+
+Latest physical-device checkpoint: owner said use connected OnePlus. CPH2467 Android15
+authorized; Play installer, Ari1.3.0(57). Authorized tester successfully joined the
+internal test in phone Chrome after correcting the browser account. Console still
+confirms73 available on19,704 devices. Phone Play explicitly says this installation
+belongs to another account and that account must be invited. Approval question is
+pending to add the installation-owner account to Ari's selected tester list and
+join on the phone; exact personal address only in private artifact/chat. Do not
+uninstall, clear Ari data, remove phone accounts, or sideload around this proof.
+Private result: D:/Codex/Artifacts/Ari/2026-12-03/oneplus-release-acceptance-result.json.
+The agent-device session ari-oneplus-release may be resumed; cached CLI/private
+serial-redacting helper oneplus_controller.py is in the same artifact directory.
+Actual73 update/Google sign-in NOT yet verified. No owner financial data changed.
+
+App Store privacy-policy URL saved and visibly verified. Validation gates now:
+age questionnaire, medium Dynamic Island screenshot, content rights, App Privacy
+practices and private review username/password. No public submission. Questionnaire
+definitions inspected, no unsupported declarations saved. China mainland adds
+security assessment/AIGC filings. Use IAB tab12 App Information and17 internal
+release detail; no manual browser takeover pending. Independent preparation remains
+possible while waiting for the installation-owner tester approval.

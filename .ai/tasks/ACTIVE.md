@@ -6,3 +6,11 @@
 4. iOS QA session01a23a8e STOPPED; fixture Admin404/45 owner columns0, credential removed/dotenv reset. Email/US-USD setup/cents/monthly-weekly-period-back navigation/Home masking passed. Remaining iOS offline/export/provider-deletion/layout checks separate.
 5. Broader backend7fd2f2b remains staging,71hosted checks. Coordinate compatible clients before strict ledger/goal rollout; complete market/fluent/pilot/application recovery checks.
 6. WorkerPR29 scheduled acceptance pending; never API. Public57 runtime mismatch: no forced OTA. Free app; Gitdev@pinegrass.in.
+
+OnePlus acceptance: explicit owner authorization; CPH2467 Android15 currently
+Play-installed57. Tester opt-in succeeded; Play explicitly associates installation
+with a different account and requires that account's tester invitation. Owner
+approval pending; private address outsideGit. Preserve data; no uninstall/sideload.
+Actual73 install/Google login pending. App Store privacy URL saved; validation
+still requires age/content/privacy declarations, medium Dynamic Island screenshot
+and private review username/password. China mainland filings unresolved.

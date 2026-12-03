@@ -144,3 +144,26 @@ and checked after reload. Other apps' tester lists were left unselected. Tester
 opt-in URL: https://play.google.com/apps/internaltest/4701618176600354245.
 Actual Play-signed installation/Google login is requested and pending. App Store
 review credentials remain unconfigured; no public App Review submission performed.
+
+## Physical OnePlus acceptance and store validation
+
+Owner explicitly requested the connected OnePlus. Authorized CPH2467 Android15 has
+Play-installed Ari1.3.0(57). The authorized tester joined the internal test on the
+phone after correcting Chrome's active account. Play Console confirms73 available
+to internal testers on19,704 devices. Native Play explicitly explains that the
+installed Ari belongs to a different Google account and asks that account be
+invited. Approval to add that additional account is pending. This is an observed
+account-association blocker, not evidence of a failed app binary or login. No73
+installation or Google login pass is claimed. No Ari data clear, uninstall,
+account deletion, account removal or financial-record mutation was performed.
+Personal account identifiers/screenshots stay in private artifacts outsideGit.
+
+App Store draft validation identified missing age ratings, medium Dynamic Island
+screenshot, privacy URL, content rights, privacy practices and reviewer credentials.
+The privacy URL https://aritomo.in/privacy was saved and visibly verified; the
+remaining items are not complete. Questionnaires were inspected without saving
+unsupported declarations. The app continues to require sign-in; review username
+and password remain blank. No public App Review submission was made. China
+mainland additionally requires security-assessment/AIGC information shown by Apple.
+The1206x2622 monthly screenshot is acceptance-build evidence and is not silently
+represented as a capture from the production IPA.

@@ -283,3 +283,12 @@ was repaired by a focused provider hotfix; keep strict ledger/goal rollouts sepa
 until compatible clients are available. Record the exact production revision and
 an actual device retry. Owner requests the in-app browser for dashboard/account
 work; do not fall back to Windows UI control.
+
+## December 3 - physical OnePlus acceptance
+
+Owner explicitly requested the connected OnePlus for Android acceptance. Preserve
+its existing Ari data and update through Google Play; no uninstall or data clear.
+A selected tester account does not establish delivery when Google Play associates
+the existing installation with another account. Record the association blocker and
+obtain approval before adding another personal email to the tester list. Keep
+private account identifiers and physical-device screenshots outsideGit.
