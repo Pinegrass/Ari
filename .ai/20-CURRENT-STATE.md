@@ -189,3 +189,19 @@ removed,22 merged Python files compile,785tests and all5CI47141395493 PASS. No p
 schema/API/worker change. Coordinate public73 availability before strict goal writes.
 Google IAB tab5 requires admin private verification; Apple tab3 needs private review
 password paste/Save only. Public review submission remains blocked on other gates.
+
+Latest owner Check: Google admin verification succeeded, but Cloud diagnostic
+explicitly identifies admin@pinegrass.in with missing project permissions. Owner
+requested switch to dev@pinegrass.in; selected from existing Google account chooser,
+now at private Verify that it is you. No Request Access message or IAM change.
+Apple reviewer password still blank; username/notes saved. Completed age questionnaire
+from intended features, all absent mature/gambling/social/medical descriptors;
+calculated4+, overridden18+ to match actual Terms eligibility. Saved and visibly
+verified18+, suitabilityURLhttps://aritomo.in/terms. Other submission gates remain.
+
+Live production Google authorize302 requests only email/profile; Android SDK requests
+no additional scopes and offlineAccessfalse. Google official guidance exempts basic
+identity-only Sign in with Google from External Testing allowlist/seven-day limits.
+Testing status alone must not be presented as a basic-sign-in blocker. Project
+user type/branding and credential governance remain unverified; actual Play73
+Google login already passes. No OAuth/IAM settings changed.

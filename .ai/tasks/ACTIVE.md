@@ -23,3 +23,9 @@ contribution-contract/change-feed405 and missing goal currency. Integrated candi
 839d4be/PR36 all5CI47141395493 PASS,785tests/exact store3970b61 PG bridge. Keep strict
 cutover behind available native73 and Google public OAuth verification. Owner Google
 private verification and Apple test-password paste/Save needed in prepared IAB tabs.
+
+Apple age rating DONE: saved18+ override matching Terms. Google admin verified but
+IAM denied; owner requested dev and selected it, private Google reverification
+pending. Apple review password still blank. Google basic email/profile live scope
+confirmed; External Testing basic-identity exception means do not require a test-
+allowlist change merely because publication status is unverified. No IAM/OAuth change.

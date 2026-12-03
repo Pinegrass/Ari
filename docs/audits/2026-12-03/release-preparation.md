@@ -215,3 +215,26 @@ and all5CI47141395493 passed. Production remains8338784; no DDL/API/worker cutov
 Coordinate strict goal enforcement with public availability of73, then retest the
 isolated review fixture before submission. Google admin verification is still
 needed to inspect public OAuth audience/consent. No public release claimed.
+
+## Store age rating and Google account check
+
+Google admin verification completed. Cloud's diagnostic explicitly identifies
+admin@pinegrass.in as lacking project permissions, not an unfinished password step.
+Owner requested dev@pinegrass.in; selected the existing account, now at private
+reverification. No Request Access message, IAM grant or OAuth setting change.
+
+Apple review username/notes saved; password still blank. Age questionnaire completed
+from intended app features: no parental/age-assurance controls, unrestricted browser,
+broad UGC/social/user chat/location/advertising; no intended mature/medical/sexual/
+violent/gambling/contest content. Calculated4+, overridden18+ to match Ari Terms;
+suitabilityURLhttps://aritomo.in/terms. Saved and visibly verified18+. This does not
+complete App Privacy/content-rights/required screenshot/native API acceptance.
+
+Production Google authorize response302 requests only email/profile; Android uses
+identity SDK without extra scopes or offline access. Google's current official
+[Audience guidance](https://support.google.com/cloud/answer/15549945?hl=en) and
+[OAuth app-state overview](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview)
+exempt basic identity-only Sign in with Google requests from External Testing
+allowlist and seven-day authorization rules. Testing status alone is therefore not
+a demonstrated sign-in blocker here. User type/branding and operational project
+ownership remain unverified; actual Play73 Google login passes.

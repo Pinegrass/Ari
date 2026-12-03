@@ -5,7 +5,8 @@ app6789322260. Current six-language name/subtitle/description drafts are in
 [store-listings-2026-11-30.json](store-listings-2026-11-30.json). Drafts need fluent
 review; EnglishUK description/promotional copy and links are saved in the current
 App Store draft. Other locales remain drafts. Ari remains free; no subscription is
-required. Review category/age rating through the current Apple questionnaire.
+required. Finance category; age questionnaire saved18+ override onDecember3 to
+match Terms eligibility (calculated4+ intended-content descriptors).
 
 Supporthttps://aritomo.in/support; privacyhttps://aritomo.in/privacy;
 marketinghttps://aritomo.in; account deletionhttps://aritomo.in/account-deletion.

@@ -44,10 +44,12 @@ client retained verified. Secret outsideGit expires2027-05-31T09:27:10Z.
 
 App Store draft selects7, EnglishUK truthful free/six-language/four-market copy,
 owner reviewer contact and privacyURL https://aritomo.in/privacy saved. Contact
-values outsideGit. Apple validation still requires age ratings, medium Dynamic
-Island screenshot, content rights, App Privacy practices and private review password paste (username/notes now saved). China mainland additionally needs security assessment/AIGC
+values outsideGit. Apple age rating now saved/visibly18+: intended-content questionnaire calculated4+,
+overridden to actual18+ Terms minimum, suitabilityURLaritomo.in/terms. Validation
+still needs medium Dynamic Island screenshot, content rights, App Privacy practices
+and private review password paste (username/notes saved). China mainland additionally needs security assessment/AIGC
 filings. No public review submission or rollout. Other locale drafts/fluent review
-pending. Google IAB tab5 is prepared at admin Verify that it is you (password required);
+pending. Google IAB tab5 is prepared at dev Verify that it is you (password required);
 private verification required; a manual handoff is being prepared. Owner approved
 the separate Apple review account. One persistent fixture exists with8 fictional
 entries, budget and goal, normal-user login/US-USD setup pass, push disabled. No SMTP
@@ -100,3 +102,10 @@ other UI locales localize client-side with EN API. Worldwide market/fluent/legal
 store/pilot and legacy recovery-email delivery remain unverified. Logical60-table
 production recovery passed; app/PITR/ACL/offsite/provider recovery not proven.
 Expo/GitHub billing resolved. Detailed evidence docs/audits/2026-12-03/release-preparation.md.
+
+Latest Check continuation: owner explicitly asked Google Cloud to use dev account.
+Selected existing dev account through AccountChooser; Google requires private
+verification again. Admin was verified but explicitly lacks project IAM. No IAM
+request/grant made. Apple tab3 returned to version draft for private review-password
+paste/Save; still blank at check. Manual handoff is the next step. No production
+API/schema/store/worker/OTA rollout. Mobile52c3a62 CI47143391896 all4 PASS.
