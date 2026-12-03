@@ -10,7 +10,7 @@ import Icon from '../components/ui/Icon';
 
 interface Props { onBack: () => void; }
 
-const LAST_UPDATED = '2026-09-20';
+const LAST_UPDATED = '2026-12-03';
 
 export default function TermsScreen({ onBack }: Props) {
   const {phrase, language, setLanguage}=useLanguage();
@@ -27,7 +27,7 @@ export default function TermsScreen({ onBack }: Props) {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <AnimatedEntry delay={0}>
           <TouchableOpacity accessibilityRole="button" onPress={() => { void setLanguage(language === 'hi' ? 'en' : 'hi'); }}><Text accessibilityLanguage={language === 'hi' ? 'en' : 'hi'} style={styles.lastUpdated}>{language === 'hi' ? 'Read in English' : 'हिन्दी में पढ़ें'}</Text></TouchableOpacity>
-          <Text accessibilityLanguage={contentLanguage} style={styles.lastUpdated}>{language === 'hi' ? 'अंतिम अपडेट: 20 सितंबर 2026' : `Last updated: ${LAST_UPDATED}`}</Text>
+          <Text accessibilityLanguage={contentLanguage} style={styles.lastUpdated}>{language === 'hi' ? 'अंतिम अपडेट: 3 दिसंबर 2026' : `Last updated: ${LAST_UPDATED}`}</Text>
           {language === 'hi' ? termsHindi.map(([title, body]) => <View key={title}><Text accessibilityLanguage="hi" accessibilityRole="header" style={styles.sectionTitle}>{title}</Text><Text accessibilityLanguage="hi" style={styles.body}>{body}</Text></View>) : <>
 
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>1. Acceptance of Terms</Text>
@@ -40,7 +40,7 @@ export default function TermsScreen({ onBack }: Props) {
 
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>2. Eligibility</Text>
           <Text accessibilityLanguage={contentLanguage} style={styles.body}>
-            You must be at least 18 years of age to use Ari. By using Ari, you represent that you meet this age requirement. Ari is designed for users in India and complies with Indian laws including the DPDP Act, 2023.
+            You must be at least 18 years of age to use Ari. By using Ari, you represent that you meet this age requirement. Financial profiles currently support India, the United States, the United Kingdom and Australia. Language availability does not imply support for every country's financial or tax rules.
           </Text>
 
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>3. Description of Service</Text>
@@ -56,9 +56,9 @@ export default function TermsScreen({ onBack }: Props) {
             You may delete your account at any time through Settings. Account deletion is governed by our Privacy Policy.
           </Text>
 
-          <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>5. Subscriptions and Payments</Text>
+          <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>5. Free Access</Text>
           <Text accessibilityLanguage={contentLanguage} style={styles.body}>
-            Ari offers free features and optional paid access ("Ari Pro"), subject to availability. The eligible 14-day Ari trial requires no card and does not automatically become a paid subscription. A purchase requires a separate checkout. Before purchasing, review the price, billing period, renewal, cancellation and refund terms shown by the applicable store or checkout provider. Manage an existing subscription through the provider used to purchase it.
+            This release of Ari is free and does not require a subscription or payment card. AI features may have usage limits. Any future paid offering will require a separate, explicit purchase; using this release does not enroll you in a paid plan. If you previously purchased a subscription, manage it through the provider used to purchase it.
           </Text>
 
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>6. Acceptable Use</Text>

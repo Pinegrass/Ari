@@ -24,7 +24,7 @@ type Props = {
 };
 
 export default function ShareCaptureScreen({ navigation, route }: Props) {
- const {phrase:localizeCopy}=useCopyLanguage();
+ const {phrase:localizeCopy,language}=useCopyLanguage();
   const { formatAmount } = usePrivacy();
   const { text } = route.params;
   const { addTransaction } = useData();
@@ -40,12 +40,12 @@ export default function ShareCaptureScreen({ navigation, route }: Props) {
     setLoading(true);
     setParsed(null);
     setError(null);
-    parseExpenseAI(text)
+    parseExpenseAI(text, language, () => generation.current === current)
       .then(value => { if (generation.current === current) setParsed(value); })
       .catch(() => { if (generation.current === current) setError('Could not parse — add manually'); })
       .finally(() => { if (generation.current === current) setLoading(false); });
     return () => { generation.current += 1; };
-  }, [text]);
+  }, [text, language]);
 
   // amount === 0 means the AI couldn't extract a number — route to manual entry.
   const amountUnknown = !parsed || parsed.amount === 0;

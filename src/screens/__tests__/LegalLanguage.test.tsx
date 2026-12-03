@@ -32,14 +32,14 @@ it('shows Hindi privacy with correct speech language and an English switch', () 
   expect(view.getByText(/Event history expires after 90 days/).props.accessibilityLanguage).toBe('en');
   expect(view.queryByText(/घटनाओं का इतिहास 90 दिन बाद/)).toBeNull();
 });
-it('keeps all terms and the separate no-card trial checkout in both languages', () => {
+it('keeps all terms and free access without automatic paid enrollment in both languages', () => {
   const view = render(<TermsScreen onBack={jest.fn()} />);
   expect(view.getByText('12. संपर्क')).toBeTruthy();
-  expect(view.getByText(/14-दिन के Ari ट्रायल के लिए कार्ड नहीं चाहिए/).props.accessibilityLanguage).toBe('hi');
+  expect(view.getByText(/Ari का यह संस्करण मुफ़्त है/).props.accessibilityLanguage).toBe('hi');
   expect(view.getByText(/₹5,000/)).toBeTruthy();
   mockLanguage = 'en'; view.rerender(<TermsScreen onBack={jest.fn()} />);
   expect(view.getByText('12. Contact')).toBeTruthy();
-  expect(view.getByText(/A purchase requires a separate checkout/).props.accessibilityLanguage).toBe('en');
+  expect(view.getByText(/using this release does not enroll you in a paid plan/).props.accessibilityLanguage).toBe('en');
 });
 
 it('labels fallback English notices as English for Arabic screen readers', () => {

@@ -1,5 +1,16 @@
 # Durable Decisions
 
+## 3 December 2026 — Explicit interactive AI sharing
+
+Typing/transcription must not silently contact a provider. Optional provider parsing
+uses a distinct action and explicit disclosure/permission for each request, as do
+Tomo/shared-text parsing. Six-language prompts name Google Gemini/DeepSeek and the
+data. Decline preserves manual entry/reports. Approval is bound to account/session
+and current input; not stored, not inferred from measurement, not a background grant.
+Backend validates the versioned interactive header before quota/context/provider;
+this is a first-party permission protocol, not authentication. Coordinate updated
+clients before enforcement. Separate durable scheduled-AI consent remains a gate.
+
 ## 1 December 2026 — Provider signup with legacy access preserved
 
 Owner explicitly selected Google/Apple for new accounts and preservation of existing

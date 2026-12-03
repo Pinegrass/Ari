@@ -22,6 +22,7 @@ import * as tomoApi from '../../api/tomo';
 import * as budgetApi from '../../api/budgets';
 import { refreshAriWidget } from '../../widgets/updateWidget';
 import { getCurrentMonth } from '../../utils/dateHelpers';
+import { AiPermissionError } from '../../lib/aiPermission';
 
 jest.mock('../../widgets/updateWidget', () => ({ refreshAriWidget: jest.fn() }));
 jest.mock('../../api/budgets', () => ({
@@ -320,6 +321,16 @@ describe('DataContext.addTransaction — no silent failures (B1)', () => {
 });
 
 describe('DataContext.askTomo — explicit completion signal', () => {
+  it('restores history without a fake connection failure when AI sharing is declined', async () => {
+    (tomoApi.chatWithTomo as jest.Mock).mockRejectedValue(new AiPermissionError());
+    const { result } = renderHook(() => useData(), { wrapper });
+    const previous = result.current.chatHistory;
+    await act(async () => {
+      await expect(result.current.askTomo('Private question')).rejects.toBeInstanceOf(AiPermissionError);
+    });
+    expect(result.current.chatHistory).toEqual(previous);
+    expect(result.current.tomoLoading).toBe(false);
+  });
   it('returns true only when the provider response succeeds', async () => {
     (tomoApi.chatWithTomo as jest.Mock).mockResolvedValue({ response: 'A useful answer' });
     const { result } = renderHook(() => useData(), { wrapper });

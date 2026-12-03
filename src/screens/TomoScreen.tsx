@@ -29,6 +29,8 @@ import { ApiError } from '../api/client';
 import { submitFeedback } from '../api/feedback';
 import { scrubPII } from '../utils/piiFilter';
 import { track } from '../lib/analytics';
+import { AiPermissionError } from '../lib/aiPermission';
+import { requestSessionRevision } from '../lib/requestSession';
 
 const QUICK_PROMPTS = [
   'How much did I spend this month?',
@@ -143,6 +145,7 @@ export default function TomoScreen() {
   const handleSend = async (msg?: string) => {
     const text = (msg ?? input).trim();
     if (!text || tomoLoading) return;
+    const revision = requestSessionRevision();
     setInput('');
     haptics.light();
     try {
@@ -158,6 +161,10 @@ export default function TomoScreen() {
         pendingNudge.current = null;
       }
     } catch (err) {
+      if (err instanceof AiPermissionError) {
+        if (revision === requestSessionRevision()) setInput(previous => previous || text);
+        return;
+      }
       if (
         err instanceof ApiError &&
         (err.body as { code?: string } | undefined)?.code === 'tomo_free_limit_reached'

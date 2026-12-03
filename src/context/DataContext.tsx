@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { ApiError } from '../api/client';
+import { AiPermissionError } from '../lib/aiPermission';
 import * as txnApi from '../api/transactions';
 import * as budgetApi from '../api/budgets';
 import * as tomoApi from '../api/tomo';
@@ -671,6 +672,8 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
 
   const askTomo = useCallback(
     async (message: string) => {
+      const revision = requestSessionRevision();
+      const current = () => revision === requestSessionRevision();
       const userMsg: ChatMessage = { role: 'user', content: message };
       const updatedHistory = [...chatHistory, userMsg];
       setChatHistory(updatedHistory);
@@ -687,6 +690,7 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const { response } = await tomoApi.chatWithTomo(message, updatedHistory);
+        if (!current()) return false;
         track('tomo_response_received', {
           latency_ms: Date.now() - startedAt,
           response_length: response.length,
@@ -698,6 +702,11 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
         ]);
         return true;
       } catch (err) {
+        if (!current()) return false;
+        if (err instanceof AiPermissionError) {
+          setChatHistory(chatHistory);
+          throw err;
+        }
         // Free-tier quota exhausted — let the screen route to the paywall
         // instead of showing a generic connectivity error.
         if (
@@ -727,7 +736,7 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
         ]);
         return false;
       } finally {
-        setTomoLoading(false);
+        if (current()) setTomoLoading(false);
       }
     },
     [chatHistory, handleError]

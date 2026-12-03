@@ -2,6 +2,7 @@
 import React from 'react';
 import {render,fireEvent,waitFor,act} from '@testing-library/react-native';
 import AddTransactionScreen from '../AddTransactionScreen';
+import { parseExpenseAI } from '../../api/parse';
 const mockAdd=jest.fn(),mockUpdate=jest.fn(),mockDelete=jest.fn(),mockBack=jest.fn();
 const mockFetch=jest.fn();
 jest.mock('react-native-safe-area-context',()=>({SafeAreaView:require('react-native').View,useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0})}));
@@ -54,4 +55,30 @@ it('does not navigate when an in-flight save resolves after unmount',async()=>{
  act(()=>{jest.advanceTimersByTime(1000);});
  expect(mockBack).not.toHaveBeenCalled();
  jest.useRealTimers();
+});
+
+it('keeps description edits local and calls AI only from the explicit action', async () => {
+ const view=screen();
+ fireEvent.press(view.getByRole('button',{name:'Add a note'}));
+ const description=view.getByPlaceholderText('e.g. groceries, auto, electricity');
+ fireEvent.changeText(description,'Unrecognized example 12.34');
+ await act(async()=>{await new Promise(resolve=>setTimeout(resolve,700));});
+ expect(parseExpenseAI).not.toHaveBeenCalled();
+ (parseExpenseAI as jest.Mock).mockResolvedValue({amount:12.34,type:'expense',category:'other',confidence:0.9});
+ fireEvent.press(view.getByRole('button',{name:'Suggest with AI'}));
+ await waitFor(()=>expect(parseExpenseAI).toHaveBeenCalledWith('Unrecognized example 12.34','en',expect.any(Function)));
+});
+
+it('keeps a manually entered amount when an earlier AI suggestion arrives', async () => {
+ let finish!: (value:unknown)=>void;
+ (parseExpenseAI as jest.Mock).mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+ const view=screen();
+ fireEvent.press(view.getByRole('button',{name:'Add a note'}));
+ fireEvent.changeText(view.getByPlaceholderText('e.g. groceries, auto, electricity'),'Unrecognized example 12.34');
+ fireEvent.press(view.getByRole('button',{name:'Suggest with AI'}));
+ fireEvent.press(view.getByText('Done'));
+ fireEvent.press(view.getByRole('button',{name:'9'}));
+ await act(async()=>{finish({amount:12.34,type:'expense',category:'other',confidence:0.9});await Promise.resolve();});
+ fireEvent.press(view.getByLabelText('Save entry'));
+ await waitFor(()=>expect(mockAdd).toHaveBeenCalledWith(expect.objectContaining({amount:9})));
 });

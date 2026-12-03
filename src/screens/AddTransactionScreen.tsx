@@ -31,6 +31,8 @@ import { getCategoryDef, categoryDisplayLabel } from '../constants/categories';
 import { autoDetectCategory } from '../utils/autoDetectCategory';
 import { parseMerchant } from '../utils/merchantParser';
 import { parseExpenseAI, type AiParseResult } from '../api/parse';
+import { AiPermissionError } from '../lib/aiPermission';
+import { getAiPermissionCopy } from '../i18n/aiPermissionCopy';
 import ConfidenceConfirmSheet from '../components/ConfidenceConfirmSheet';
 import { todayISO, toLocalISODate, formatSectionDate } from '../utils/dateHelpers';
 import { useHaptics } from '../hooks/useHaptics';
@@ -50,9 +52,9 @@ const KEYS_DECIMAL = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'de
  * happy path: a Spent/Received toggle, a big Fraunces amount with a blinking
  * caret, an in-app numeric keypad (decimal point only for cents-based
  * locales — INR stays whole-rupee, D5), and Save.
- * Everything else is an optional chip. The voice + MerchantDB + Gemini parse
- * pipeline is preserved (D1) behind the note chip: typing/speaking a
- * description auto-fills the category. Writes go through DataContext, which is
+ * Everything else is an optional chip. Local merchant/keyword parsing can
+ * suggest a category; provider parsing requires a separate action and permission.
+ * Writes go through DataContext, which is
  * local-first (Commit 2), so Save returns instantly and works offline.
  */
 export default function AddTransactionScreen({ navigation, route }: Props) {
@@ -120,11 +122,13 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   const [pendingAi, setPendingAi] = useState<AiParseResult | null>(null);
   const [aiConfirmVisible, setAiConfirmVisible] = useState(false);
   const [entryType, setEntryType] = useState<'manual' | 'voice'>('manual');
-  const aiDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const aiGeneration = useRef(0);
   const savedNavigationRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveMountedRef = useRef(true);
   useEffect(() => { saveMountedRef.current = true; return () => { saveMountedRef.current = false; if (savedNavigationRef.current) clearTimeout(savedNavigationRef.current); }; }, []);
-  const latestTextRef = useRef('');
+  const latestTextRef = useRef(description);
 
   const caretOpacity = useRef(new Animated.Value(1)).current;
   const toastY = useRef(new Animated.Value(20)).current;
@@ -143,7 +147,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     return () => {
-      if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
+      aiGeneration.current += 1;
     };
   }, []);
 
@@ -166,6 +170,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   }, []);
 
   const handleTypeChange = (next: TransactionType) => {
+    aiGeneration.current += 1;
     haptics.light();
     setType(next);
     setCategory(next === 'expense' ? 'food' : 'salary');
@@ -176,20 +181,24 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
       setCategory(r.category);
       if (r.type !== type) setType(r.type);
       if (r.merchant) setMerchantName(r.merchant);
-      if (!amount && r.amount > 0) setAmount(String(Math.round(r.amount * 100) / 100));
+      if (r.amount > 0) setAmount(current => current || String(Math.round(r.amount * 100) / 100));
       setParseSource('ai');
       setConfidence(r.confidence);
       setRawInput(r.rawInput);
     },
-    [amount, type, setParseSource]
+    [type, setParseSource]
   );
 
-  // Description -> category via MerchantDB (sync), then keyword detector, then
-  // a debounced Gemini call. Identical pipeline to the prior screen (D1).
+  // Typing and voice transcription stay local. Provider parsing is a separate
+  // explicit action with permission before any description leaves the device.
   const handleDescriptionChange = useCallback(
     (text: string) => {
       setDescription(text);
       latestTextRef.current = text;
+      aiGeneration.current += 1;
+      setAiError(null);
+      setPendingAi(null);
+      setAiConfirmVisible(false);
 
       const merchant = parseMerchant(text);
       if (merchant) {
@@ -199,7 +208,6 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
         setParseSource(merchant.source);
         setConfidence(merchant.confidence);
         setRawInput(undefined);
-        if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
         return;
       }
 
@@ -211,29 +219,32 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
         setParseSource('local');
         setConfidence(1.0);
         setRawInput(undefined);
-        if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
         return;
       }
 
-      if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
-      if (text.trim().length < 4) return;
-      aiDebounceRef.current = setTimeout(async () => {
-        if (latestTextRef.current !== text) return;
-        try {
-          const r = await parseExpenseAI(text);
-          if (latestTextRef.current !== text) return;
-          if (r.confidence >= 0.7) applyAiResult(r);
-          else {
-            setPendingAi(r);
-            setAiConfirmVisible(true);
-          }
-        } catch {
-          /* opportunistic — user can still save */
-        }
-      }, 600);
+      setParseSource(undefined);
+      setConfidence(undefined);
+      setRawInput(undefined);
+      setMerchantName(null);
     },
-    [type, applyAiResult, setParseSource]
+    [type, setParseSource]
   );
+
+  const suggestWithAi = async () => {
+    if (aiBusy || description.trim().length < 4) return;
+    const text = description, generation = ++aiGeneration.current;
+    const current = () => saveMountedRef.current && aiGeneration.current === generation && latestTextRef.current === text;
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const r = await parseExpenseAI(text, language, current);
+      if (!current()) return;
+      if (r.confidence >= 0.7) applyAiResult(r);
+      else { setPendingAi(r); setAiConfirmVisible(true); }
+    } catch (error) {
+      if (current() && !(error instanceof AiPermissionError)) setAiError(getAiPermissionCopy(language).failed);
+    } finally { if (saveMountedRef.current) setAiBusy(false); }
+  };
 
   // Voice input streams into the description (D1 differentiator).
   const voice = useVoiceInput();
@@ -597,6 +608,16 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
                   )}
                 </View>
                 {!!voice.error && <Text style={styles.error}>{voice.error}</Text>}
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={getAiPermissionCopy(language).categorize}
+                  disabled={aiBusy || description.trim().length < 4 || voice.isListening}
+                  onPress={() => { void suggestWithAi(); }}
+                  style={styles.sheetDone}
+                >
+                  <Text style={styles.sheetDoneText}>{getAiPermissionCopy(language)[aiBusy ? 'busy' : 'categorize']}</Text>
+                </TouchableOpacity>
+                {!!aiError && <Text style={styles.error}>{aiError}</Text>}
                 <TextInput
                   style={[styles.noteInput, styles.noteInputExtra]}
                   value={note}
@@ -634,6 +655,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
                   selected={category}
                   type={type}
                   onSelect={(c) => {
+                    aiGeneration.current += 1;
                     setCategory(c);
                     setParseSource(undefined); // user override clears the AI guess mark
                     setShowCategory(false);
