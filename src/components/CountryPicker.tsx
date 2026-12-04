@@ -99,7 +99,7 @@ function CountryModal({
 }) {
   const { phrase } = useLanguage();
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
         <View style={styles.sheet}>
           <View style={styles.sheetHeader}>

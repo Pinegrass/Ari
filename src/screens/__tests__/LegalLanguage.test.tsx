@@ -37,8 +37,10 @@ it('keeps all terms and free access without automatic paid enrollment in both la
   expect(view.getByText('12. संपर्क')).toBeTruthy();
   expect(view.getByText(/Ari का यह संस्करण मुफ़्त है/).props.accessibilityLanguage).toBe('hi');
   expect(view.getByText(/₹5,000/)).toBeTruthy();
+  expect(view.getByText(/कर अनुमान उपलब्ध नहीं हैं/)).toBeTruthy();
   mockLanguage = 'en'; view.rerender(<TermsScreen onBack={jest.fn()} />);
   expect(view.getByText('12. Contact')).toBeTruthy();
+  expect(view.getByText(/Tax estimates are unavailable while regional rules are reviewed/)).toBeTruthy();
   expect(view.getByText(/using this release does not enroll you in a paid plan/).props.accessibilityLanguage).toBe('en');
 });
 

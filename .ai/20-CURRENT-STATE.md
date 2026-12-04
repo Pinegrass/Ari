@@ -1,120 +1,42 @@
-# Current release state — 3 December 2026 IST
+# Current release state — 4 December 2026 IST
 
-Ari remains free. New accounts Google/Apple; existing email preserved, no SMTP.
-Git author AND committer dev@pinegrass.in; CLI dev-pinegrass. GitHub connector is
-a different identity: do not use it. Dashboards only in-app browser; physical
-OnePlus testing explicitly authorized. Primary root D:/Codex; reuse managed repos.
+Ari remains free. New accounts use Google/Apple; existing email login stays. No SMTP purchase. Git author/committer dev@pinegrass.in; CLI dev-pinegrass only. Dashboards use the in-app browser; connected OnePlus testing explicitly authorized. Primary local root D:/Codex; reuse managed checkouts.
 
-## Current preparation
+## Senior acceptance in progress
 
-Mobile managed checkout C:/Users/Augustus Rex/.codex/worktrees/ari-global-android/Ari,
-branch codex/ari-launch-dec03 / draftPR17. Backend D:/Codex/Worktrees/ari-backend-p0-review,
-branch codex/ari-native-release-contracts / draftPR36. Web D:/Codex/Worktrees/ari-web-auth-review
-PR8. Independent repositories; preserve canonical unrelated work.
+Owner explicitly requested full connected-phone testing and independent launch readiness. Senior device QA owns the OnePlus; senior launch audit reviews source/operations; senior worker QA completed real PostgreSQL acceptance. Do not use the phone concurrently with its agent. New audit reports: docs/audits/2026-12-04/.
 
-NEW source: accepted3970b61 automatically attempted provider parsing600ms after
-unmatched description edits. Current candidate removes automatic provider work:
-typing/transcription use local matching; Suggest with AI, shared-text parsing and
-Tomo ask explicit permission per request. Six-language data/Google Gemini/DeepSeek/
-Cancel disclosures; account-revision/stale-input guards; declined chat restores
-unsent draft. No stored opt-in or permission for background processing. Adapters
-send X-Ari-AI-Permission:interactive-v1 after approval. Backend candidate returns
-428 before quota/context/provider without this header; bearer auth mandatory.
-Manual entries and deterministic periodic reports do not require AI permission.
-Terms EN/HI now match free access and four financial markets; privacy notices
-reflect interactive permission and actual mobile Sentry scrubber.
+Device baseline Play1.3.0(73) is accepted3970b61, not current candidate. Baseline checks include report period selectors/back paths, privacy masking and language-switch smoke. It exposed Todo Notes editor ignoring Android Back. Fixed Modal.onRequestClose and accessible localized Close; regression passes. Full screen/control/state coverage remains IN PROGRESS, never claim all422 inventoried controls passed.
 
-36 focused mobile tests/5suites, TypeScript and changed-file lint pass;85focused
-backend tests pass. Full global-Python run798pass/1failure because installed
-google-genai1.2.0 differs from pinned2.19.0. Matching isolated environment installing
-D:/Codex/Environments/ari-release-dec03. Rerun with its Scripts/python.exe, then exact
-cloudCI/native acceptance. Neither these changes nor an OTA/native build published.
-Prior mobileb18c097 CI47147415140all4PASS; backend839d4be CI47141395493all5PASS.
-Those checks do not validate this later source. Full previous pack archived under
-.ai/archive/2026-12-03-before-ai-permission-*.
+Separate release-acceptance-device profile: Android arm64 release APK, package com.pinegrass.ari.acceptance, scheme ari-acceptance, staging API/Auth only, OTA/Sentry off, no production Google services or verified link claims. Ten release-boundary tests and resolved EAS config pass. APK not yet built/installed at this checkpoint. Two nonce-owned disposable staging accounts privately prepared; no customer/review identity touched. Use separate app for fictional mutation/deletion/isolation; actual Play provider/signature acceptance remains separate.
 
-## Native evidence and live production
+## Current source and validation
 
-Accepted application3970b61b6b06ba269f6fe00195a2e20c0105ba8e / mobilePR16 merged:
-825tests/84suites/all4CI46876748853 pass. Play1.3.0(73) EASac78dff3-214c-45ef-b47d-ae85afedf5e5,
-INTERNALrelease4; publicproduction57. Androidruntimeb57bf2f555828903246a01d8177ab9bbe7476b30,
-OTAproduction. AAB SHA25677b8f1e94f6e6082cfcc9946e7b48659a7cd0c7e10a25be42bc1faad25a1536f.
-Owner-authorized testerlist2; OnePlus Play57→73 update in place, explicit Sign Out/
-fresh native Google sign-in/Home/same history, weekly/monthly/prior-month reports,
-Back from Home/Accountant and privacy/accessibility masking PASS. Original privacy
-preference restored; no financial mutation/uninstall/data clear/deletion. Controller closed.
+Mobile C:/Users/Augustus Rex/.codex/worktrees/ari-global-android/Ari branch codex/ari-launch-dec03 (PR17); backend D:/Codex/Worktrees/ari-backend-p0-review branch codex/ari-native-release-contracts (PR36); web D:/Codex/Worktrees/ari-web-auth-review (PR8). Separate repositories.
 
-Codemagic6b11003a05cdf6a951f7e925 uploaded iOS1.3.0(7)/source3970b61, Approved for
-AritesterINTERNALgroup3. Runtime6c334e7946ea720e8c97c752e0661aaea6f38ffa, OTAproduction;
-IPA SHA256bbdc9f219d5f0916a9661f53cb869f8122b80cae36f273e1c5d804d7e6a01a45.
-Main/share versions, entitlements and profileCMS checked; full device/code-directory
-trust separate. Owner confirms iPhone login works; exact successful provider unspecified.
-iOS stagingQA c3d42b4a/sourcea89890d (same3970JS) passed email/US-USD/cents/period/back/
-Home masking. Session01a23a8e STOPPED; fixtureAdmin404/45owner columns0, credentials
-removed/dotenv reset. Screenshot1206x2622 is acceptance evidence, not productionIPA.
-Earlier Android offline/isolation/widget/deletion canaries cleaned and stopped.
+Candidate already removes automatic AI parsing after typing; per-request six-language explicit permission names Google Gemini/DeepSeek and data, supports Cancel and stale account/input guards. Approved calls send X-Ari-AI-Permission:interactive-v1; backend428 before context/quota/provider otherwise. Manual tracking and deterministic daily/weekly/monthly/quarterly/yearly reports do not require AI permission.
 
-ProductionAPI8338784b2f44891ad9a442a0f299550e1fecbc6e / mergedPR35,
-Railwayf47614ea SUCCESS. Fixed missing countrySetupRequired breaking provider login.
-735tests/2CIpass/12hostedchecks; disposablecanaryAdmin404/41columns0/allprefixesabsent.
-Two additive profile migrations preserved92country/currency values. Provider-only
-Before User Created hook live, email signup/spoof403, Google/Apple allowed. Existing
-email auth/confirmation retained; legacy password-reset delivery unverified.
+NEW candidate scheduled reports have separate durable scheduled-reports-v1 account permission, default off. Owner-derived GET/PUT /api/auth/ai-report-consent, exact boolean/version, server acknowledgement, export/cascade and client retry/account isolation. Weekly/monthly jobs check before context and provider. Withdrawal stops future requests, cannot recall in-flight requests, existing reports remain. Notification/interactive/measurement choices never imply this consent.
 
-Staging7fd2f2b/8ed3715dSUCCESS/71hostedchecks/fixturecleanup45columns0each. Integrated
-839d4be runtime matched staged7fd, preserved production auth;785tests/all5CI/PGbridge
-pinnedstore3970pass. Current AI guard changes require fresh CI. Production contribution-
-contract/changefeed GET405 and missing goalcurrency are native blockers. Coordinate
-strictwrites/AIheader with available updated clients; public57 is not compatible.
-Apply only genuinely missing additive/hardeningDDL, preserve all money/currencies.
-No production API/schema/worker change from current preparation.
+Staging consent migration applied as MCP20261203173203; local CLI-generated20261203172843_ai_report_consents.sql. Match name/content, not timestamps. Zero consent rows, RLS enabled, anon/authenticated privileges revoked; server-only no-policy INFO expected. Production table/code unchanged.
 
-Webb184c741/PR8 unpromoted,146unit/7Chromium/CI46501348307PASS. Public support/privacy/
-deletion200, Vercel/assetlinks verified, no DNS change. Web notices/AI/client need coordination.
+Current local checks: mobile866pass/88suites plus1existing skipped test/suite; release-boundary10pass; backend815pass/4legacy warnings using pinned D:/Codex/Environments/ari-release-dec03 (globalSDK differs). Web169unit pass, typecheck/lint pass before latest free-copy edit; 15fullChromium tests and optimized production build pass; web committed d0b4f58, CI47386548163 underway. Mobile full lint/typecheck pass; later navigation/legal delta23focusedtests and typecheck pass. Previous committed mobile3a30/backend3d7 CIs passed, but final dirty candidate requires new exact CI.
 
-WorkerPR29 runtime37a08b0/docs3e102a6,709tests/audit0/all3CI46849646487PASS; synthetic
-GeminiJSON/STOP pass, December1cause not proven. Productionworker711ed73, cron30 3 1 * *,
-restartNEVER, no stagedchanges/replay/deployment. Actual Postgres/slow-provider/scheduled
-acceptance remains. Background AI has no verified durable per-account permission;
-resolve separately before launch; interactive prompt is not a batch grant. NEVER
-use worker baseline as API. Backendissue16OPEN,19CLOSED48receipts; mobilePR16merged.
-Daily/outbox sends disabled. Public57runtime84cc285... differs from preparedOTA168bd2...;
-never force compatibility. Later OTA must match exact platform/runtime/channel. No OTA published.
+Worker actual PostgreSQL acceptance passed125synthetic accounts, paging100/25/0, lock across246probes/commits, overlapping OSprocess suppressed,35sprovider delay survived, rollback/continuation/restart and missing-consent skip, zero external providers. Test now wired into candidate CI. Report D:/Codex/Worktrees/ari-backend-p0-review/docs/monthly-worker-release-acceptance-2026-12-04.md. Postcommit push failure is not retried; local directPG does not prove live cron/PgBouncer.
 
-## Account and store gates
+Web free mode now mounts no trial/purchase effects unless exact NEXT_PUBLIC_PAYWALL_ENABLED=true; billing8units/1Chromium pass with zero billing/Razorpay requests. Tomo per-request permission/header/PII filtering, scheduled consent Settings and truthful free Terms/privacy added locally. Web languages remain EN/HI, native six languages EN/HI/ES/FR/PT-BR/AR.
 
-Google dev verification DONE; dev and previously verified admin both IAM-denied
-for ari-app-db12a/884760562268. All-project searchAri returned Noresources; local
-google-services.json confirmsproject/number. No access-request/IAM/OAuth change.
-Do not ask either account to verify again. Basic identity-only ExternalTesting
-exception applies; actual Play73 nativeGoogle login passed. Project ownership,
-branding and Google AI billing/tier configuration remain unknown.
+Tax: actual navigator already pauses estimates for ALL regions; Accountant hides tax, dormant web estimator has no route. Audit found stale unverified US/AU/GB math but did not observe reachable wrong estimates. Central adapter/direct-screen guards preserve all-region pause; six-language notice, saved inputs/export/manual reports preserved. No tax engine certified or re-enabled.
 
-Apple OAuth saved BOTH Supabase,302/exactcallbacks/web+nativeclient verified.
-Ari-onlykeyR49NMQ85NA; secret outsideGit expires2027-05-31T09:27:10Z. App Store draft
-selects7; EnglishUK free/6UI/4financialmarket copy, privacyURL/contact/testusername/
-notes saved. Password empty, checked only as boolean; private owner pastefile
-D:/Codex/Secrets/Ari/app-review/password.txt. One approved persistent normal-user
-fixture has8fictionalentries/budget/goal, confirmedUS-USD/login/readback; pushfalse.
-NoSMTP/signupchange. Nativecontractacceptance pending; do not reseed after sharing.
-Temporarycopyhelper stopped/portclosed. No activeQAcanary/simulator/phonecontroller.
+## Live and store boundaries
 
-Age18+ override/calculated4+ saved, Terms suitabilityURL. ContentRights question
-inspected/cancelled without guessing rights. AppPrivacy inspected/cancelled before
-saving categories; no privacy declaration published. Required Medium Dynamic Island
-screenshot, rights/privacy/native/backend acceptance remain. China security/AIGC
-filings unresolved. Tab3 versiondraft/privatepassword prepared; no takeover yet.
-No public review submission/store rollout/web/worker/OTA promotion.
+Public Android57; internal73 EASac78dff3-214c-45ef-b47d-ae85afedf5e5, source3970b61, runtimeb57bf2f555828903246a01d8177ab9bbe7476b30. OnePlus actual Play57→73/native Google/Home/history/report/back/privacy passed. New candidate permission/consent not installed yet.
 
-Financial profilesIN/US/GB/AU; UIEN/HI/ES/FR/PT-BR/AR. ReportAPIEN/HI; other UI locales
-mapAPIEN and localize client prose. Fluent/legal/market/providerretention/pilot review
-pending. Logical production recovery60tables/counts/indexes/constraints passed on
-isolatedPG17; container removed. App/PITR/ACL/offsite/provider recovery unproven.
-Expo/GitHub billing resolved; no new billing action needed.
+iOS1.3.0(7) Codemagic6b11003a05cdf6a951f7e925/source3970b61 accepted internal Aritester3; runtime6c334e7946ea720e8c97c752e0661aaea6f38ffa. Owner confirms iPhone login works, provider unspecified. Apple review username/notes/password NOW SAVED and Save disabled: do not ask to paste/reset again. Persistent fictional review identity must not be reseeded/deleted. Final artifact screenshot, AppPrivacy, ContentRights, exact new native/compatibleOTA acceptance still pending.
 
-Evidence: docs/audits/2026-12-03/release-preparation.md and ai-sharing-and-store-privacy.md.
-Private artifacts D:/Codex/Artifacts/Ari/2026-12-03. Full earlier details in archive.
+Production API8338784b2f44891ad9a442a0f299550e1fecbc6e provider-onboarding hotfix (PR35) SUCCESS; broader ledger/goal/changefeed/AI header candidate unpromoted. Stage2846b6e3e56c361b3b9610ab3c59af5e7284a587 deployment e3f5fab9-2a2a-4787-976b-ac3b3620326e SUCCESS/healthy, all5CI47386006276PASS; fresh hosted consent acceptance underway. Prior71hosted checks on7fd2f2b remain historical. Production monthly worker711ed73 remains old cron30 3 1 * *, restartNEVER; disable or upgrade with production consent schema before launch, never run customer batch as diagnostic. Daily/outbox sending disabled.
 
-Latest validation: isolated pinnedSDK2.19.0 full backend799PASS/4existingwarnings. No provider code/dependency change needed. Obsolete mobile paid-trial assertion updated; targeted rerun/currentCI pending. Native dialogs/OTA remain unverified. No deployment.
+Both Google dev/admin accounts verified but IAM-denied for ari-app-db12a/884760562268. Do not repeat verification loops. Operational owner/provider billing/retention unverified. Basic identity-only external Testing is not itself a blocker; real Play73 login passed.
 
-Final validated code: mobile3a30d233653afd7422ee76ead2ba553c35e3e347, all4CI47158477935SUCCESS. Backend3d7f02eef0bd722093c9dd4e3a218600299492d5, CI47158604378SUCCESS including pinnedmobilebridge3a30.799localbackendtests pass with pinnedSDK; final mobileCI fulltests/types/lint/audit pass. Legal and approved-language fixtures updated and targeted3+21tests pass; manualamountregression6screen tests pass. Code committed/pushed with author+committerdev@pinegrass.in, draftPR17/36 descriptions rewritten. No source publication/deployment. Private reviewpassword handoff is next; Google owneraccount question pending, not another verification request.
+Remaining gates: exact final CI, staging API and isolated native acceptance; compatible production schema/API/client/web/worker cutover; actual store-signed final phone check; Apple metadata/privacy/rights/screenshots/review; truthful eligible territories (China filings unresolved), fluent six-language/RTL review and operational monitoring/recovery/provider-retention ownership. Six UI languages, four account countries IN/US/GB/AU; no claim of worldwide local tax/banking support. No public promotion/new production deployment from this checkpoint. Old pack archived .ai/archive/2026-12-04-before-senior-audit/.
+

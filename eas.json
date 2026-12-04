@@ -4,6 +4,15 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "release-acceptance-device": {
+      "extends": "release-acceptance",
+      "android": {
+        "gradleCommand": ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a"
+      },
+      "env": {
+        "ARI_ACCEPTANCE_DEVICE": "true"
+      }
+    },
     "release-acceptance": {
       "extends": "production",
       "environment": "preview",

@@ -1,6 +1,6 @@
 
 import { useLanguage } from '../i18n/LanguageContext';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import {
   TextInput,
   ActivityIndicator,
   KeyboardAvoidingView,
+  BackHandler,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
@@ -27,7 +28,7 @@ import { useNotifications } from '../hooks/useNotifications';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useColors, useThemePreference } from '../context/ThemeContext';
 import type { ThemePreference } from '../theme/palettes';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { MainStackParamList } from '../navigation/navigationTypes';
 import UpiVpaEditor from '../components/UpiVpaEditor';
@@ -53,6 +54,7 @@ import CountryPicker from '../components/CountryPicker';
 import LanguageControl from '../components/LanguageControl';
 import NotificationPreferences from '../components/NotificationPreferences';
 import MeasurementConsent from '../components/MeasurementConsent';
+import AiReportConsent from '../components/AiReportConsent';
 import { getLocale } from '../utils/locale';
 
 const AGE_LABELS: Record<string, string> = {
@@ -117,6 +119,14 @@ export default function SettingsScreen() {
   const c = useColors();
   const navigation = useNavigation<StackNavigationProp<MainStackParamList>>();
   const [subScreen, setSubScreen] = useState<SubScreen>('main');
+  useFocusEffect(useCallback(() => {
+    if (subScreen === 'main') return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSubScreen('main');
+      return true;
+    });
+    return () => listener.remove();
+  }, [subScreen]));
 
   // Profile editor — the backend already supports PATCH /auth/me; expose it
   // here so every account can correct its display name without re-registering.
@@ -129,6 +139,7 @@ export default function SettingsScreen() {
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackRating, setFeedbackRating] = useState(0);
   const [feedbackLoading, setFeedbackLoading] = useState(false);
+  const feedbackBusy = useRef(false);
 
   // Reminder time picker state — Android shows a one-shot dialog, iOS keeps
   // the picker mounted and edits in-place, so we drive both with one flag.
@@ -267,10 +278,12 @@ export default function SettingsScreen() {
   };
 
   const handleSubmitFeedback = async () => {
+    if (feedbackBusy.current) return;
     if (!feedbackMessage.trim()) {
       Alert.alert(phrase("Oops"), phrase("Please write your feedback before submitting."));
       return;
     }
+    feedbackBusy.current = true;
     setFeedbackLoading(true);
     try {
       await submitFeedback({
@@ -283,6 +296,7 @@ export default function SettingsScreen() {
     } catch {
       Alert.alert(phrase("Error"), phrase("Could not submit feedback. Please try again."));
     } finally {
+      feedbackBusy.current = false;
       setFeedbackLoading(false);
     }
   };
@@ -446,6 +460,7 @@ export default function SettingsScreen() {
         <LanguageControl />
         <NotificationPreferences />
         <MeasurementConsent />
+        <AiReportConsent />
 
         {/* Profile Card */}
         <AnimatedEntry delay={0}>
@@ -806,7 +821,7 @@ export default function SettingsScreen() {
       </Modal>
 
       {/* ── Feedback Modal ─────────────────────────────────────────── */}
-      <Modal visible={feedbackVisible} transparent animationType="slide">
+      <Modal visible={feedbackVisible} transparent animationType="slide" onRequestClose={() => { if (!feedbackBusy.current) setFeedbackVisible(false); }}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
@@ -814,7 +829,7 @@ export default function SettingsScreen() {
           <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 24) + 16 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{phrase("Send Feedback")}</Text>
-              <TouchableOpacity onPress={() => setFeedbackVisible(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <TouchableOpacity disabled={feedbackLoading} accessibilityRole="button" accessibilityLabel={phrase("Close")} onPress={() => { if (!feedbackBusy.current) setFeedbackVisible(false); }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Icon name="x" size={22} color={color.inkSoft} />
               </TouchableOpacity>
             </View>
@@ -829,6 +844,10 @@ export default function SettingsScreen() {
                 {[1, 2, 3, 4, 5].map((s) => (
                   <TouchableOpacity
                     key={s}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${phrase("How's your experience?")} ${s} / 5`}
+                    accessibilityState={{ selected: feedbackRating === s }}
+                    disabled={feedbackLoading}
                     onPress={() => { haptics.light(); setFeedbackRating(s); }}
                     hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                   >
@@ -871,7 +890,9 @@ export default function SettingsScreen() {
       </Modal>
 
       {/* ── Delete Account Modal ───────────────────────────────────── */}
-      <Modal visible={deleteVisible} transparent animationType="slide">
+      <Modal visible={deleteVisible} transparent animationType="slide" onRequestClose={() => {
+        if (!deleteBusy.current) { setDeleteVisible(false); setDeletePassword(''); setShowDeletePassword(false); }
+      }}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
@@ -879,7 +900,9 @@ export default function SettingsScreen() {
           <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 24) + 16 }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: color.clay }]}>{phrase("Delete Account")}</Text>
-              <TouchableOpacity disabled={deleteLoading} onPress={() => setDeleteVisible(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <TouchableOpacity disabled={deleteLoading} accessibilityRole="button" accessibilityLabel={phrase("Close")} onPress={() => {
+                if (!deleteBusy.current) { setDeleteVisible(false); setDeletePassword(''); setShowDeletePassword(false); }
+              }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Icon name="x" size={22} color={color.inkSoft} />
               </TouchableOpacity>
             </View>

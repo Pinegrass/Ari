@@ -17,7 +17,7 @@ const baseline = {
 function check(extra = {}) {
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (key.startsWith('EXPO_PUBLIC_') || key.startsWith('EAS_BUILD_') || key === 'PINEGRASS_BUILD_PLATFORM' || key === 'GOOGLE_SERVICES_JSON') delete env[key];
+    if (key.startsWith('EXPO_PUBLIC_') || key.startsWith('EAS_BUILD_') || ['PINEGRASS_BUILD_PLATFORM', 'GOOGLE_SERVICES_JSON', 'APP_VARIANT', 'ARI_ACCEPTANCE_DEVICE'].includes(key)) delete env[key];
   }
   return spawnSync(process.execPath, [script], { env: { ...env, ...baseline, ...extra }, encoding: 'utf8' });
 }
@@ -39,8 +39,49 @@ test('paid Android requires an Android store key', () => {
   assert.equal(check({ ...extra, EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: 'goog_fixture' }).status, 0);
 });
 test('test entitlements are rejected in all release profiles', () => {
-  for (const profile of ['production', 'preview', 'internal-release', 'release-acceptance']) {
+  for (const profile of ['production', 'preview', 'internal-release', 'release-acceptance', 'release-acceptance-device']) {
     assert.notEqual(check({ EAS_BUILD_PROFILE: profile, EXPO_PUBLIC_MAESTRO_E2E: '1' }).status, 0);
+  }
+});
+
+test('physical acceptance is Android-only, isolated and staging-only', () => {
+  const profiles = JSON.parse(readFileSync(new URL('../../eas.json', import.meta.url), 'utf8')).build;
+  const env = { ...profiles['release-acceptance'].env, ...profiles['release-acceptance-device'].env,
+    EAS_BUILD_PROFILE: 'release-acceptance-device', EAS_BUILD_PLATFORM: 'android' };
+  assert.equal(check(env).status, 0);
+  assert.notEqual(check({ ...env, EAS_BUILD_PLATFORM: 'ios' }).status, 0);
+  assert.notEqual(check({ ...env, ARI_ACCEPTANCE_DEVICE: '' }).status, 0);
+  assert.notEqual(check({ ...env, EXPO_PUBLIC_API_URL: baseline.EXPO_PUBLIC_API_URL }).status, 0);
+  assert.notEqual(check({ ARI_ACCEPTANCE_DEVICE: 'true' }).status, 0);
+  assert.equal(profiles['release-acceptance-device'].extends, 'release-acceptance');
+  assert.match(profiles['release-acceptance-device'].android.gradleCommand, /arm64-v8a/);
+});
+
+test('physical acceptance config cannot replace the installed public app or receive its OTA', () => {
+  const config = createRequire(import.meta.url)('../../app.config.js');
+  const previous = { APP_VARIANT: process.env.APP_VARIANT, ARI_ACCEPTANCE_DEVICE: process.env.ARI_ACCEPTANCE_DEVICE };
+  const base = { scheme: 'ari', android: { package: 'com.pinegrass.ari', googleServicesFile: './google-services.json', intentFilters: [{ action: 'VIEW' }] }, updates: { enabled: true } };
+  try {
+    process.env.APP_VARIANT = 'release-acceptance';
+    process.env.ARI_ACCEPTANCE_DEVICE = 'true';
+    const qa = config({ config: base });
+    assert.equal(qa.android.package, 'com.pinegrass.ari.acceptance');
+    assert.equal(qa.scheme, 'ari-acceptance');
+    assert.equal(qa.updates.enabled, false);
+    assert.equal(qa.android.googleServicesFile, undefined);
+    assert.deepEqual(qa.android.intentFilters, []);
+    process.env.APP_VARIANT = 'production';
+    delete process.env.ARI_ACCEPTANCE_DEVICE;
+    const production = config({ config: base });
+    assert.equal(production.android.package, base.android.package);
+    assert.equal(production.scheme, 'ari');
+    assert.equal(production.updates.enabled, true);
+    assert.ok(production.android.googleServicesFile);
+    assert.deepEqual(production.android.intentFilters, base.android.intentFilters);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
   }
 });
 test('unknown release platforms fail closed', () => {

@@ -41,4 +41,4 @@ Preserve schema and planning/group/idempotency compatibility during rollback. Re
 
 ## Acceptance still required
 
-Physical personal-phone testing remains paused. Cloud simulator and provider checks are allowed; signed Android/iOS artifacts still need exact-source native acceptance. Production security, alert delivery/recovery, representative load, human review of all six languages, native accessibility, legal review and elapsed pilot evidence must be recorded independently. Automated tests and a successful deployment do not close these gates.
+The owner explicitly authorized the connected OnePlus audit. One agent owns the phone at a time; protect personal finance and use the isolated staging package/accounts for mutations and deletion. Signed Android/iOS artifacts still need exact-source native acceptance. Production security, alert delivery/recovery, representative load, human review of all six languages, native accessibility, legal review and elapsed pilot evidence must be recorded independently. Automated tests and a successful deployment do not close these gates.

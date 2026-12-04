@@ -1,6 +1,11 @@
-const releaseProfiles = new Set(['preview', 'production', 'internal-release', 'release-acceptance']);
+const releaseProfiles = new Set(['preview', 'production', 'internal-release', 'release-acceptance', 'release-acceptance-device']);
 const profile = process.env.EAS_BUILD_PROFILE;
-const acceptance = profile === 'release-acceptance';
+const acceptanceDevice = profile === 'release-acceptance-device';
+const acceptance = profile === 'release-acceptance' || acceptanceDevice;
+
+if (process.env.ARI_ACCEPTANCE_DEVICE === 'true' && !acceptanceDevice) {
+  throw new Error('[release-env] Device acceptance identity is restricted to its staging profile.');
+}
 
 if (!releaseProfiles.has(profile)) {
   console.log(`[release-env] Skipping release checks for profile ${profile ?? 'local'}.`);
@@ -15,6 +20,9 @@ const platform = process.env.EAS_BUILD_PLATFORM ?? process.env.PINEGRASS_BUILD_P
 if (!['android', 'ios'].includes(platform)) {
   throw new Error('[release-env] Release platform must be android or ios.');
 }
+if (acceptanceDevice && (platform !== 'android' || process.env.ARI_ACCEPTANCE_DEVICE !== 'true')) {
+  throw new Error('[release-env] Device acceptance requires Android and its isolated identity flag.');
+}
 const paidPlansEnabled = process.env.EXPO_PUBLIC_PAYWALL_ENABLED === 'true';
 const required = [
   'EXPO_PUBLIC_API_URL',
@@ -27,7 +35,7 @@ if (!acceptance) required.push('EXPO_PUBLIC_SENTRY_DSN');
 if (platform === 'ios' && paidPlansEnabled) {
   required.push('EXPO_PUBLIC_REVENUECAT_IOS_API_KEY');
 } else if (platform === 'android') {
-  required.push('GOOGLE_SERVICES_JSON');
+  if (!acceptanceDevice) required.push('GOOGLE_SERVICES_JSON');
   if (paidPlansEnabled) required.push('EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY');
 }
 const missing = required.filter((name) => !process.env[name]?.trim());

@@ -380,7 +380,7 @@ export default function TodoNotesScreen() {
       </TouchableOpacity>
 
       {/* ── Add/Edit Modal ───────────────────────────────────────── */}
-      <Modal visible={modalVisible} transparent animationType="slide">
+      <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
@@ -390,7 +390,7 @@ export default function TodoNotesScreen() {
               <Text style={styles.modalTitle}>
                 {editTodo ? localizeCopy("Edit Note") : localizeCopy("New Note")}
               </Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={localizeCopy("Close")} onPress={() => setModalVisible(false)}>
                 <Icon name="x" size={22} color={color.inkSoft} />
               </TouchableOpacity>
             </View>

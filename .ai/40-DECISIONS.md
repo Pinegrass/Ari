@@ -308,3 +308,15 @@ Owner approved the installation-owner invitation. Verify installed version and P
 installer before acceptance. Fresh Google button-to-Home on Play73 proves the tested
 native path, not global OAuth audience/consent publication or independent iOS Apple
 sign-in. Restore temporary privacy preference changes after device acceptance.
+## December 4 — Scheduled AI and isolated device acceptance
+
+Scheduled provider reports need a separate, versioned, server-owned account grant,
+with existing accounts off. Interactive sharing, notifications and measurement do
+not imply this choice. Withdraw stops future work; in-flight requests and existing
+reports have explicit limits. Manual recorded-activity reports remain available.
+
+Use the separate staging-only arm64 Android acceptance package for destructive
+fictional feature tests. Preserve installed Play data; provider/signature/update
+acceptance must also run on the actual store artifact. Never claim source-inventoried
+controls are all device-tested. Tax estimates stay paused in every region until
+reviewed year/region correctness is established; saved inputs/export remain intact.

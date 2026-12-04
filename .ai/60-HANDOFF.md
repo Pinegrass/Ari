@@ -1,65 +1,13 @@
-# Latest handoff — 3 December 2026
+# Latest handoff — 4 December 2026 IST
 
-Continue the free worldwide launch. Git author/committer dev@pinegrass.in, CLI
-dev-pinegrass; avoid wrong-identity GitHub connector. Dashboards IAB only; connected
-OnePlus testing separately approved. D:/Codex primary root; reuse managed repos.
+Continue owner-requested senior on-device and independent launch audits on autopilot. No public launch yet. See20-CURRENT-STATE for exact live/candidate boundaries. Gitdev@pinegrass.in/CLIdev-pinegrass; IAB dashboards; D:/Codex root. Apple review password SAVED; no further private paste/reset. Googledev/admin both verified/IAMdenied: no repeat verification loops.
 
-User done completed dev Google verification, but dev AND admin are verified/IAM-
-denied for ari-app-db12a/884760562268. All-project searchAriNoresources; local config
-confirmsproject. No IAM/OAuth/access-request change. Do not ask to verify again.
-Basic email/profile ExternalTesting exception applies; Play73 Google login passed.
-Operational ownership/AIbilling access remain unknown.
+Active senior_device_qa owns OnePlus. Confirm current controller ownership before using device. Baseline Play73 exposed Notes editor Back bug: local Modal.onRequestClose/accessibility fix + focused test4pass; full current mobile866pass/88suites +1existing skip. Screen/control study IN PROGRESS. Separate arm64 release-acceptance-device config10tests/resolved staging package/scheme/OTAoff pass; build/install next. Two disposable staging identities privately D:/Codex/Secrets/Ari/device-qa-20261204/accounts.json, marked nonce, pushfalse; never enter into production Play app. Never touch persistent Apple review account or real phone finance. Preserve exact coverage/unverified states.
 
-Apple tab3 version draft: reviewpassword empty (boolean-only check); username/notes
-saved. Private owner pastefile D:/Codex/Secrets/Ari/app-review/password.txt. Owner
-approved separate test account with8fictionalentries/budget/goal. Never print/chat/
-commit passwords or reset that fixture after sharing. Age18+ saved; AppPrivacy and
-ContentRights inspected/cancelled, no new declaration. Required screenshot/privacy/
-rights/nativefixture/backend cutover pending. Private Apple credential handoff prepared at turn end;
-call documented takeover before requesting private credential entry.
+Root integrating scheduled-AI account consent(defaultoff), new web interactive permission/free billing, tax all-region guards. Fullbackend815pass pinnedSDK; worker realPG125synthetic/lock/35s/rollback/restart pass0externalcalls; test wired CI. New consent localmigration20261203172843 maps stageMCP20261203173203; zero rows/RLS/server-only, production unchanged. Stage API still7fd2f2b until exactcandidate deploy.
 
-NEW source fixes in mobilePR17/backendPR36, committed in mobile3a30d23 and backend3d7f02e:
-- Removed automatic600ms provider parse while typing. Local matching remains.
-- Explicit Suggest with AI; per-request six-language data/provider/Cancel prompt
-  for parse/sharedtext/Tomo. No stored opt-in. Stale text/unmount/account revision
-  guards; Cancel restores unsent Tomo draft without a fake connectivity error.
-- Approved adapters add X-Ari-AI-Permission:interactive-v1. Backend428 guard before
-  quota/context/provider; normal bearer auth required. Manual reports unaffected.
-- Terms EN/HI free/4financialprofiles; privacy matches mobile scrubber and new flow.
-36mobilefocused/5suites/typecheck/lint pass,85backendfocused pass. Full backendglobal
-run798pass/1failure due globalgoogle-genai1.2.0 vs required2.19.0. Isolated matching
-venv install session62074 at D:/Codex/Environments/ari-release-dec03. Poll, rerun full
-with its Scripts/python.exe, then exact cloudCI. Don't change valid SDK code for
-unrelated global environment. React review applied; no new dependencies/native code.
+Next: finish mobilelint/typecheck/newbrowserconsent acceptance; review diffs, commit each repo asdev, update backend bridgepin exactmobile, pushPR17/36/8 and await exactCI. Build isolated arm64 APK, deploy checked API staging and run hosted contracts; give fixture APK/source to deviceagent. Then coordinated compatible production rollout/store evidence. Public57/internal73/iOS7 oldsource3970; no runtime override or old worker baseline asAPI. Liveworker711ed73 lacks scheduled consent: disable/upgrade with schema before launch. Newpostcommit pushfailure not retried; no actualcron/PgBouncer proof.
 
-Finish tests, commit/push only devidentity, rewrite PR descriptions around final
-scope and await exactCI. Prior mobileb18c097CI47147415140all4PASS; backend839d4be
-CI47141395493all5PASS. Those checks do not validate later AI source. Update state
-with outcomes. Current cloud binaries73/iOS7 embed3970b61 and lack new prompts;
-verify native dialogs and compatible runtime/channel before publication. EASUpdate
-skill read; public57runtime mismatch NEVERoverride. No new OTA/build published.
+senior_launch_audit report docs/audits/2026-12-04/launch-readiness-independent.md. It corrected tax severity: dormant stale formulas, already all-region UI pause; guards do not re-enable. Web169units,typecheck/lint pass;8billingunits/1Chromium zero paidrequests; additional permissionbrowser tests underway. Mobile62tax/Accountant suites pass. Current localchecks don't substitute final cloudCI/native artifact.
 
-Backgroundweekly/monthlyAI separate: no verified durable per-account grant. Existing
-worker711ed73 still scheduled, unchanged. Resolve consent/configuration before public
-launch; never replay based on interactive approval. Periodic recorded-activity
-reports and bounded habits remain deterministic. WorkerPR29/issue16 actualPG/slow/
-scheduledacceptance pending; never workerbaseline as API. Backendissue19closed48receipts.
-
-Mobile C:/Users/Augustus Rex/.codex/worktrees/ari-global-android/Ari branchcodex/ari-launch-dec03.
-Backend D:/Codex/Worktrees/ari-backend-p0-review branchcodex/ari-native-release-contracts.
-Web D:/Codex/Worktrees/ari-web-auth-review PR8. ProductionAPI8338784 providerhotfixPR35
-SUCCESS/735tests/12hostedchecks+cleanup; staging7fd2f2b/71hostedchecks. Strictgoal/
-changefeed absentproduction405 and goalcurrency missing; coordinate availableupdated
-native before enforcement. PublicAndroid57;73internal only. OnePlusPlay57→73/Google/
-Home/reports/Back/privacyPASS, nofinancialmutation/controllerclosed. iOS7Approvedinternal3,
-ownerloginworks(providerunspecified). All temporary QA sessions/fixtures cleaned except
-intentionalreviewidentity. No publicreview/submission/API/schema/web/worker/OTA cutover.
-
-Full current20-CURRENT-STATE and December3privacy/releaseaudits. Earlierpack archived
-2026-12-03-before-ai-permission-*. PrivateartifactsD:/Codex/Artifacts/Ari/2026-12-03.
-No new billing action needed. 6UIlanguages/4financialcountries, fluent/legal/provider
-retention/pilot review still pending. Be exact about proven flows and release state.
-
-Update: isolated pinnedSDK full backend799PASS. No globalSDK compatibility workaround. Mobile old trial test updated to free policy; local full run otherwise progressing, targeted legal rerun/typecheck session28170. Finish exactCI. Source remains unpublished.
-
-FINAL: mobile3a30d23/all4CI47158477935SUCCESS; backend3d7f02e/CI47158604378SUCCESS, pinnedmobilebridge3a30.799localbackend tests pass in isolatedpinnedSDK. Final mobile cloud fullsuite/type/lint/audit pass; oldlocalfullrun had stalelegal/languagefixtures, both fixed and targeted3+21PASS. No need repeat broadtests unless codechanges. DraftPR17/36 pushed/rewritten, bothGitidentitiesdev@pinegrass.in. No publicrelease/OTA/API/schema/worker change. Google owneraccount async question pending. Apple passwordblank, privatehandoff prepared; wait for owner to return browser control before CUA.
+Remaining account/legal/store gates: Apple final artifact screenshot/AppPrivacy/ContentRights; review credentials already done; China eligibleterritory handling; fluent critical sixlanguage/RTL review; project/provider retention/recovery/monitoring owner; legacy email recovery delivery unverified. User chose free/noSMTP. Continue independent authorized work; only request real missing private/account/attestation steps once concrete.

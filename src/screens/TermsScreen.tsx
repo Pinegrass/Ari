@@ -45,7 +45,7 @@ export default function TermsScreen({ onBack }: Props) {
 
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>3. Description of Service</Text>
           <Text accessibilityLanguage={contentLanguage} style={styles.body}>
-            Ari is a personal finance management application that helps you track expenses, manage budgets, set savings goals, receive AI-powered financial coaching ("Tomo"), and generate tax estimates. Ari does not provide financial, legal, or tax advice. All insights are informational only.
+            Ari is a personal finance management application that helps you track expenses, manage budgets, set savings goals, review recorded-activity reports and optionally receive AI-powered spending coaching ("Tomo"). Tax estimates are unavailable while regional rules are reviewed. Ari does not provide financial, legal, or tax advice. All insights are informational only.
           </Text>
 
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>4. User Accounts</Text>
