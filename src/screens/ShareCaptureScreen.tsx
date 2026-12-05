@@ -167,7 +167,7 @@ export default function ShareCaptureScreen({ navigation, route }: Props) {
           </>
         )}
 
-        <TouchableOpacity style={styles.cancel} onPress={navigation.goBack} activeOpacity={0.7}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={localizeCopy('Dismiss')} style={styles.cancel} onPress={navigation.goBack} activeOpacity={0.7}>
           <Text style={styles.cancelText}>{localizeCopy("Dismiss")}</Text>
         </TouchableOpacity>
       </View>

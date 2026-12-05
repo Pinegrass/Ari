@@ -4,6 +4,7 @@ import {
   ActivityIndicator, Linking, Share,
 } from 'react-native';
 import ScreenShell from '../components/ScreenShell';
+import Button from '../components/ui/Button';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
@@ -178,10 +179,12 @@ export default function GroupDetailScreen() {
       ]);
   };
 
-  if (loadError) return <ScreenShell edges={['top']}><Text>{currencyError?groupCurrencyUpdateCopy(language):c('Could not load group')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => { void load(); }}><Text>{c('Retry')}</Text></TouchableOpacity><TouchableOpacity onPress={() => navigation.goBack()}><Text>{c('Back')}</Text></TouchableOpacity></ScreenShell>;
+  const backButton = <Button variant="ghost" accessibilityLabel={c('Back')} onPress={() => navigation.goBack()} style={{ alignSelf: 'flex-start' }}>{c('Back')}</Button>;
+  if (loadError) return <ScreenShell edges={['top']}>{backButton}<Text>{currencyError?groupCurrencyUpdateCopy(language):c('Could not load group')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => { void load(); }}><Text>{c('Retry')}</Text></TouchableOpacity></ScreenShell>;
   if (loading || !group || owner.current !== scope) {
     return (
       <ScreenShell edges={['top']}>
+        {backButton}
         <ActivityIndicator color={color.forest} style={{ marginTop: 40 }} />
       </ScreenShell>
     );
@@ -195,7 +198,7 @@ export default function GroupDetailScreen() {
   return (
     <ScreenShell edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={8}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={c('Back')} onPress={() => navigation.goBack()} hitSlop={8} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="arrow-left" size={22} color={color.ink} />
         </TouchableOpacity>
         <Text style={styles.title}>{group.name}</Text>

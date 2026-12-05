@@ -135,6 +135,7 @@ export default function LinkBankConsentScreen() {
   if (waiting) {
     return (
       <ScreenShell edges={['top', 'bottom']} backgroundColor={c.cream}>
+        <Button variant="ghost" accessibilityLabel={localizeCopy('Go back')} onPress={() => navigation.goBack()} style={{ alignSelf: 'flex-start' }}>{localizeCopy('Go back')}</Button>
         <View style={styles.waitingWrap}>
           <LoadingSpinner message={localizeCopy("Waiting for your bank approval…")} fullScreen />
           <Text style={[styles.waitingHint, { color: c.inkSoft }]}>

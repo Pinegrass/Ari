@@ -142,17 +142,19 @@ export default function AddSharedExpenseScreen() {
     }
   };
 
-  if (loadError) return <ScreenShell edges={['top']}><Text>{currencyError?groupCurrencyUpdateCopy(language):c('Could not load group')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => { void load(); }}><Text>{c('Retry')}</Text></TouchableOpacity><TouchableOpacity onPress={() => navigation.goBack()}><Text>{c('Back')}</Text></TouchableOpacity></ScreenShell>;
+  const backButton = <Button variant="ghost" accessibilityLabel={c('Back')} onPress={() => navigation.goBack()} style={{ alignSelf: 'flex-start' }}>{c('Back')}</Button>;
+  if (loadError) return <ScreenShell edges={['top']}>{backButton}<Text>{currencyError?groupCurrencyUpdateCopy(language):c('Could not load group')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => { void load(); }}><Text>{c('Retry')}</Text></TouchableOpacity></ScreenShell>;
   if (!group || owner.current !== scope) {
     return (
       <ScreenShell edges={['top']}>
+        {backButton}
         <ActivityIndicator color={color.forest} style={{ marginTop: 40 }} />
       </ScreenShell>
     );
   }
 
-  if (!group.currency) return <ScreenShell edges={['top']}><Text>{c('Recorded currency unknown')}</Text><Text>{c('The group creator must confirm the original currency before adding expenses or recording payments.')}</Text><TouchableOpacity onPress={() => navigation.goBack()}><Text>{c('Back')}</Text></TouchableOpacity></ScreenShell>;
-  if(!getCurrencyMetadata(group.currency))return <ScreenShell edges={['top']}><Text>{groupCurrencyUpdateCopy(language)}</Text></ScreenShell>;
+  if (!group.currency) return <ScreenShell edges={['top']}>{backButton}<Text>{c('Recorded currency unknown')}</Text><Text>{c('The group creator must confirm the original currency before adding expenses or recording payments.')}</Text></ScreenShell>;
+  if(!getCurrencyMetadata(group.currency))return <ScreenShell edges={['top']}>{backButton}<Text>{groupCurrencyUpdateCopy(language)}</Text></ScreenShell>;
   const previewAmount=parseLocalizedMoneyInput(amount,currencyMinorUnit(group.currency),language);
   const previewIds=[...included];
   const preview=previewAmount!==null&&previewAmount<=10_000_000&&included.size>0?splitMoneyEqually(previewAmount,included.size,currencyMinorUnit(group.currency)):[];
@@ -163,7 +165,7 @@ export default function AddSharedExpenseScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={c('Cancel')} onPress={() => navigation.goBack()} style={{ minHeight: 48, minWidth: 48, justifyContent: 'center' }}>
             <Text style={styles.cancel}>{c("Cancel")}</Text>
           </TouchableOpacity>
           <Text style={styles.title}>{c('Add to {name}', {name: group.name})}</Text>
