@@ -1,11 +1,11 @@
 # Active worldwide release
 
-The owner chose worldwide local currencies, six mobile languages and a free app. Public website polish86cb is live. New worldwide mobile/backend/full-web publication remains gated.
+The owner chose a free app, worldwide local currencies and six mobile languages. Worldwide mobile/backend/full-web publication is pending.
 
-- Finish new7835a28 acceptance artifact and bounded OnePlus follow-up; senior_device_qa is the sole phone owner.
-- Complete resolved main web merge verification/commit/CI. Preserve quiet refresh, durable owner-bound receipts, explicit planning conflict recovery and free Settings; support@pinegrass.in for privacy/deletion.
-- Prepare finite public57 compatibility bridge without changing native dependencies/configuration or forcing its runtime.
-- Final signing/provider/store acceptance, fresh guarded production backup/restore, nine ordered migration wrappers and compatible API/worldwideOFF cutover before worldwideON/public store rollout.
-- Keep all scheduled AI opt-ins/services OFF until separately verified; no SMTP, no unsafe deletion or uncapped billing changes.
+- Root committed eight dashboard UI/i18n/test files as012d5b; next review/commit continuity docs, push exact head, validate CI and start new accepted/signed artifacts. Dashboard23 tests/TypeScript/lint PASS; predecessor f79 all4CI PASS. Latest Acceptance upload failed/noID;054fac canceled; no final production jobs started.
+- Stage2a97/247516fe final50 hosted cases+4 helper guards PASS; five nonce identities removed. Stage pooled-session incident resolved; never use readonlyTrue+autocommitTrue probes.
+- Root owns guarded production backup/actual restore/nine atomic migrations/compatible worldwideOFF API transition. Production833/schema/keypatch remain unchanged/pending; keep AI workersOFF and owner suppressiontrue.
+- senior_device_qa alone completes exact-artifact physical follow-up. Frozen513 matrix170PASS/14PARTIAL/1resolved/328unexercised;51 f79 Back unit cases are not physical acceptance.
+- Preserve live publicprivacy0d2fcca/no sync widgets; fullweb4dd4f75 remains stage-bound. Finish accurate store privacy/provider/voice/territory/assets declarations and final signed-provider acceptance before controlled public release.
 
-Exact source/build IDs, evidence and constraints: WORLDWIDE-CANDIDATE-CHECKPOINT.md and ../60-HANDOFF.md.
+See WORLDWIDE-CANDIDATE-CHECKPOINT.md and ../60-HANDOFF.md. No SMTP/subscriptions/public OTA/runtime override, unsafe deletion or unreviewed billing changes.
