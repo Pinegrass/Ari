@@ -87,3 +87,15 @@ it.each(['EUR','FUTURE'])('hides %s responses before rendering account money',as
  await waitFor(()=>expect(screen.getByText('Report unavailable')).toBeTruthy());
  expect(screen.queryByText('-₹500')).toBeNull();
 });
+
+it('renders a valid USD report whose persisted provenance has four storage decimals',async()=>{
+ mockCurrency='USD';
+ jest.mocked(getPeriodicReport).mockResolvedValue({...report,currency:'USD',currencyMinorUnit:2,
+   totals:{...report.totals,income:200.5,expenses:0,net:200.5},categories:[],timeline:[],
+   provenance:{revision:'original-evidence',groups:{current:{start:report.start,end:report.end,entries:[{
+     id:'fixture-income',date:report.start,amount:'200.5000',type:'income',category:'salary',description:'',note:'',updatedAt:null,
+   }]}}}});
+ const screen=render(<PeriodicReportsScreen/>);
+ await waitFor(()=>expect(screen.getAllByText(/200\.50?/).length).toBeGreaterThan(0));
+ expect(screen.queryByText('Report unavailable')).toBeNull();
+});

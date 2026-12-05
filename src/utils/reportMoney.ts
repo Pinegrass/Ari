@@ -10,5 +10,10 @@ export function assertReportCurrency(value:ReportMoneyMetadata, expectedCurrency
 }
 export function assertMoneyValues(values:(string|number)[], currency:string):void {
   const exponent=currencyMinorUnit(currency);
-  if(values.some(value=>toMinorUnits(value,exponent)===null)) throw new Error('Report amount precision unavailable. Refresh or update Ari.');
+  // NUMERIC(...,4) provenance can serialize USD200.50 as "200.5000".
+  // Discard only insignificant decimal zeros for this read validation. Never
+  // round, mutate source evidence/revisions, or relax financial input parsing.
+  const exactReadValue=(value:string|number)=>typeof value==='string' && /^-?\d+\.\d*$/.test(value.trim())
+    ? value.trim().replace(/0+$/,'').replace(/\.$/,'') : value;
+  if(values.some(value=>toMinorUnits(exactReadValue(value),exponent)===null)) throw new Error('Report amount precision unavailable. Refresh or update Ari.');
 }
