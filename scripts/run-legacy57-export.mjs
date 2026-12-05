@@ -8,15 +8,46 @@ export const SOURCE='a9253815778b47cc33cf986db9024c1d2c2c59e4';
 export const RUNTIME='84cc28590bb0a1fffcf4a346d97bd40e18faac45';
 const self=fileURLToPath(import.meta.url);
 export function shellQuote(value){return `'${String(value).replaceAll("'",`'"'"'`)}'`;}
+export function environmentCommand(argv){
+  // EAS23.2 env:exec removes the first/last character when both are quotes.
+  // A literal shell builtin prefix keeps every individually quoted argument
+  // intact and replaces the intermediate shell with the inspected process.
+  return `exec ${argv.map(shellQuote).join(' ')}`;
+}
 export function metroEnvironment(environment){
   const allowed=new Set(['PATH','HOME','USER','LOGNAME','SHELL','LANG','LC_ALL','TMPDIR','TMP','TEMP','SYSTEMROOT','SystemRoot','WINDIR','COMSPEC','PATHEXT','GOOGLE_SERVICES_JSON']);
   const output={};
   for(const [key,value] of Object.entries(environment))if(allowed.has(key)||key.startsWith('EXPO_PUBLIC_'))output[key]=value;
   return {...output,CI:'1',NODE_ENV:'production',APP_VARIANT:'production',EAS_BUILD_PROFILE:'internal-release',EAS_BUILD_PLATFORM:'android',EXPO_NO_DOTENV:'1',EXPO_NO_TELEMETRY:'1',SENTRY_DISABLE_AUTO_UPLOAD:'true',NODE_DISABLE_COMPILE_CACHE:'1'};
 }
+const inspectorFailureCodes=new Set(['EXPORT_SYMLINK','INCOMPLETE_EXTERNAL_SOURCE_MAP','INVALID_ANDROID_EXPORT_METADATA','INVALID_ARGUMENTS','INVALID_AUDIT_COUNTS','INVALID_AUDIT_ENTRY','INVALID_AUDIT_LOCK_BINDING','INVALID_AUDIT_OR_LOCKFILE','INVALID_HERMES_DISASSEMBLY','INVALID_LEAF_ADVISORY','INVALID_OR_MISSING_JSON','MISSING_ANONYMOUS_AUTH_BINDING','MISSING_ARGUMENTS','MISSING_COMPOSED_BUNDLE_MAP','MISSING_EXTERNAL_SOURCE_MAP','MISSING_HERMES_DISASSEMBLY','NATIVE_RUNTIME_MISMATCH','NON_ANON_EMBEDDED_JWT','NOT_HERMES_BYTECODE','PRIVATE_CREDENTIAL_PATTERN','PRODUCTION_BINDING_MISMATCH','SAFE_DIRECTORY_NOT_EMPTY','SOURCE_COMMIT_NOT_REVIEWED','UNCLASSIFIED_EMBEDDED_JWT','UNSAFE_ASSET_TYPE','UNSAFE_COPY_PATH','UNSAFE_EXPORT_PATH','UNSAFE_OR_MISSING_EXPORT_FILE','UNSAFE_OUTPUT_DIRECTORY','UNSAFE_SUMMARY']);
+const isInspectorFailureCode=code=>typeof code==='string'&&code.length<=200&&code.split('+').every(part=>inspectorFailureCodes.has(part));
 export function scannerFailureCode(stderr){
-  for(const line of String(stderr).trim().split(/\r?\n/).reverse())try{const value=JSON.parse(line);if(value.status==='FAIL'&&typeof value.code==='string'&&/^[A-Z0-9_+]{1,200}$/.test(value.code))return value.code;}catch{/* Never surface raw scanner/process output. */}
+  for(const line of String(stderr).trim().split(/\r?\n/).reverse())try{const value=JSON.parse(line);if(value.status==='FAIL'&&isInspectorFailureCode(value.code))return value.code;}catch{/* Never surface raw scanner/process output. */}
   return null;
+}
+export function failureDiagnostic(run){
+  const spawnCodes=new Set(['ENOENT','EACCES','ETIMEDOUT','ENOBUFS','EPIPE']);
+  const result={exit:Number.isInteger(run.status)?String(run.status):'none',spawn:spawnCodes.has(run.error?.code)?run.error.code:'none'};
+  const text=String(run.stderr??'')+'\n'+String(run.stdout??'');
+  const fixed=[
+    ['fingerprint failed','FINGERPRINT_COMMAND_FAILED'],['Official fingerprint output was not valid JSON','FINGERPRINT_INVALID_JSON'],
+    ['Natural fingerprint does not match public57','NATURAL_RUNTIME_MISMATCH'],['hermes-export failed','HERMES_EXPORT_FAILED'],
+    ['Expo export metadata unavailable','EXPORT_METADATA_UNAVAILABLE'],['Android export bundle path is invalid','EXPORT_BUNDLE_PATH_INVALID'],
+    ['hermes-disassembly failed','HERMES_DISASSEMBLY_FAILED'],['inspection failed','INSPECTION_FAILED'],
+    ['unchanged-tracked-source failed','TRACKED_SOURCE_CHANGED'],['Scanner did not create a safe receipt','SAFE_RECEIPT_MISSING'],
+  ];
+  const match=fixed.find(([phrase])=>text.includes(phrase));
+  if(match)result.stage=match[1];
+  else if(/(?:not authorized|unauthorized|invalid (?:expo )?token|authentication failed)/i.test(text))result.stage='EAS_AUTHORIZATION_FAILED';
+  else if(/(?:unexpected argument|nonexistent flag|unknown (?:flag|command)|missing .*required argument)/i.test(text))result.stage='EAS_CLI_ARGUMENT_ERROR';
+  else if(/(?:command not found|not found|no such file or directory)/i.test(text))result.stage='EAS_CHILD_OR_FILE_NOT_FOUND';
+  const code=scannerFailureCode(text)??text.match(/inspection failed: ([A-Z0-9_+]{1,200}); private output was not published/)?.[1]??text.match(/inspection failed \[[^\]\r\n]{0,300}\binspection=([A-Z0-9_+]{1,200})(?:;|\])/)?.[1];
+  if(isInspectorFailureCode(code))result.inspection=code;
+  const stages=new Set([...fixed.map(([,code])=>code),'EAS_AUTHORIZATION_FAILED','EAS_CLI_ARGUMENT_ERROR','EAS_CHILD_OR_FILE_NOT_FOUND']);
+  const nested=text.match(/failed \[[^\]\r\n]{0,200}\bstage=([A-Z0-9_]{1,80})(?:;|\])/)?.[1];
+  if(stages.has(nested)&&nested!==result.stage)result.innerStage=nested;
+  return result;
 }
 export function execute(program,args,{cwd,environment,privateDir,name,allowed=[0],timeout=900_000,stream=false,maxBuffer=64*1024*1024}){
   let run;
@@ -32,7 +63,11 @@ export function execute(program,args,{cwd,environment,privateDir,name,allowed=[0
     fs.writeFileSync(path.join(privateDir,`${name}.stdout.private`),run.stdout??'',{mode:0o600});
     fs.writeFileSync(path.join(privateDir,`${name}.stderr.private`),run.stderr??'',{mode:0o600});
   }
-  if(run.error||!allowed.includes(run.status)){const code=name==='inspection'?scannerFailureCode(run.stderr):null;throw new Error(`${name} failed${code?`: ${code}`:''}; private output was not published`);}
+  if(run.error||!allowed.includes(run.status)){
+    const diagnostic=failureDiagnostic(run);
+    const details=Object.entries(diagnostic).map(([key,value])=>`${key}=${value}`).join('; ');
+    throw new Error(`${name} failed [${details}]; private output was not published`);
+  }
   return run.stdout??'';
 }
 export function parseArguments(argv){
@@ -49,7 +84,7 @@ export function main(argv){
   if(revision!==SOURCE)throw new Error('Export source does not match the reviewed finite bridge');
   if(mode==='production'){
     if(!process.env.EXPO_TOKEN)throw new Error('Existing Expo repository credential unavailable');
-    const command=[process.execPath,self,'inside-production',app,eas,privateDir,safeDir].map(shellQuote).join(' ');
+    const command=environmentCommand([process.execPath,self,'inside-production',app,eas,privateDir,safeDir]);
     execute(eas,['env:exec','production',command,'--non-interactive'],{cwd:app,environment:{...process.env,APP_VARIANT:'production',EAS_BUILD_PROFILE:'internal-release',EAS_BUILD_PLATFORM:'android'},privateDir,name:'official-env-exec'});
     if(!fs.existsSync(path.join(safeDir,'inspection-summary.json')))throw new Error('No scanned safe export receipt');
     console.log('Finite bridge export and inspection completed. Only scanned export artifacts are eligible for upload.');

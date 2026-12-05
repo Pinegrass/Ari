@@ -1,6 +1,6 @@
 # Cloud export tooling — 5 December 2026
 
-Root has prepared and reviewed codex/ari-legacy57-export-checks for a manual cloud inspection of immutable app a925381.37 helper guards PASS. The registered CI path is replaced only on this tooling branch; no default/master/tag or app release changes. See60-HANDOFF and docs/audits/2026-12-05/legacy57-cloud-export-only.md.
+Root has prepared and reviewed codex/ari-legacy57-export-checks for a manual cloud inspection of immutable app a925381.40 helper guards PASS. The registered CI path is replaced only on this tooling branch; no default/master/tag or app release changes. See60-HANDOFF and docs/audits/2026-12-05/legacy57-cloud-export-only.md.
 
 # Build57 finite compatibility bridge —5December2026
 

@@ -10,10 +10,13 @@ Read-only GitHub CLI checks used the active `dev-pinegrass` actor. Repository se
 - Official EAS CLI is pinned to **23.2.0** in runner-private storage. Application install uses the existing lockfile; no audit fix or override is introduced.
 - Expected Android runtime is the naturally generated **84cc28590bb0a1fffcf4a346d97bd40e18faac45**, via `fingerprint:generate --build-profile internal-release --platform android --json --non-interactive`. A mismatch fails; nothing forces/rewrites a runtime.
 - `env:exec production` is the official read path for existing EAS production environment values. `APP_VARIANT=production` and the existing internal-release profile are explicit.
+- Its shell command starts with literal `exec ` followed by individually quoted arguments. This preserves argument escaping through EAS23.2.0's outer-quote sanitizer, which otherwise strips quotes from the first and last argv tokens. A synthetic regression uses that exact sanitizer logic.
 
 ## Credential and output boundaries
 
 Both package installations and dependency audit run before, and without, `EXPO_TOKEN`. The token exists only on the official env/fingerprint/export inspection step. Before Metro/app export executes, its environment is reduced to OS/public client variables and required client-config path; Expo, Sentry/provider and GitHub credentials are omitted. Dotenv loading is disabled and Sentry automatic upload is disabled.
+
+Failures expose only numeric exit status, allowlisted spawn error codes and fixed inner-stage/scanner categories. Raw child stdout/stderr, exception messages, environment values, private paths, config and credentials are never surfaced. The first cloud run that reached this step (`47504047792`) failed with the deliberately generic outer error before this quoting correction; it did not produce or upload a safe export. Only another root-approved run can verify the corrected integration.
 
 The command is ordinary Android `expo export --source-maps external --max-workers 1`, with the default Hermes bytecode mode. No `--no-bytecode`, update, build, submit or channel command exists. The locked `hermes-compiler/hermesc/linux64-bin/hermesc` disassembles the actual output directly into private file descriptors, avoiding Node's buffered stdout size limit. The inspector checks bytecode, external Metro map contents, production client bindings, anon JWT metadata, private-secret patterns, export paths and natural runtime. Raw environment/config/fingerprint/audit/export/disassembly output stays in runner-private files and is never printed/uploaded. No provider call or customer data is needed.
 

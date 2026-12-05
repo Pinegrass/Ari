@@ -13,5 +13,5 @@ security_green: false
 pending: [exact_source_CI, Hermes_export, exact_native_canary, queued_record_account_switch_acceptance, explicit_publication_gate]
 continuity_schema_version: 1
 app_source_commit: a9253815778b47cc33cf986db9024c1d2c2c59e4
-export_guard_tests: 37
+export_guard_tests: 40
 workflow_path_tooling_only: .github/workflows/ci.yml
