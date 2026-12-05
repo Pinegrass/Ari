@@ -276,7 +276,7 @@ export default function LoginScreen({ navigation }: Props) {
           >
             <Text style={styles.footerText}>
               Don&apos;t have an account?{' '}
-              <Text style={styles.footerLink}>Sign up free</Text>
+              <Text style={styles.footerLink}>New account setup</Text>
             </Text>
           </TouchableOpacity>
         </ScrollView>

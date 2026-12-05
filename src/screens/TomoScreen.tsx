@@ -18,10 +18,9 @@ import { font } from '../theme/tokens';
 import { useColors } from '../context/ThemeContext';
 import type { Palette } from '../theme/palettes';
 import { useHaptics } from '../hooks/useHaptics';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import type { StackNavigationProp } from '@react-navigation/stack';
-import type { MainStackParamList, TabParamList } from '../navigation/navigationTypes';
-import { ApiError } from '../api/client';
+import { useRoute, type RouteProp } from '@react-navigation/native';
+import type { TabParamList } from '../navigation/navigationTypes';
+import LegacyUpgradeNotice from '../components/LegacyUpgradeNotice';
 import { track } from '../lib/analytics';
 
 const QUICK_PROMPTS = [
@@ -90,13 +89,12 @@ const makeTyping = (c: Palette) => StyleSheet.create({
 });
 
 export default function TomoScreen() {
-  const { chatHistory, tomoLoading, askTomo, clearChat } = useData();
+  const { chatHistory, tomoLoading, clearChat } = useData();
   const haptics = useHaptics();
   const c = useColors();
   const styles = useMemo(() => makeStyles(c), [c]);
   const listRef = useRef<FlatList>(null);
   const [input, setInput] = useState('');
-  const navigation = useNavigation<StackNavigationProp<MainStackParamList>>();
   const route = useRoute<RouteProp<TabParamList, 'Tomo'>>();
   const lastNudgeId = useRef<string | null>(null);
   const pendingNudge = useRef<{
@@ -133,34 +131,9 @@ export default function TomoScreen() {
 
   useEffect(scrollToBottom, [chatHistory, tomoLoading]);
 
-  const handleSend = async (msg?: string) => {
-    const text = (msg ?? input).trim();
-    if (!text || tomoLoading) return;
-    setInput('');
-    haptics.light();
-    try {
-      // Free users get a small daily quota, enforced server-side. The paywall
-      // shows only when the server says today's free messages are used up.
-      const answered = await askTomo(text);
-      if (answered && pendingNudge.current) {
-        track('nudge_action_completed', {
-          nudge_id: pendingNudge.current.id,
-          trigger: pendingNudge.current.trigger,
-          experiment_variant: pendingNudge.current.experimentVariant,
-          action: 'tomo_message_answered',
-        });
-        pendingNudge.current = null;
-      }
-    } catch (err) {
-      if (
-        err instanceof ApiError &&
-        (err.body as { code?: string } | undefined)?.code === 'tomo_free_limit_reached'
-      ) {
-        haptics.warning();
-        track('paywall_viewed', { source_screen: 'tomo_limit' });
-        navigation.navigate('Paywall', { source: 'tomo_limit' });
-      }
-    }
+  const handleSend = (msg?: string) => {
+    // Do not clear the unsent draft or optimistically append a chat message.
+    if(msg!==undefined)setInput(msg);
   };
 
   return (
@@ -189,6 +162,7 @@ export default function TomoScreen() {
           </TouchableOpacity>
         </View>
 
+        <LegacyUpgradeNotice feature="ai"/>
         {/* Chat List */}
         <FlatList
           ref={listRef}
@@ -237,8 +211,8 @@ export default function TomoScreen() {
           />
           <TouchableOpacity
             onPress={() => handleSend()}
-            disabled={!input.trim() || tomoLoading}
-            style={[styles.sendBtn, (!input.trim() || tomoLoading) && styles.sendBtnDisabled]}
+            disabled
+            style={[styles.sendBtn, styles.sendBtnDisabled]}
             activeOpacity={0.75}
             accessibilityRole="button"
             accessibilityLabel="Send message"

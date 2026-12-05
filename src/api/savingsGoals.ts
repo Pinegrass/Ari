@@ -1,3 +1,4 @@
+import {LegacyUpgradeRequiredError} from '../lib/legacyUpgrade';
 import { apiRequest } from './client';
 import type { SavingsGoal } from '../types';
 
@@ -16,17 +17,13 @@ export const createSavingsGoal = (data: {
   body: JSON.stringify(data),
 });
 
-export const updateSavingsGoal = (id: string, data: Partial<SavingsGoal>) =>
-  apiRequest<SavingsGoal>(`/savings-goals/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(data),
-  });
+export const updateSavingsGoal = (id: string, data: Partial<SavingsGoal>):Promise<SavingsGoal> => {
+  if(Object.prototype.hasOwnProperty.call(data,'currentAmount'))return Promise.reject(new LegacyUpgradeRequiredError('goals'));
+  return apiRequest<SavingsGoal>(`/savings-goals/${id}`, {method:'PUT',body:JSON.stringify(data)});
+};
 
-export const contributeToGoal = (id: string, amount: number) =>
-  apiRequest<SavingsGoal>(`/savings-goals/${id}/contribute`, {
-    method: 'POST',
-    body: JSON.stringify({ amount }),
-  });
+export const contributeToGoal = (_id: string, _amount: number):Promise<SavingsGoal> =>
+  Promise.reject(new LegacyUpgradeRequiredError('goals'));
 
 export const deleteSavingsGoal = (id: string) =>
   apiRequest<{ message: string }>(`/savings-goals/${id}`, {

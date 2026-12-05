@@ -22,3 +22,6 @@ Reason: Current web/backend code and handoff commits.
 Consequences: Never trust client-only payment success.
 
 Do not revisit unless: billing migration includes webhook and entitlement transitions.
+
+##5December2026: finite public57 bridge
+Use exact4b native/dependency/config inputs; no receipt/AI-permission emulation or ledger/auth rewrite. Unsupported legacy calls fail before network and explain upgrade; missing historical goal denomination is not guessed. Natural runtime proof is necessary but not a security or delivery approval. See latest handoff; no public OTA published.

@@ -83,7 +83,7 @@ export default function PrivacyPolicyScreen({ onBack }: Props) {
             We retain your data for as long as your account is active. You may delete your account at any time from Settings → Delete Account. Account deletion permanently removes your personal data, transaction history, budgets, and associated records within 30 days. Some anonymised aggregate data may be retained for legal compliance.
           </Text>
           <Text style={styles.body}>
-            To request data export or deletion, contact us at privacy@pinegrass.in.
+            To request data export or deletion, contact us at support@pinegrass.in.
           </Text>
 
           <Text style={styles.sectionTitle}>7. Your Rights (DPDPA)</Text>
@@ -104,8 +104,8 @@ export default function PrivacyPolicyScreen({ onBack }: Props) {
           <Text style={styles.sectionTitle}>9. Contact Us</Text>
           <Text style={styles.body}>
             Pinegrass Technologies Pvt. Ltd.{'\n'}
-            Email: privacy@pinegrass.in{'\n'}
-            Grievance Officer: privacy@pinegrass.in{'\n'}
+            Email: support@pinegrass.in{'\n'}
+            Grievance Officer: support@pinegrass.in{'\n'}
             Response time: within 30 days
           </Text>
         </AnimatedEntry>

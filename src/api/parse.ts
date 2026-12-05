@@ -1,5 +1,4 @@
-import { apiRequest } from './client';
-import { scrubPII } from '../utils/piiFilter';
+import {LegacyUpgradeRequiredError} from '../lib/legacyUpgrade';
 import type { Category, TransactionType } from '../types';
 
 export interface AiParseResult {
@@ -24,8 +23,5 @@ export interface AiParseResult {
  *   - 400 / 503 from backend (throws)
  *   - confidence < 0.70 → show the confirmation modal before saving
  */
-export const parseExpenseAI = (text: string) =>
-  apiRequest<AiParseResult>('/parse/expense', {
-    method: 'POST',
-    body: JSON.stringify({ text: scrubPII(text) }),
-  });
+export const parseExpenseAI = (_text: string):Promise<AiParseResult> =>
+  Promise.reject(new LegacyUpgradeRequiredError('ai'));

@@ -1,14 +1,14 @@
 project: Ari
-updated_at: 2026-09-05
-active_branch: master
-head_commit: ac641b622586
-last_verified_commit: ac641b622586
-active_task: external cross-repository release verification
-development_stage: release_candidate
-release_status: local_gates_verified_external_release_unverified
-last_full_audit: 2026-09-04
-last_handoff: 2026-09-05
-verification: {lint: passed, typecheck: passed, tests: passed, build: passed}
-known_blockers: [Apple Railway Razorpay and deployment access]
-important_paths: [src, supabase, backend, aritomo-web, docs]
+updated_at: 2026-12-05
+active_branch: codex/ari-v57-upgrade-bridge
+base_commit: 4b4ae8e0a5139e3cfb3b61d80d9e4124f6cdb15c
+active_task: ARI-PUBLIC57-FINITE-BRIDGE
+source_state: reviewed_committed_for_CI_unpublished
+release_status: unpublished_no_native_build_or_channel_change
+verification: {focused_cases: 39, suites: 5, types: pass, scoped_lint: pass}
+android_runtime_natural: 84cc28590bb0a1fffcf4a346d97bd40e18faac45
+runtime_override: false
+retained_dependency_advisories: {moderate: 37, high: 17, critical: 2}
+security_green: false
+pending: [exact_source_CI, Hermes_export, exact_native_canary, queued_record_account_switch_acceptance, explicit_publication_gate]
 continuity_schema_version: 1

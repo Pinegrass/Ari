@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { useBiometric } from '../hooks/useBiometric';
 import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
+import LegacySetupScreen from '../screens/LegacySetupScreen';
+import {requiresLegacySetup} from '../lib/legacyUpgrade';
 import OnboardingScreen from '../screens/OnboardingScreen';
 import Icon from '../components/ui/Icon';
 import { color, font } from '../theme/tokens';
@@ -93,6 +95,8 @@ export default function RootNavigator() {
   if (user && !isAuthenticated) {
     return <BiometricLockScreen onRetry={authenticate} />;
   }
+
+  if(user&&requiresLegacySetup(user))return <LegacySetupScreen key={user.id} owner={user.id}/>;
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, animationEnabled: false }}>

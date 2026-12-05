@@ -27,7 +27,8 @@ import type { Palette } from '../theme/palettes';
 import { getCategoryDef } from '../constants/categories';
 import { autoDetectCategory } from '../utils/autoDetectCategory';
 import { parseMerchant } from '../utils/merchantParser';
-import { parseExpenseAI, type AiParseResult } from '../api/parse';
+import type { AiParseResult } from '../api/parse';
+import LegacyUpgradeNotice from '../components/LegacyUpgradeNotice';
 import ConfidenceConfirmSheet from '../components/ConfidenceConfirmSheet';
 import { todayISO, toLocalISODate, formatSectionDate } from '../utils/dateHelpers';
 import { useHaptics } from '../hooks/useHaptics';
@@ -108,8 +109,6 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   const [pendingAi, setPendingAi] = useState<AiParseResult | null>(null);
   const [aiConfirmVisible, setAiConfirmVisible] = useState(false);
   const [entryType, setEntryType] = useState<'manual' | 'voice'>('manual');
-  const aiDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latestTextRef = useRef('');
 
   const caretOpacity = useRef(new Animated.Value(1)).current;
   const toastY = useRef(new Animated.Value(20)).current;
@@ -125,12 +124,6 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
     loop.start();
     return () => loop.stop();
   }, [caretOpacity]);
-
-  useEffect(() => {
-    return () => {
-      if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
-    };
-  }, []);
 
   // Onboarding carry-over: the amount the user punched into the onboarding demo
   // keypad becomes their genuine first saved expense (key set in
@@ -174,7 +167,6 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   const handleDescriptionChange = useCallback(
     (text: string) => {
       setDescription(text);
-      latestTextRef.current = text;
 
       const merchant = parseMerchant(text);
       if (merchant) {
@@ -184,7 +176,6 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
         setParseSource(merchant.source);
         setConfidence(merchant.confidence);
         setRawInput(undefined);
-        if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
         return;
       }
 
@@ -196,28 +187,13 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
         setParseSource('local');
         setConfidence(1.0);
         setRawInput(undefined);
-        if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
         return;
       }
 
-      if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
-      if (text.trim().length < 4) return;
-      aiDebounceRef.current = setTimeout(async () => {
-        if (latestTextRef.current !== text) return;
-        try {
-          const r = await parseExpenseAI(text);
-          if (latestTextRef.current !== text) return;
-          if (r.confidence >= 0.7) applyAiResult(r);
-          else {
-            setPendingAi(r);
-            setAiConfirmVisible(true);
-          }
-        } catch {
-          /* opportunistic — user can still save */
-        }
-      }, 600);
+      // Legacy bridge: retain manual/local parsing; never share typed text automatically.
+
     },
-    [type, applyAiResult]
+    [type]
   );
 
   // Voice input streams into the description (D1 differentiator).
@@ -364,6 +340,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
         <View style={{ width: 38 }} />
       </View>
 
+      <LegacyUpgradeNotice feature="ai"/>
       {/* Spent / Received toggle */}
       <View style={styles.toggle}>
         <TouchableOpacity

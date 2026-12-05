@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Modal, TextInput,
-  RefreshControl, KeyboardAvoidingView, Platform, Alert, StyleSheet,
+  RefreshControl, KeyboardAvoidingView, Platform, StyleSheet,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ScreenShell from '../../components/ScreenShell';
@@ -18,7 +18,9 @@ import { color, font } from '../../theme/tokens';
 import { usePrivacy } from '../../context/PrivacyContext';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useLocale } from '../../hooks/useLocale';
-import { parseAmountInput } from '../../utils/locale';
+import { parseAmountInput,formatCurrency as formatGoalAmount } from '../../utils/locale';
+import LegacyUpgradeNotice from '../../components/LegacyUpgradeNotice';
+import {legacyGoalCurrencyKnown} from '../../lib/legacyUpgrade';
 import * as goalsApi from '../../api/savingsGoals';
 import type { SavingsGoal } from '../../types';
 
@@ -37,8 +39,9 @@ export default function SavingsGoalsScreen() {
   const navigation = useNavigation();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
-  const { formatAmount } = usePrivacy();
+  const { isPrivate } = usePrivacy();
   const { locale } = useLocale();
+  const formatAmount=(amount:number)=>isPrivate?'••••':formatGoalAmount(amount,locale);
 
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,11 +58,6 @@ export default function SavingsGoalsScreen() {
   const [selectedIcon, setSelectedIcon] = useState(0);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
-
-  // Contribute modal
-  const [contributeGoal, setContributeGoal] = useState<SavingsGoal | null>(null);
-  const [contributeAmount, setContributeAmount] = useState('');
-  const [contributing, setContributing] = useState(false);
 
   // Delete
   const [deleteTarget, setDeleteTarget] = useState<SavingsGoal | null>(null);
@@ -91,8 +89,9 @@ export default function SavingsGoalsScreen() {
   // Summary
   const activeGoals = goals.filter(g => !g.isCompleted);
   const completedGoals = goals.filter(g => g.isCompleted);
-  const totalSaved = goals.reduce((s, g) => s + g.currentAmount, 0);
-  const totalTarget = goals.reduce((s, g) => s + g.targetAmount, 0);
+  const knownGoals=goals.filter(goal=>legacyGoalCurrencyKnown(goal,locale.currency));
+  const totalSaved = knownGoals.reduce((s, g) => s + g.currentAmount, 0);
+  const totalTarget = knownGoals.reduce((s, g) => s + g.targetAmount, 0);
   const overallPct = totalTarget > 0 ? Math.round((totalSaved / totalTarget) * 100) : 0;
 
   // --- Add/Edit ---
@@ -107,6 +106,7 @@ export default function SavingsGoalsScreen() {
   };
 
   const openEdit = (goal: SavingsGoal) => {
+    if(!legacyGoalCurrencyKnown(goal,locale.currency))return;
     setEditGoal(goal);
     setGoalName(goal.name);
     setTargetAmount(String(goal.targetAmount));
@@ -154,34 +154,6 @@ export default function SavingsGoalsScreen() {
     }
   };
 
-  // --- Contribute ---
-  const openContribute = (goal: SavingsGoal) => {
-    setContributeGoal(goal);
-    setContributeAmount('');
-    haptics.light();
-  };
-
-  const handleContribute = async () => {
-    if (!contributeGoal) return;
-    const amt = parseAmountInput(contributeAmount, locale);
-    if (amt === null) return;
-
-    setContributing(true);
-    try {
-      const updated = await goalsApi.contributeToGoal(contributeGoal.id, amt);
-      setGoals(prev => prev.map(g => g.id === updated.id ? updated : g));
-      haptics.success();
-      if (updated.isCompleted) {
-        Alert.alert('Goal Achieved!', `Congratulations! You've reached your "${updated.name}" goal!`);
-      }
-      setContributeGoal(null);
-    } catch {
-      haptics.error();
-    } finally {
-      setContributing(false);
-    }
-  };
-
   // --- Delete ---
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -198,7 +170,6 @@ export default function SavingsGoalsScreen() {
     }
   };
 
-  const quickAmounts = [1000, 2000, 5000, 10000];
 
   return (
     <ScreenShell edges={['top']}>
@@ -226,8 +197,10 @@ export default function SavingsGoalsScreen() {
       >
         {loading ? <LoadingSpinner /> : (
           <>
+            <LegacyUpgradeNotice feature="goals"/>
+            {knownGoals.length!==goals.length&&<Text style={styles.goalMeta}>Some goal currencies need confirmation in newer Ari. Their amounts are hidden.</Text>}
             {/* Summary Card */}
-            {goals.length > 0 && (
+            {goals.length > 0 && knownGoals.length===goals.length && (
               <AnimatedEntry delay={0}>
                 <View style={styles.summaryCard}>
                   <View style={styles.summaryRow}>
@@ -276,7 +249,6 @@ export default function SavingsGoalsScreen() {
                   <AnimatedEntry key={goal.id} delay={80 + i * 60}>
                     <GoalCard
                       goal={goal}
-                      onContribute={() => openContribute(goal)}
                       onEdit={() => openEdit(goal)}
                       onDelete={() => { haptics.warning(); setDeleteTarget(goal); }}
                     />
@@ -291,7 +263,6 @@ export default function SavingsGoalsScreen() {
                       <AnimatedEntry key={goal.id} delay={80 + (activeGoals.length + i) * 60}>
                         <GoalCard
                           goal={goal}
-                          onContribute={() => {}}
                           onEdit={() => {}}
                           onDelete={() => { haptics.warning(); setDeleteTarget(goal); }}
                           completed
@@ -372,55 +343,6 @@ export default function SavingsGoalsScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* Contribute Modal */}
-      <Modal visible={!!contributeGoal} transparent animationType="slide" onRequestClose={() => setContributeGoal(null)}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <TouchableOpacity style={styles.modalOverlay} onPress={() => setContributeGoal(null)} activeOpacity={1} />
-          <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, 24) }]}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Add to &quot;{contributeGoal?.name}&quot;</Text>
-            {contributeGoal && (
-              <Text style={styles.contributeStatus}>
-                {formatAmount(contributeGoal.currentAmount)} of {formatAmount(contributeGoal.targetAmount)} saved
-              </Text>
-            )}
-
-            <View style={[styles.amountRow, { marginTop: 16 }]}>
-              <Text style={styles.rupee}>{locale.symbol}</Text>
-              <TextInput
-                style={styles.amountInput}
-                value={contributeAmount}
-                onChangeText={setContributeAmount}
-                placeholder="1,000"
-                placeholderTextColor={color.inkFaint}
-                keyboardType={locale.usesDecimalAmounts ? 'decimal-pad' : 'numeric'}
-                selectionColor={color.forest}
-                autoFocus
-              />
-            </View>
-
-            {/* Quick amount buttons */}
-            <View style={styles.quickAmounts}>
-              {quickAmounts.map(amt => (
-                <TouchableOpacity
-                  key={amt}
-                  style={[styles.quickBtn, contributeAmount === String(amt) && styles.quickBtnActive]}
-                  onPress={() => setContributeAmount(String(amt))}
-                >
-                  <Text style={[styles.quickBtnText, contributeAmount === String(amt) && styles.quickBtnTextActive]}>
-                    {formatAmount(amt)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Button onPress={handleContribute} loading={contributing} fullWidth style={{ marginTop: 20 }}>
-              Add Savings
-            </Button>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
       {/* Delete Confirmation */}
       <DeleteConfirmSheet
         visible={!!deleteTarget}
@@ -438,15 +360,16 @@ export default function SavingsGoalsScreen() {
 // GoalCard Component
 // ---------------------------------------------------------------------------
 function GoalCard({
-  goal, onContribute, onEdit, onDelete, completed = false,
+  goal, onEdit, onDelete, completed = false,
 }: {
   goal: SavingsGoal;
-  onContribute: () => void;
   onEdit: () => void;
   onDelete: () => void;
   completed?: boolean;
 }) {
-  const { formatAmount } = usePrivacy();
+  const {isPrivate}=usePrivacy();const {locale}=useLocale();
+  const known=legacyGoalCurrencyKnown(goal,locale.currency);
+  const formatAmount=(amount:number)=>isPrivate?'••••':formatGoalAmount(amount,locale);
   const progressColor = completed
     ? color.forest
     : goal.percentage >= 75 ? color.forest
@@ -477,7 +400,7 @@ function GoalCard({
         </View>
         {!completed && (
           <View style={styles.goalActions}>
-            <TouchableOpacity onPress={onEdit} style={styles.goalActionBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <TouchableOpacity disabled={!known} accessibilityLabel="Edit goal" onPress={onEdit} style={styles.goalActionBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <Icon name="edit" size={16} color={color.inkFaint} />
             </TouchableOpacity>
             <TouchableOpacity onPress={onDelete} style={styles.goalActionBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
@@ -488,33 +411,35 @@ function GoalCard({
       </View>
 
       {/* Amount display */}
-      <View style={styles.goalAmountRow}>
+      {known?<View style={styles.goalAmountRow}>
         <Text style={styles.goalCurrentAmt}>{formatAmount(goal.currentAmount)}</Text>
         <Text style={styles.goalTargetAmt}> / {formatAmount(goal.targetAmount)}</Text>
         <Text style={[styles.goalPct, { color: progressColor }]}>{goal.percentage}%</Text>
       </View>
 
+      :<Text style={styles.goalMeta}>Currency not confirmed · update needed</Text>}
       {/* Progress bar */}
-      <View style={styles.progressBg}>
+      {known&&<View style={styles.progressBg}>
         <View style={[styles.progressFill, { width: `${Math.min(goal.percentage, 100)}%`, backgroundColor: progressColor }]} />
       </View>
 
+      }
       {/* Bottom row: monthly needed + contribute */}
       {!completed && (
         <View style={styles.goalBottomRow}>
           <View>
-            {goal.monthlyRequired > 0 && (
+            {known&&goal.monthlyRequired > 0 && (
               <Text style={styles.goalMonthly}>
                 {formatAmount(goal.monthlyRequired)}/mo needed
               </Text>
             )}
-            {goal.remainingAmount > 0 && (
+            {known&&goal.remainingAmount > 0 && (
               <Text style={styles.goalRemaining}>{formatAmount(goal.remainingAmount)} to go</Text>
             )}
           </View>
-          <TouchableOpacity style={styles.contributeBtn} onPress={onContribute} activeOpacity={0.8}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add savings requires newer Ari" disabled style={styles.contributeBtn} activeOpacity={0.8}>
             <Icon name="plus" size={14} color={color.cream} />
-            <Text style={styles.contributeBtnText}>Add</Text>
+            <Text style={styles.contributeBtnText}>Update needed</Text>
           </TouchableOpacity>
         </View>
       )}
