@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {inspectExport,REVIEWED_SOURCE,EXPECTED_RUNTIME} from '../inspect-legacy57-export.mjs';
 const roots=[];
 afterEach(()=>{for(const root of roots.splice(0))fs.rmSync(root,{recursive:true,force:true});});
@@ -59,6 +60,6 @@ test('requires each audited installed path to resolve to its locked package vers
 test('rejects backslash paths rather than creating traversal-prone cross-platform artifacts',()=>{const f=fixture();f.metadata.fileMetadata.android.assets[0].path='assets'+String.fromCharCode(92)+'font';f.put('private-export/metadata.json',f.metadata);rejected(f,'UNSAFE_EXPORT_PATH');});
 test('rejects Windows absolute metadata paths on every host platform',()=>{const f=fixture();f.metadata.fileMetadata.android.bundle='C:/private/secret.hbc';f.put('private-export/metadata.json',f.metadata);rejected(f,'UNSAFE_EXPORT_PATH');});
 test('CLI surfaces only an allowlisted failure code, never a private path or secret',()=>{
- const f=fixture();const args=['scripts/inspect-legacy57-export.mjs','--export-dir',f.exp,'--disassembly',f.options.disassembly,'--fingerprint',f.options.fingerprint,'--audit',path.join(f.root,'DO_NOT_ECHO_PRIVATE_KEY.json'),'--lockfile',f.options.lockfile,'--source-commit',REVIEWED_SOURCE,'--safe-dir',f.options.safeDir];
- const result=spawnSync(process.execPath,args,{encoding:'utf8'});assert.equal(result.status,1);assert.equal(result.stdout,'');assert.deepEqual(JSON.parse(result.stderr),{status:'FAIL',code:'INVALID_OR_MISSING_JSON'});assert.equal(result.stderr.includes(f.root),false);assert.equal(fs.existsSync(f.options.safeDir),false);
+ const f=fixture();const args=[fileURLToPath(new URL('../inspect-legacy57-export.mjs',import.meta.url)),'--export-dir',f.exp,'--disassembly',f.options.disassembly,'--fingerprint',f.options.fingerprint,'--audit',path.join(f.root,'DO_NOT_ECHO_PRIVATE_KEY.json'),'--lockfile',f.options.lockfile,'--source-commit',REVIEWED_SOURCE,'--safe-dir',f.options.safeDir];
+ const result=spawnSync(process.execPath,args,{cwd:f.root,encoding:'utf8'});assert.equal(result.status,1);assert.equal(result.stdout,'');assert.deepEqual(JSON.parse(result.stderr),{status:'FAIL',code:'INVALID_OR_MISSING_JSON'});assert.equal(result.stderr.includes(f.root),false);assert.equal(fs.existsSync(f.options.safeDir),false);
 });
