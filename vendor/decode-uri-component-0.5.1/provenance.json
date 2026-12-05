@@ -1,0 +1,20 @@
+{
+  "package": "decode-uri-component",
+  "upstreamVersion": "0.5.1",
+  "advisory": "https://github.com/advisories/GHSA-qr28-fpjm-wq7f",
+  "upstreamTarball": "https://registry.npmjs.org/decode-uri-component/-/decode-uri-component-0.5.1.tgz",
+  "upstreamTarballIntegrity": "sha512-vWHQkXgg2cE3BB4rR0c+PYw9BCQzLoNIRMI7AunIkZst74tw/vpPp7VLoYtsR/cy1f55g3XDWUslfeCZjiZJyA==",
+  "upstreamIndexSha256": "6a86ac891edf15c5efa0841ebb31935e3669d58b98318b57d7b08a4530317cb0",
+  "licenseSha256": "ed7a9a0f74e43951b2520efe1a4349cb9ed5f3dff0b0f268e2e51a4d38df7ea4",
+  "patchedIndexSha256": "c9b602f467672f91b22b6a297031067889f119ac7096c25cce25e283ad777ba6",
+  "installedVersion": "0.2.2",
+  "installedOriginalIndexSha256": "3b8ba0a765e1089d11bba9a919d0d8789ecd9a6833ea078d8d9114e1db093863",
+  "installedLockIntegrity": "sha512-FqUYQ+8o158GyGTrMFJms9qh3CqTKvAqgqsTnkLI8sKu0028orqBhxNMFkFen0zGyg6epACD32pjVk58ngIErQ==",
+  "changes": [
+    "ESM default export converted to the existing CommonJS function export",
+    "Legacy plus-to-space normalization before decoding",
+    "Full MIT notice and source attribution added"
+  ],
+  "runtimeVersionOverride": false,
+  "packageVersionRelabeled": false
+}
