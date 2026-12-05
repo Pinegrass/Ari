@@ -1,64 +1,95 @@
-name: CI
+name: Legacy57 export inspection only
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, master]
-  pull_request:
-    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy57-export-inspection
+  cancel-in-progress: false
 
 jobs:
-  typecheck:
-    name: TypeScript Check
-    runs-on: ubuntu-latest
+  inspect:
+    if: github.repository == 'Pinegrass/Ari' && github.actor == 'dev-pinegrass'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      NODE_DISABLE_COMPILE_CACHE: '1'
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Check out inspection code at this workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version: 20
-          cache: npm
-      - run: npm ci --legacy-peer-deps
-      - run: npx tsc --noEmit --skipLibCheck
+          ref: ${{ github.sha }}
+          path: inspection
+          persist-credentials: false
 
-  test:
-    name: Unit Tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Check out the exact reviewed finite bridge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version: 20
-          cache: npm
-      - run: npm ci --legacy-peer-deps
-      - run: npx jest --ci --coverage --reporters=default
-      - name: Upload coverage
+          ref: a9253815778b47cc33cf986db9024c1d2c2c59e4
+          path: app
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+
+      - name: Prepare isolated runner paths and test inspection guards without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          base="$RUNNER_TEMP/ari-legacy57-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$base/private" "$base/safe" "$base/npm-cache" "$base/tmp" "$base/eas-cli"
+          echo "LEGACY57_BASE=$base" >> "$GITHUB_ENV"
+          echo "npm_config_cache=$base/npm-cache" >> "$GITHUB_ENV"
+          echo "TMPDIR=$base/tmp" >> "$GITHUB_ENV"
+          export TMPDIR="$base/tmp"
+          node --test inspection/scripts/__tests__/legacy57-export-runner.test.mjs inspection/scripts/__tests__/inspect-legacy57-export.test.mjs
+
+      - name: Install locked application and pinned EAS CLI without Expo credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${EXPO_TOKEN:-}"
+          npm ci --legacy-peer-deps --no-audit --no-fund --prefix app > "$LEGACY57_BASE/private/npm-ci.stdout.private" 2> "$LEGACY57_BASE/private/npm-ci.stderr.private"
+          npm install --prefix "$LEGACY57_BASE/eas-cli" --no-audit --no-fund eas-cli@23.2.0 > "$LEGACY57_BASE/private/eas-install.stdout.private" 2> "$LEGACY57_BASE/private/eas-install.stderr.private"
+          node -e 'const fs=require("node:fs");const p=process.env.LEGACY57_BASE+"/eas-cli/node_modules/eas-cli/package.json";if(JSON.parse(fs.readFileSync(p)).version!=="23.2.0")process.exit(1)'
+
+      - name: Record actual dependency audit without credentials or automatic fixes
+        shell: bash
+        run: |
+          set +e
+          (cd app && npm audit --json) > "$LEGACY57_BASE/private/npm-audit.json" 2> "$LEGACY57_BASE/private/npm-audit.stderr.private"
+          code=$?
+          set -e
+          test "$code" -le 1
+          node -e 'const fs=require("node:fs");const a=JSON.parse(fs.readFileSync(process.env.LEGACY57_BASE+"/private/npm-audit.json"));if(a.error||!a.vulnerabilities||!a.metadata?.vulnerabilities)process.exit(1)'
+
+      - name: Read production EAS environment and generate a natural-runtime Hermes export only
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node inspection/scripts/run-legacy57-export.mjs production "$GITHUB_WORKSPACE/app" "$LEGACY57_BASE/eas-cli/node_modules/.bin/eas" "$LEGACY57_BASE/private" "$LEGACY57_BASE/safe"
+
+      - name: Upload scanned export and sanitized security-review receipt only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: legacy57-export-inspection-${{ github.run_id }}
+          path: ${{ env.LEGACY57_BASE }}/safe/
+          if-no-files-found: error
+          include-hidden-files: false
+          retention-days: 3
+
+      - name: Remove runner-private environment, fingerprint and export logs
         if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage-report
-          path: coverage/
-          retention-days: 7
-
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci --legacy-peer-deps
-      - run: npx expo lint
-
-  security-audit:
-    name: Dependency Audit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci --legacy-peer-deps
-      - run: npx --yes better-npm-audit audit --level high
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${LEGACY57_BASE:-}" in "$RUNNER_TEMP"/ari-legacy57-*) rm -rf -- "$LEGACY57_BASE" ;; '') ;; *) exit 1 ;; esac

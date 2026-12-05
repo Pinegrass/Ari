@@ -1,3 +1,7 @@
+# Cloud export tooling — 5 December 2026
+
+Root has prepared and reviewed codex/ari-legacy57-export-checks for a manual cloud inspection of immutable app a925381.37 helper guards PASS. The registered CI path is replaced only on this tooling branch; no default/master/tag or app release changes. See60-HANDOFF and docs/audits/2026-12-05/legacy57-cloud-export-only.md.
+
 # Build57 finite compatibility bridge —5December2026
 
 Owner authorized reuse of this existing D-drive checkout. New branch codex/ari-v57-upgrade-bridge starts at exact public57 source4b4ae8e0a5139e3cfb3b61d80d9e4124f6cdb15c. Preserved dfdaec1 and b46c1d2 branches/worktrees were not reset or edited. Root reviewed and commits the finite candidate for CI; no native build/update/channel publication.
