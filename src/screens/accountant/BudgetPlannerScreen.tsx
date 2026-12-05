@@ -1,5 +1,8 @@
+import {assertReportCurrency,assertMoneyValues,type ReportMoneyMetadata} from '../../utils/reportMoney';
+import {decimalSeparator} from '../../utils/moneyUnits';
+import {getCurrentMonth} from '../../utils/dateHelpers';
 import {useLanguage as useCopyLanguage} from '../../i18n/LanguageContext';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Modal, TextInput,
   RefreshControl, KeyboardAvoidingView, Platform, StyleSheet, Alert,
@@ -26,7 +29,7 @@ import { effectiveProgress, hasRollover } from '../../utils/budgetRollover';
 import type { Budget, OverallBudget } from '../../types';
 
 export default function BudgetPlannerScreen() {
- const {phrase:localizeCopy, language}=useCopyLanguage();
+ const {phrase:localizeCopy}=useCopyLanguage();
   const navigation = useNavigation();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
@@ -34,7 +37,8 @@ export default function BudgetPlannerScreen() {
   const { locale } = useLocale();
   const { formatAmount } = usePrivacy();
 
-  const [month, setMonth] = useState(getCurrentMonth());
+  const request=useRef(0);
+  const [month, setMonth] = useState(getCurrentMonth(locale.timezone));
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [overallBudget, setOverallBudget] = useState<OverallBudget | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -60,25 +64,31 @@ export default function BudgetPlannerScreen() {
   const [deleting, setDeleting] = useState(false);
 
   const fetchBudgets = useCallback(async () => {
+    const id=++request.current;
     setLoadError(false);
     try {
       const [data, overall] = await Promise.all([
         budgetApi.getBudgets(month),
         budgetApi.getOverallBudget(month),
       ]);
+      if(id!==request.current)return;
+      data.forEach(row=>{assertReportCurrency(row as Budget & ReportMoneyMetadata,locale.currency);assertMoneyValues([row.limit,row.spent,row.remaining,...(row.available!==undefined?[row.available]:[])],locale.currency);});
+      assertReportCurrency(overall as OverallBudget & ReportMoneyMetadata,locale.currency);
+      assertMoneyValues([overall.spent,...(overall.limit!==null?[overall.limit]:[])],locale.currency);
       setBudgets(data);
       setOverallBudget(overall);
     } catch {
-      setLoadError(true);
+      if(id===request.current){setBudgets([]);setOverallBudget(null);setLoadError(true);}
     } finally {
-      setLoading(false);
+      if(id===request.current)setLoading(false);
     }
-  }, [month]);
+  }, [month,locale.currency]);
 
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
-      fetchBudgets();
+      void fetchBudgets();
+      return()=>{request.current++;};
     }, [fetchBudgets])
   );
 
@@ -99,8 +109,8 @@ export default function BudgetPlannerScreen() {
     setMonth(`${newY}-${String(newM).padStart(2, '0')}`);
   };
 
-  const monthLabel = formatMonthLabel(month, language);
-  const isCurrentMonth = month === getCurrentMonth();
+  const monthLabel = formatMonthLabel(month, locale.localeTag);
+  const isCurrentMonth = month === getCurrentMonth(locale.timezone);
 
   // Summary — progress is measured against the rollover-adjusted available
   // amounts (available = limit + carry from last month).
@@ -118,7 +128,7 @@ export default function BudgetPlannerScreen() {
     : null;
 
   const openOverallEdit = () => {
-    setOverallLimit(overallBudget?.limit != null ? String(overallBudget.limit) : '');
+    setOverallLimit(overallBudget?.limit != null ? String(overallBudget.limit).replace('.',decimalSeparator(locale.localeTag)) : '');
     setOverallError('');
     setShowOverallModal(true);
   };
@@ -133,6 +143,8 @@ export default function BudgetPlannerScreen() {
     setSavingOverall(true);
     try {
       const saved = await saveOverallBudget({ month, limit: amount });
+      assertReportCurrency(saved as OverallBudget & ReportMoneyMetadata,locale.currency);
+      assertMoneyValues([saved.spent,...(saved.limit!==null?[saved.limit]:[])],locale.currency);
       setOverallBudget(saved);
       haptics.medium();
       setShowOverallModal(false);
@@ -148,6 +160,8 @@ export default function BudgetPlannerScreen() {
     setSavingOverall(true);
     try {
       const cleared = await saveOverallBudget({ month, limit: null });
+      assertReportCurrency(cleared as OverallBudget & ReportMoneyMetadata,locale.currency);
+      assertMoneyValues([cleared.spent,...(cleared.limit!==null?[cleared.limit]:[])],locale.currency);
       setOverallBudget(cleared);
       haptics.medium();
       setShowOverallModal(false);
@@ -170,7 +184,7 @@ export default function BudgetPlannerScreen() {
   const openEdit = (budget: Budget) => {
     setEditBudget(budget);
     setCategory(budget.category);
-    setLimit(String(budget.limit));
+    setLimit(String(budget.limit).replace('.',decimalSeparator(locale.localeTag)));
     setFormError('');
     setShowModal(true);
   };
@@ -232,7 +246,7 @@ export default function BudgetPlannerScreen() {
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={localizeCopy("Previous month")} onPress={() => changeMonth(-1)} style={styles.monthArrow}>
           <Icon name="chevron-left" size={22} color={color.ink} />
         </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={localizeCopy("Current month")} onPress={() => setMonth(getCurrentMonth())} activeOpacity={0.7}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={localizeCopy("Current month")} onPress={() => setMonth(getCurrentMonth(locale.timezone))} activeOpacity={0.7}>
           <Text style={styles.monthLabel}>{monthLabel}</Text>
           {!isCurrentMonth && <Text style={styles.monthHint}>{localizeCopy("Tap to go to current")}</Text>}
         </TouchableOpacity>
@@ -531,14 +545,11 @@ function BudgetCard({ budget, onEdit, onDelete }: { budget: Budget; onEdit: () =
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-function getCurrentMonth(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
 
-function formatMonthLabel(month: string, language: string): string {
+
+function formatMonthLabel(month: string, localeTag: string): string {
   const [year, number] = month.split('-').map(Number);
-  return new Date(year, number - 1, 1).toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-US', {month:'short', year:'numeric'});
+  return new Date(year, number - 1, 1).toLocaleDateString(localeTag, {month:'short', year:'numeric'});
 }
 
 // ---------------------------------------------------------------------------

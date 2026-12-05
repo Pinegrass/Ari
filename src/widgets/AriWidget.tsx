@@ -1,9 +1,11 @@
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import type { WidgetSnapshot, OwnedWidgetSnapshot } from '../lib/widgetData';
+import { validWidgetSnapshot } from '../lib/widgetData';
 import { formatCurrency, getLocale } from '../utils/locale';
 import { phrase } from '../i18n/phrases';
 import type { Language } from '../i18n/languages';
+import { isLanguage } from '../i18n/languages';
 
 /**
  * The "Spent today" + budget-ring home-screen widget (Android, D6). Rendered by
@@ -23,8 +25,10 @@ const CLAY = '#B5502F';
 const INK_SOFT = '#5E6B60';
 
 export function renderAriWidget(snapshot: OwnedWidgetSnapshot | null, language: Language = snapshot?.language ?? 'en') {
+  if (!validWidgetSnapshot(snapshot)) snapshot = null;
+  if (!isLanguage(language)) language = 'en';
   const copy = (text: string) => phrase(language, text);
-  const fmt = (amount: number) => snapshot ? formatCurrency(amount, getLocale(snapshot.country)) : '••••';
+  const fmt = (amount: number) => snapshot ? formatCurrency(amount, getLocale(snapshot.country,snapshot.currency,language)) : '••••';
   const s: WidgetSnapshot = snapshot ?? {
     spentToday: 0,
     spentThisMonth: 0,

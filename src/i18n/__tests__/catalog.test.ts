@@ -30,14 +30,15 @@ describe('Hindi catalog', () => {
 });
 
 describe('global release locales', () => {
-  const numberLimit = 'Enter an amount from 0 to 999,999,999.99, with up to two decimal places.';
+  const numberLimit = 'Enter a valid amount using this currency’s decimal places.';
 
   it.each(Object.entries({ ar, es, fr, 'pt-BR': ptBR }))('%s preserves source variables and financial limits', (_language, messages) => {
     for (const [source, localized] of Object.entries(messages)) {
       expect(localized).not.toMatch(/[▁⁇]/u);
       expect((localized.match(/\{\w+\}/g) ?? []).sort()).toEqual((source.match(/\{\w+\}/g) ?? []).sort());
     }
-    expect(messages[numberLimit].replace(/\D/g, '')).toBe('099999999999');
+    expect(messages[numberLimit]).toBeTruthy();
+    expect(messages[numberLimit]).not.toMatch(/999|two decimal/);
   });
 
   it('selects supported device languages without treating Portuguese variants as interchangeable', () => {

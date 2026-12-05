@@ -6,14 +6,15 @@ import PeriodicReportsScreen from '../PeriodicReportsScreen';
 import { getPeriodicReport, type PeriodicReport } from '../../api/reports';
 jest.setTimeout(20000);
 let mockPrivate = false;
+let mockCurrency='INR';
 const mockNavigate=jest.fn();
 jest.mock('../../context/DataContext', () => ({ useData: () => ({ fetchTransactions: jest.fn().mockResolvedValue(undefined) }) }));
 jest.mock('../../lib/localStore', () => ({ localStore: { getAll: jest.fn().mockResolvedValue([]) } }));
 jest.mock('../../api/reviewIntelligence', () => ({ getRecurringCandidates: jest.fn().mockResolvedValue({ candidates: [] }), confirmRecurringCandidate: jest.fn() }));
-jest.mock('../../api/reports', () => ({ getPeriodicReport: jest.fn() }));
+jest.mock('../../api/reports', () => ({ ...jest.requireActual('../../api/reports'),getPeriodicReport: jest.fn() }));
 jest.mock('../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../context/PrivacyContext', () => ({ usePrivacy: () => ({ isPrivate: mockPrivate }) }));
-jest.mock('../../hooks/useLocale', () => ({ useLocale: () => ({ locale: { currency:'INR',localeTag:'en-IN',usesDecimalAmounts:false } }) }));
+jest.mock('../../hooks/useLocale', () => ({ useLocale: () => ({ locale: { currency:mockCurrency,localeTag:'en-IN',usesDecimalAmounts:false } }) }));
 jest.mock('../../components/ScreenShell', () => {
   const { View } = require('react-native'); return function MockScreenShell({children}: {children: React.ReactNode}) { return <View>{children}</View>; };
 });
@@ -23,14 +24,14 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => (() => void)) => { require('react').useEffect(effect, [effect]); },
 }));
 const report: PeriodicReport = {
- period: 'weekly', start: '2026-01-01', end: '2026-01-07', label: '1–7 Jan', highlight: '',
+ currency:'INR',period: 'weekly', start: '2026-01-01', end: '2026-01-07', label: '1–7 Jan', highlight: '',
  totals: { income: 0, expenses: 500, net: -500, transactionCount: 1, savingsRate: 0 },
  comparison: { expensesChange: null, incomeChange: null, previousExpenses: 0, previousIncome: 0 },
  evidence: [{ code: 'private', kind: 'calculated', text: 'Sensitive interpretation 500' }],
  categories: [{ name: 'food', amount: 500, share: 100 }],
  timeline: [{ date: '2026-01-01', label: 'Thu', income: 0, expenses: 500 }], goals: [],
 };
-beforeEach(() => { mockPrivate=false; (getPeriodicReport as jest.Mock).mockResolvedValue(report); });
+beforeEach(() => { mockPrivate=false;mockCurrency='INR'; (getPeriodicReport as jest.Mock).mockResolvedValue(report); });
 it('shows a negative cash flow with its sign and honest limits', async () => {
   const screen=render(<PeriodicReportsScreen />);
   await waitFor(() => expect(screen.getByText('-₹500')).toBeTruthy());
@@ -72,4 +73,17 @@ it('keeps a loaded report after a refresh failure and lets the user retry', asyn
  fireEvent.press(screen.getByText('Try again'));
  await waitFor(() => expect(screen.getByText('-₹900')).toBeTruthy());
  expect(screen.queryByText('Could not refresh. Showing the last loaded report.')).toBeNull();
+});
+
+it.each([['JPY',123,'123'],['KWD',1.234,'1.234']])('retains recorded %s precision',async(currency,amount,digits)=>{
+ mockCurrency=currency;
+ jest.mocked(getPeriodicReport).mockResolvedValue({...report,currency,totals:{...report.totals,net:amount},timeline:[],categories:[]});
+ const screen=render(<PeriodicReportsScreen/>);
+ await waitFor(()=>expect(screen.getAllByText(new RegExp(digits.replace('.','\\.'))).length).toBeGreaterThan(0));
+});
+it.each(['EUR','FUTURE'])('hides %s responses before rendering account money',async currency=>{
+ jest.mocked(getPeriodicReport).mockResolvedValue({...report,currency});
+ const screen=render(<PeriodicReportsScreen/>);
+ await waitFor(()=>expect(screen.getByText('Report unavailable')).toBeTruthy());
+ expect(screen.queryByText('-₹500')).toBeNull();
 });

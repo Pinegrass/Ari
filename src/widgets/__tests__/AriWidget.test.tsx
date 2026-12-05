@@ -3,6 +3,7 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 import { renderAriWidget } from '../AriWidget';
 import type { OwnedWidgetSnapshot } from '../../lib/widgetData';
+import {formatCurrency,getLocale} from '../../utils/locale';
 
 jest.mock('react-native-android-widget', () => {
   const { Text, View } = require('react-native');
@@ -28,6 +29,18 @@ it('shows no cached amount when visibility cannot be established', () => {
   const screen = render(renderAriWidget(null));
   expect(screen.getByText('••••')).toBeTruthy();
   expect(screen.queryByText(/[$₹£]/)).toBeNull();
+});
+
+it.each([['JP','JPY',125,0],['KW','KWD',1.001,3],['PA','USD',12.34,2]])(
+  'renders selected %s/%s with its canonical exponent', (country,currency,amount,currencyMinorUnit) => {
+    const current={...snapshot,country,currency,currencyMinorUnit,reportTimezone:'UTC',spentToday:amount,spentThisMonth:amount,monthBudget:0};
+    const screen=render(renderAriWidget(current));
+    expect(screen.getByText(formatCurrency(amount,getLocale(country,currency,'en')))).toBeTruthy();
+  });
+
+it('masks unsupported or unverified expanded metadata instead of formatting a fallback currency',()=>{
+  const screen=render(renderAriWidget({...snapshot,country:'KW',currency:'KWD',spentToday:1.001}));
+  expect(screen.getByText('••••')).toBeTruthy();expect(screen.queryByText(/1\.001/)).toBeNull();
 });
 
 it('uses the recorded app language for widget labels', () => {

@@ -3,6 +3,7 @@ import { measurementEpoch } from '../lib/measurementSession';
 import { secureStorage } from '../lib/secureStorage';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { addBreadcrumb } from '../config/sentry';
+import {MONEY_CONTRACT} from '../utils/globalLocales';
 
 const BASE_URL =
   process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:5000/api';
@@ -73,6 +74,7 @@ async function _doRequest<T>(
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
+    'X-Ari-Money-Contract': MONEY_CONTRACT,
   };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 

@@ -10,8 +10,8 @@ import React, {
 import { AppState } from 'react-native';
 import * as authApi from '../api/auth';
 import { ApiError } from '../api/client';
-import { registerPushToken, clearPushToken } from '../api/push';
-import { getExpoPushToken } from '../lib/push';
+import { clearPushToken } from '../api/push';
+import { restorePushRegistration } from '../lib/pushRegistration';
 import { identifyUser, identifyRestoredUser, resetAnalytics, track } from '../lib/analytics';
 import { signOutGoogle } from '../lib/socialAuth';
 import { secureStorage } from '../lib/secureStorage';
@@ -39,7 +39,7 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   /** PATCH profile fields (name, country, monthlyIncome, upiVpa) and keep
    * context + cache in sync with the server-returned user. */
-  completeOnboarding: (name: string, country: string) => Promise<void>;
+  completeOnboarding: (name: string, country: string, currency: string, timezone: string) => Promise<void>;
   updateProfile: (patch: authApi.PatchMePayload) => Promise<void>;
   /** Hydrate the context from an already-persisted session (e.g. after
    * Google OAuth or phone-OTP stash the access_token themselves). */
@@ -241,10 +241,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Register the device's Expo push token with the backend. Silent
   // failure is fine — push notifications are an opportunistic channel.
-  const attemptPushRegister = async () => {
+  const attemptPushRegister = async (profile: User) => {
     try {
-      const token = await getExpoPushToken();
-      if (token) await registerPushToken(token);
+      await restorePushRegistration(profile.id, profile.pushNotificationsEnabled === true);
     } catch {
       /* noop */
     }
@@ -271,7 +270,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       identifyUser(u.id, { tier: u.tier ?? 'free', age_group: u.ageGroup });
       track('login_success', { provider: 'email' });
       addBreadcrumb('auth', 'login: success');
-      attemptPushRegister();
+      if (!u.countrySetupRequired) attemptPushRegister(u);
     } catch (error) {
       trackAuthResult({
         provider: 'email',
@@ -333,15 +332,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUserContext({ id: u.id, email: u.email, name: u.name });
     identifyUser(u.id, { tier: u.tier ?? 'free', age_group: u.ageGroup });
     if (provider) track('login_success', { provider });
-    if (!u.countrySetupRequired) attemptPushRegister();
+    if (!u.countrySetupRequired) attemptPushRegister(u);
   }, [setUserAndCache]);
 
-  const completeOnboarding = useCallback(async (name: string, country: string) => {
+  const completeOnboarding = useCallback(async (name: string, country: string, currency: string, timezone: string) => {
     const revision = requestSessionRevision();
-    const updated = await authApi.completeOnboarding(name, country);
+    const updated = await authApi.completeOnboarding(name, country, currency, timezone);
     if (revision !== requestSessionRevision() || requestAccountId() !== updated.id) throw new Error('Account changed');
     setUserAndCache(updated);
-    attemptPushRegister();
+    attemptPushRegister(updated);
   }, [setUserAndCache]);
 
   const updateProfile = useCallback(async (patch: authApi.PatchMePayload) => {

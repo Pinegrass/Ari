@@ -1,3 +1,4 @@
+import {currencyMinorUnit} from '../utils/globalLocales';
 import { useData } from '../context/DataContext';
 import { localStore } from '../lib/localStore';
 import { ReviewIntelligence } from '../components/ReviewIntelligence';
@@ -6,7 +7,7 @@ import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text,
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { MainStackParamList } from '../navigation/navigationTypes';
-import { getPeriodicReport, type PeriodicReport, type ReportPeriod } from '../api/reports';
+import { getPeriodicReport, validatePeriodicMoney, type PeriodicReport, type ReportPeriod } from '../api/reports';
 import ScreenShell from '../components/ScreenShell';
 import { useLocale } from '../hooks/useLocale';
 import { usePrivacy } from '../context/PrivacyContext';
@@ -34,7 +35,8 @@ export default function PeriodicReportsScreen() {
   const { isPrivate } = usePrivacy();
   const { language, t, phrase } = useLanguage();
   const [period, setPeriod] = useState<ReportPeriod>(route.params?.period ?? 'weekly');
-  const [report, setReport] = useState<PeriodicReport | null>(null);
+  const [loadedReport, setReport] = useState<PeriodicReport | null>(null);
+  const report=loadedReport?.currency===locale.currency?loadedReport:null;
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
@@ -43,7 +45,7 @@ export default function PeriodicReportsScreen() {
   const requestId = useRef(0);
   const measuredView = useRef<string|null>(null);
   const numberLocale = displayLocale(language, locale.localeTag);
-  const money = (value: number) => isPrivate ? '••••' : new Intl.NumberFormat(numberLocale, { style: 'currency', currency: report?.currency ?? locale.currency, maximumFractionDigits: locale.usesDecimalAmounts ? 2 : 0 }).format(value);
+  const money = (value: number) => isPrivate ? '••••' : new Intl.NumberFormat(numberLocale, { style: 'currency', currency: report?.currency ?? locale.currency, maximumFractionDigits: currencyMinorUnit(locale.currency), minimumFractionDigits:0 }).format(value);
   const day = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString(numberLocale, { day: 'numeric', month: 'short', year: 'numeric', calendar: 'gregory' });
   const habits = report ? reportHabits(report) : null;
   const load = useCallback(async (refresh = false) => {
@@ -51,8 +53,9 @@ export default function PeriodicReportsScreen() {
     setRefreshError(false);
     if (refresh) setRefreshing(true); else setLoading(true);
     try {
-      const value = await getPeriodicReport(period, language, anchor);
+      const value = await getPeriodicReport(period, language, anchor, locale.currency);
       if (id !== requestId.current) return;
+      validatePeriodicMoney(value,locale.currency);
       setReport(value);
       const viewKey = `${period}:${value.start}:${value.end}`;
       if(measuredView.current!==viewKey){measuredView.current=viewKey;track('periodic_report_viewed');}
@@ -62,7 +65,7 @@ export default function PeriodicReportsScreen() {
       }
     }
     finally { if (id === requestId.current) { setLoading(false); setRefreshing(false); } }
-  }, [period, language, anchor]);
+  }, [period, language, anchor, locale.currency]);
   useFocusEffect(useCallback(() => { void load(); return () => { requestId.current += 1; measuredView.current=null; }; }, [load]));
   return (
     <ScreenShell>

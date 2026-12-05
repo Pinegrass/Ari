@@ -1,5 +1,6 @@
 
 import { useLanguage } from '../i18n/LanguageContext';
+import {toMinorUnits,fromMinorUnits,decimalSeparator} from '../utils/moneyUnits';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -88,7 +89,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   const [category, setCategory] = useState(
     editTxn?.category ?? prefill?.category ?? (initialType === 'expense' ? 'food' : 'salary')
   );
-  const [date, setDate] = useState(editTxn?.date ?? todayISO());
+  const [date, setDate] = useState(editTxn?.date ?? todayISO(locale.timezone));
   // Recurring — applies to new entries; in edit mode only recurring TEMPLATES
   // (opened from Recurring Payments) expose their schedule, as rule pills
   // without the toggle (stopping a series happens on that screen instead).
@@ -151,22 +152,10 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
     };
   }, []);
 
-  // Onboarding carry-over: the amount the user punched into the onboarding demo
-  // keypad becomes their genuine first saved expense (key set in
-  // OnboardingScreen). Only for a fresh, un-prefilled entry; consumed once so it
-  // never resurfaces on later adds.
+  // Old demos had no recorded denomination or owner. Discard that obsolete
+  // sample instead of reinterpreting it in the newly confirmed account unit.
   useEffect(() => {
-    if (editTxn || prefill?.amount != null) return;
-    let active = true;
-    AsyncStorage.getItem('ari_onboarding_demo_amount').then((v) => {
-      AsyncStorage.removeItem('ari_onboarding_demo_amount').catch(() => {});
-      const n = v ? parseInt(v, 10) : NaN;
-      if (active && Number.isFinite(n) && n > 0) setAmount((cur) => cur || String(n));
-    });
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void AsyncStorage.removeItem('ari_onboarding_demo_amount').catch(() => {});
   }, []);
 
   const handleTypeChange = (next: TransactionType) => {
@@ -181,12 +170,13 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
       setCategory(r.category);
       if (r.type !== type) setType(r.type);
       if (r.merchant) setMerchantName(r.merchant);
-      if (r.amount > 0) setAmount(current => current || String(Math.round(r.amount * 100) / 100));
+      const units=toMinorUnits(r.amount,locale.minorUnit??2);
+      if (units!==null && units>0 && r.amount<=MAX_AMOUNT) setAmount(current => current || String(r.amount));
       setParseSource('ai');
       setConfidence(r.confidence);
       setRawInput(r.rawInput);
     },
-    [type, setParseSource]
+    [type, setParseSource,locale.minorUnit]
   );
 
   // Typing and voice transcription stay local. Provider parsing is a separate
@@ -281,10 +271,10 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
     setAmount((a) => {
       if (a === '' && k === '0') return a; // no leading zero
       const dot = a.indexOf('.');
-      if (dot >= 0 && a.length - dot > 2) return a; // max 2 decimal places
+      if (dot >= 0 && a.length - dot > (locale.minorUnit??2)) return a;
       const next = a + k;
       if (Number(next) > MAX_AMOUNT) return a;
-      if (next.length > 8 + (dot >= 0 ? 3 : 0)) return a;
+      if (next.length > 8 + (dot >= 0 ? (locale.minorUnit??2)+1 : 0)) return a;
       return next;
     });
   };
@@ -294,7 +284,8 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
     if (selected) setDate(toLocalISODate(selected));
   };
 
-  const numericAmount = amount === '' ? 0 : Number(amount);
+  const amountUnits=toMinorUnits(amount,locale.minorUnit??2);
+  const numericAmount = amountUnits===null ? 0 : fromMinorUnits(amountUnits,locale.minorUnit??2);
   const canSave = numericAmount > 0 && !saving;
 
   const handleSave = async () => {
@@ -365,7 +356,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   // generic emoji + its capitalized name, which reads fine on the chip.
   const cat = getCategoryDef(category);
   const [wholeAmount,fractionAmount]=amount.split('.');
-  const displayAmount = Number(wholeAmount||0).toLocaleString(locale.localeTag)+(fractionAmount!==undefined?'.'+fractionAmount:'');
+  const displayAmount = Number(wholeAmount||0).toLocaleString(locale.localeTag)+(fractionAmount!==undefined?decimalSeparator(locale.localeTag)+fractionAmount.replace(/\d/g,digit=>Number(digit).toLocaleString(locale.localeTag,{useGrouping:false})):'' );
   const dateLabel = formatSectionDate(date, language);
 
   return (
@@ -530,11 +521,11 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
             activeOpacity={k === '' ? 1 : 0.7}
             onPress={() => press(k)}
             disabled={k === ''}
-            accessibilityLabel={k === 'del' ? phrase("Delete") : k || undefined}
+            accessibilityLabel={k === 'del' ? phrase("Delete") : k === '.' ? decimalSeparator(locale.localeTag) : k || undefined}
             accessibilityRole={k === '' ? undefined : 'button'}
           >
             <Text style={[styles.keyText, k === 'del' && styles.keyFn]}>
-              {k === 'del' ? '⌫' : k}
+              {k === 'del' ? '⌫' : k === '.' ? decimalSeparator(locale.localeTag) : k}
             </Text>
           </TouchableOpacity>
         ))}
@@ -676,7 +667,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
           value={new Date(date + 'T00:00:00')}
           mode="date"
           display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-          maximumDate={new Date()}
+          maximumDate={new Date(todayISO(locale.timezone) + 'T23:59:59')}
           onChange={handleDateChange}
         />
       )}

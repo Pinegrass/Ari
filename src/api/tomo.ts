@@ -2,7 +2,7 @@ import { apiRequest } from './client';
 import type { ChatMessage, Nudge, Insight } from '../types';
 import { scrubPII } from '../utils/piiFilter';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { isLanguage } from '../i18n/languages';
+import { isLanguage, notificationLanguage } from '../i18n/languages';
 import { AI_PERMISSION_VERSION, requireAiPermission } from '../lib/aiPermission';
 import { requestSessionRevision } from '../lib/requestSession';
 
@@ -24,8 +24,8 @@ export const chatWithTomo = async (message: string, history: ChatMessage[]) => {
   });
 };
 
-export const getNudge = () => apiRequest<Nudge | null>('/tomo/nudge');
+export const getNudge = (language = 'en') => apiRequest<Nudge | null>('/tomo/nudge', {headers:{'Accept-Language':notificationLanguage(language)}});
 
-export const getInsights = () => apiRequest<{ insights: Insight[] }>('/insights');
+export const getInsights = (language = 'en') => apiRequest<{ insights: Insight[] }>('/insights', {headers:{'Accept-Language':notificationLanguage(language)}});
 
 export const dismissNudge = (id: string) => apiRequest('/tomo/nudge/dismiss', { method: 'POST', body: JSON.stringify({ id }) });

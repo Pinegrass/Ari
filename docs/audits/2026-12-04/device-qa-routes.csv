@@ -1,0 +1,47 @@
+surface,entry,required_actions,Play73_baseline,exact_candidate_device_acceptance,after_api086a3f5_coverage
+Onboarding,first-run unauthenticated,next; previous; skip; final continue,NOT_EXERCISED,PARTIAL_DEMO_PATH_POSSIBLE_OVERLAP_UNCONFIRMED,NO_ADDITIONAL_ROUTE_CLAIM
+Splash,Auth navigator,sign in; new account,NOT_EXERCISED,PARTIAL_CREATE_ACCOUNT_RETURN_AND_EXISTING_EMAIL_PATH,NO_ADDITIONAL_ROUTE_CLAIM
+Login,Auth navigator,Google; Apple; legacy email/password; visibility; validation; recovery link; signup entry,NOT_EXERCISED,PASS_LEGACY_GB_ONLY_PROVIDERS_UNTESTED,PASS_GB_AND_US_LEGACY_AUTH_NATIVE_PROVIDERS_UNTESTED
+Register,Auth navigator,provider-only new accounts; legacy route semantics; legal links,NOT_EXERCISED,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+AccountSetup,new authenticated fixture,country list; initial selection; confirm; failure retry,NOT_EXERCISED,PASS_GB_SELECTION_AND_COMPLETE,NO_ADDITIONAL_ROUTE_CLAIM
+BiometricLock,enabled lock and relaunch,unlock; cancellation; retry; background behavior,BLOCKED_PERSONAL_DEVICE_AUTH,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+Dashboard,Home tab,privacy; updates; planning; reports; see all; record edit; templates; refresh,PARTIAL_READ_ONLY,PARTIAL_FICTIONAL_RECORD_EDIT_REPORT_PLANNING_UPDATES_AND_LOCAL_MIDNIGHT,PARTIAL_GBP_TO_USD_ACCOUNT_ISOLATION_PRIVATE_MODE_LANGUAGE_SMOKE_LOCAL_MIDNIGHT
+AccountantTab,Accountant tab,all 11 module cards; lower cards after scroll; tab persistence,READ_ONLY_CARDS_OPENED,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+AccountantStack,stack route,header Back plus module cards,NOT_EXERCISED,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+Transactions,Accountant Trends & Insights; Home see all,show/hide trends; month selector; type tabs; search; edit; delete; refresh,PARTIAL_READ_ONLY,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+AddTransaction,center Add; edit; share; recurrence,manual fields; all types/categories/amounts; notes; dates; repeat; parse permission; voice; save; cancel; validation,BLOCKED_PERSONAL_FINANCIAL_WRITE,PARTIAL_MANUAL_GBP_CREATE_EDIT_AI_CANCEL,NO_ADDITIONAL_ROUTE_CLAIM
+Tomo,Tomo tab,chat input; suggestions; permission denial/allow; voice; response/errors; action links,BLOCKED_PERSONAL_AI_CONTEXT,PARTIAL_CANCEL_AND_TEMPLATE_PASS_PROVIDER_ERROR_AWAITING_SERVER_KEY,PARTIAL_CANCEL_TEMPLATE_AND_GENERAL_COACH_RESPONSE_PASS_PROVIDER_TELEMETRY_PENDING
+Settings,More tab,language; notifications; measurement; scheduled AI; profile; country; lock; privacy; appearance; menus; logout; deletion,PARTIAL_READ_ONLY,PASS_SEVEN_LOCAL_VIEW_BACK_ONLY,PARTIAL_SEVEN_BACK_SCHEDULED_CONSENT_PUSH_PRIVACY_APPEARANCE_SIX_LANGUAGE_SMOKE_SIGNOUT
+SmartLedger,Accountant module,filters; search; type; recurring; categories; month; period filter; transaction edit; refresh,PARTIAL_READ_ONLY,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+SyncReview,Accountant module,empty/error; conflict rows; keep-local/use-remote/cancel; retry,EMPTY_STATE_ONLY,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+BudgetPlanner,Accountant module,month arrows/current; overall; categories; rollover; create/edit/delete; cancel,OPEN_AND_EDITOR_DISMISS_ONLY,PARTIAL_CREATE_EDIT_MATH_MONTHS_PASS_DELETE_FAIL,PARTIAL_CREATE_EDIT_MONTHS_DELETE_CLEAR_PASS_API086a3f5
+SavingsGoals,Accountant module,create; date; icons; contribution modes/currency; edit; delete; cancel,OPEN_AND_EDITOR_DISMISS_ONLY,PARTIAL_GBP_CREATE_CONTRIBUTION_EDIT_EIGHT_ICONS_DELETE_PENDING,PARTIAL_CREATE_EDIT_CONTRIBUTE_ICONS_DELETE_PASS
+TaxEstimator,registered route,unavailable explanation; no calculated tax advice,NOT_EXERCISED,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+PnlReport,Accountant module,ranges; charts; privacy; header Back,PARTIAL_READ_ONLY,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+TodoNotes,Accountant module,all/active/done/pinned; create/edit; priority/colors; pin; done; delete; keyboard; AndroidBack; Close,ANDROID_BACK_DEFECT_REPRODUCED_FIXED_SOURCE,PARTIAL_CREATE_FILTERS_BACK_PASS_UNPIN_DONE_UPDATE_FAIL,PARTIAL_CREATE_EDIT_UNPIN_COMPLETE_FILTERS_DELETE_BACK_PASS_API086a3f5
+Bills,Accountant module,create; date/calendar; repeats; reminder lead; paid/unpaid; edit/delete; empty/retry,OPEN_AND_EDITOR_DISMISS_ONLY,PARTIAL_INTEGER_CRUD_PASS_FRACTIONAL_INPUT_FAIL,NO_ADDITIONAL_ROUTE_CLAIM
+RecurringPayments,Settings menu,empty; edit; pause/resume; stop; action sheet cancel,EMPTY_STATE_ONLY,FAIL_CATEGORY_LOSS_ON_PAUSE_RESUME_AND_STOP_REMOVES_BOOKED_ENTRY,NO_ADDITIONAL_ROUTE_CLAIM
+DailyHeatmap,Accountant module,previous/next month; day grid; details; privacy; Back,PARTIAL_READ_ONLY,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+PeriodicReports,Accountant module; Home cards,daily/weekly/monthly/quarterly/yearly; previous/current; review entries; planning; provenance; correction; refresh/error,PARTIAL_READ_ONLY_ALL_PERIOD_SELECTORS,PARTIAL_ALL_FIVE_PERIODS_PREVIOUS_CURRENT_AND_EXACT_GBP_TOTALS,NO_ADDITIONAL_ROUTE_CLAIM
+NudgeInbox,Home updates,filters; read; dismiss; links; refresh/retry,NOT_EXERCISED,EMPTY_STATE_ONLY_NO_POPULATED_ACTIONS,NO_ADDITIONAL_ROUTE_CLAIM
+Planning,Home Plan to payday; reports,bill inputs; pay cycle; balance; forecast; candidates; saved acknowledgment; sensitivity; errors,NOT_EXERCISED,PARTIAL_INPUT_ACK_SAVE_ESTIMATE_AND_DELETE_PASS,NO_ADDITIONAL_ROUTE_CLAIM
+InviteFriends,Settings menu,read referral state; share sheet cancel; code field; apply/error; refresh,READ_ONLY_OPEN_ONLY,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+Groups,Accountant; Settings,create/join forms; refresh; error; group cards,READ_ONLY_FORMS_ONLY,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+GroupDetail,group card,members; invite; balances; settlement; add expense; leave/delete; confirmation/cancel,NEEDS_DISPOSABLE_GROUP_FIXTURE,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+AddSharedExpense,GroupDetail,amount; description; members; split; payer; validation; save/cancel,NEEDS_DISPOSABLE_GROUP_FIXTURE,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+ShareCapture,Android share intent,preview; AI parse permission; correction; save/cancel,NEEDS_SYNTHETIC_SHARE_INTENT,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+LinkBank,paid IN gated route,availability; provider; consent; cancellation/error,GATED_FREE_RELEASE,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+LinkBankConsent,LinkBank,provider request; browser return/cancel; status; retry,GATED_FREE_RELEASE,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+LinkBankConsentDetail,bank consent row,details; retry; revoke confirmation/cancel,GATED_FREE_RELEASE,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+Paywall,feature-gated,unavailable while free; no subscription checkout,GATED_FREE_RELEASE,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+Export,Settings local view,format; date range; export; platform share/cancel; failure,NOT_EXERCISED,PASS_LOCAL_VIEW_BACK_ONLY_EXPORT_PENDING,PARTIAL_THREE_EXPORT_NATIVE_SHARE_OPEN_CANCEL_CONTENT_NOT_PARSED
+About,Settings local view,version; links; Back,OPEN_AND_HEADER_BACK_ONLY_OTA_STATUS_DISPLAYED,PASS_LOCAL_VIEW_BACK_ONLY,NO_ADDITIONAL_ROUTE_CLAIM
+ManageCategories,Settings local view,expense/income; default/custom; create/edit/delete; emoji/color; Back/Close,ANDROID_BACK_DEFECT_REPRODUCED_FIXED_SOURCE,PASS_MODAL_AND_LOCAL_VIEW_BACK_ONLY_CRUD_PENDING,PARTIAL_EXPENSE_CUSTOM_CREATE_EDIT_DELETE_BACK_PASS_INCOME_COLORS_PENDING
+UPIEditor,Settings local view,input; save validation; cancel; Back,HARDWARE_BACK_TO_HOME_DEFECT_REPRODUCED,PASS_LOCAL_VIEW_BACK_ONLY_SAVE_PENDING,NO_ADDITIONAL_ROUTE_CLAIM
+HelpSupport,Settings local view,FAQ expand/collapse; contact; Back,ALL_SEVEN_FAQ_TOGGLES_AND_HEADER_BACK_PASS_EXTERNAL_UNOPENED,PASS_LOCAL_VIEW_BACK_ONLY,NO_ADDITIONAL_ROUTE_CLAIM
+PrivacyPolicy,Settings local view,read; legal language switch; Back,READ_ONLY_LEGAL_SWITCH_PASS,PASS_LOCAL_VIEW_BACK_ONLY,NO_ADDITIONAL_ROUTE_CLAIM
+Terms,Settings local view,read; legal language switch; Back,READ_ONLY_LEGAL_SWITCH_PASS,PASS_LOCAL_VIEW_BACK_ONLY,NO_ADDITIONAL_ROUTE_CLAIM
+CountryPicker,Settings; signup,full/compact; close; AndroidBack; selection list; supported countries,ANDROID_BACK_DEFECT_REPRODUCED_FIXED_SOURCE,PASS_FULL_PICKER_BACK_AND_GB_SELECTION,NO_ADDITIONAL_ROUTE_CLAIM
+FeedbackModal,Settings menu,rating; text; cancel; AndroidBack; submission/error,NOT_EXERCISED,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+ProfileModal,Settings profile,name edit; required validation; save/error; close; AndroidBack,NOT_EXERCISED,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM
+DeleteAccountModal,Settings danger zone,cancel; provider/password reauth; wrong account; duplicate submit; deletion; local cleanup,BLOCKED_PERSONAL_ACCOUNT_DELETION,NOT_EXERCISED,NO_ADDITIONAL_ROUTE_CLAIM

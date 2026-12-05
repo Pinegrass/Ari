@@ -11,7 +11,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Transaction, OverallBudget } from '../types';
 import { secureStorage } from './secureStorage';
 import { requestAccountId, requestSessionRevision } from './requestSession';
-import { getLocale } from '../utils/locale';
+import { getCurrencyMetadata, isLegacyMoneyProfile, isSupportedMoneyProfile } from '../utils/globalLocales';
+import { isMoneyProfileReady, validReportTimezone } from '../utils/moneyProfile';
+import { toMinorUnits, fromMinorUnits } from '../utils/moneyUnits';
+import { todayISO } from '../utils/dateHelpers';
+import { readCachedUser } from './accountProfileCache';
 import { isLanguage, type Language } from '../i18n/languages';
 import { isAccountDeleted } from './accountStorage';
 import { localTokenOwner } from './sessionIdentity';
@@ -40,6 +44,7 @@ export interface WidgetScope {
   language: Language;
   isPrivate: boolean;
   ready: boolean;
+  reportTimezone?: string | null;
   overallBudget?: Pick<OverallBudget, 'userId' | 'month' | 'limit'> | null;
 }
 
@@ -49,6 +54,8 @@ export interface OwnedWidgetSnapshot extends WidgetSnapshot {
   country: string;
   currency: string;
   language: Language;
+  currencyMinorUnit?: number;
+  reportTimezone?: string | null;
 }
 
 let widgetRevision = 0;
@@ -69,24 +76,26 @@ function mutateWidget(operation: (revision: number) => Promise<void>, bestEffort
 
 function validLocale(country: unknown, currency: unknown): country is string {
   if (typeof country !== 'string' || typeof currency !== 'string') return false;
-  const locale = getLocale(country);
-  return locale.code === country && locale.currency === currency;
+  return isSupportedMoneyProfile(country, currency);
 }
 
-function validSnapshot(value: OwnedWidgetSnapshot): boolean {
+export function validWidgetSnapshot(value: OwnedWidgetSnapshot | null | undefined): value is OwnedWidgetSnapshot {
+  const digits = getCurrencyMetadata(value?.currency)?.minorUnit;
   return !!value && value.version === 2 && typeof value.ownerId === 'string' && !!value.ownerId
     && validLocale(value.country, value.currency) && isLanguage(value.language)
-    && [value.spentToday, value.spentThisMonth, value.monthBudget].every(n => Number.isFinite(n) && n >= 0)
+    && (value.currencyMinorUnit === undefined ? isLegacyMoneyProfile(value.country,value.currency) : value.currencyMinorUnit === digits)
+    && (value.reportTimezone == null ? isLegacyMoneyProfile(value.country,value.currency) : validReportTimezone(value.reportTimezone))
+    && [value.spentToday, value.spentThisMonth, value.monthBudget].every(n => Number.isFinite(n) && n >= 0 && toMinorUnits(n,digits!) !== null)
     && Number.isFinite(value.budgetFraction) && value.budgetFraction >= 0 && value.budgetFraction <= 1
     && typeof value.overBudget === 'boolean' && typeof value.updatedAt === 'string'
     && Number.isFinite(Date.parse(value.updatedAt));
 }
 
-function toLocalDate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+export function widgetSnapshotIsFresh(value: OwnedWidgetSnapshot | null, now = new Date()): boolean {
+  if (!validWidgetSnapshot(value)) return false;
+  const updated = new Date(value.updatedAt);
+  return updated.getTime() <= now.getTime() + 5 * 60_000
+    && todayISO(value.reportTimezone,updated) === todayISO(value.reportTimezone,now);
 }
 
 /**
@@ -99,29 +108,39 @@ export function computeWidgetSnapshot(
   budgets: { limit: number }[],
   now: Date,
   overallBudgetLimit?: number | null,
+  options?: {currency?: string; reportTimezone?: string | null},
 ): WidgetSnapshot {
-  const todayStr = toLocalDate(now);
+  const todayStr = todayISO(options?.reportTimezone,now);
   const monthStr = todayStr.slice(0, 7);
+  const digits = options?.currency ? getCurrencyMetadata(options.currency)?.minorUnit : undefined;
+  if (options?.currency && digits === undefined) throw new Error('Unknown widget currency');
+  const units = (amount: number): number => {
+    const result = digits === undefined ? amount : toMinorUnits(amount,digits);
+    if (result === null || !Number.isFinite(result) || result < 0) throw new Error('Invalid widget amount');
+    return result;
+  };
+  const major = (value: number) => digits === undefined ? value : fromMinorUnits(value,digits);
+  if (overallBudgetLimit != null) units(overallBudgetLimit);
 
   let spentToday = 0;
   let spentThisMonth = 0;
   for (const t of transactions) {
     if (t.type !== 'expense') continue;
-    const date = typeof t.date === 'string' ? t.date : toLocalDate(t.date as unknown as Date);
-    if (date.slice(0, 7) === monthStr) spentThisMonth += t.amount;
-    if (date === todayStr) spentToday += t.amount;
+    const date = typeof t.date === 'string' ? t.date : todayISO(options?.reportTimezone,t.date as unknown as Date);
+    if (date.slice(0, 7) === monthStr) spentThisMonth += units(t.amount);
+    if (date === todayStr) spentToday += units(t.amount);
   }
 
-  const monthBudget = Number.isFinite(overallBudgetLimit) && overallBudgetLimit! > 0
-    ? overallBudgetLimit!
-    : budgets.reduce((sum, b) => sum + (b.limit > 0 ? b.limit : 0), 0);
+  const monthBudget = overallBudgetLimit != null && overallBudgetLimit > 0
+    ? units(overallBudgetLimit)
+    : budgets.reduce((sum, b) => sum + units(b.limit), 0);
   const budgetFraction =
     monthBudget > 0 ? Math.min(spentThisMonth / monthBudget, 1) : 0;
 
   return {
-    spentToday,
-    spentThisMonth,
-    monthBudget,
+    spentToday: major(spentToday),
+    spentThisMonth: major(spentThisMonth),
+    monthBudget: major(monthBudget),
     budgetFraction,
     overBudget: monthBudget > 0 && spentThisMonth > monthBudget,
     updatedAt: now.toISOString(),
@@ -133,15 +152,19 @@ export function saveWidgetSnapshot(snapshot: WidgetSnapshot, scope: WidgetScope)
   const session = requestSessionRevision();
   return mutateWidget(async revision => {
     if (revision !== widgetRevision) return;
-    if (!scope.ready || runtimePrivate === true || scope.isPrivate || !scope.ownerId || await isAccountDeleted(scope.ownerId) || !validLocale(scope.country, scope.currency)
+    const privacy = await AsyncStorage.getItem('ari_private_mode');
+    if (!scope.ready || runtimePrivate === true || scope.isPrivate || (privacy !== null && privacy !== '0') || !scope.ownerId || await isAccountDeleted(scope.ownerId) || !validLocale(scope.country, scope.currency)
         || !isLanguage(scope.language) || scope.ownerId !== requestAccountId()
+        || (scope.reportTimezone != null ? !validReportTimezone(scope.reportTimezone) : !isLegacyMoneyProfile(scope.country,scope.currency))
         || session !== requestSessionRevision()) {
       await AsyncStorage.removeItem(WIDGET_KEY);
       return;
     }
     const owned: OwnedWidgetSnapshot = { ...snapshot, version: 2, ownerId: scope.ownerId,
-      country: scope.country!, currency: scope.currency!, language: scope.language };
-    if (!validSnapshot(owned)) { await AsyncStorage.removeItem(WIDGET_KEY); return; }
+      country: scope.country!, currency: scope.currency!, language: scope.language,
+      currencyMinorUnit:getCurrencyMetadata(scope.currency)!.minorUnit,
+      ...(scope.reportTimezone != null ? {reportTimezone:scope.reportTimezone} : {}) };
+    if (!validWidgetSnapshot(owned)) { await AsyncStorage.removeItem(WIDGET_KEY); return; }
     await AsyncStorage.setItem(WIDGET_KEY, JSON.stringify(owned));
     if (revision !== widgetRevision || session !== requestSessionRevision() || await isAccountDeleted(scope.ownerId)
         || scope.ownerId !== requestAccountId()) await AsyncStorage.removeItem(WIDGET_KEY);
@@ -177,20 +200,20 @@ export async function loadWidgetSnapshot(): Promise<OwnedWidgetSnapshot | null> 
   try {
     const revision = widgetRevision;
     const session = requestSessionRevision();
-    const [raw, privacy, cachedUser, token] = await Promise.all([
+    const [raw, privacy, token] = await Promise.all([
       AsyncStorage.getItem(WIDGET_KEY), AsyncStorage.getItem('ari_private_mode'),
-      AsyncStorage.getItem('ari_user'), secureStorage.getItem('ari_token'),
+      secureStorage.getItem('ari_token'),
     ]);
-    if (runtimePrivate === true || !raw || !cachedUser || (privacy !== null && privacy !== '0')) return null;
+    if (runtimePrivate === true || !raw || !token || (privacy !== null && privacy !== '0')) return null;
     const parsed = JSON.parse(raw) as OwnedWidgetSnapshot;
-    const user = JSON.parse(cachedUser);
-    if (!validSnapshot(parsed) || await isAccountDeleted(parsed.ownerId)) return null;
-    if (!validSnapshot(parsed) || user.id !== parsed.ownerId || localTokenOwner(token, true) !== parsed.ownerId
+    const user = await readCachedUser(token);
+    if (!validWidgetSnapshot(parsed) || !user || !isMoneyProfileReady(user) || await isAccountDeleted(parsed.ownerId)) return null;
+    if (user.id !== parsed.ownerId || localTokenOwner(token, true) !== parsed.ownerId
         || user.country !== parsed.country || user.currency !== parsed.currency
-        || user.countrySetupRequired === true
+        || (user.reportTimezone ?? null) !== (parsed.reportTimezone ?? null)
         || revision !== widgetRevision || session !== requestSessionRevision()
         || (session > 0 && requestAccountId() !== parsed.ownerId)
-        || toLocalDate(new Date(parsed.updatedAt)) !== toLocalDate(new Date())) return null;
+        || !widgetSnapshotIsFresh(parsed)) return null;
     return parsed;
   } catch {
     return null;

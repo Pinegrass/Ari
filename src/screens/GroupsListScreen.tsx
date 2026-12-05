@@ -14,16 +14,18 @@ import { color, font } from '../theme/tokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { listGroups, createGroup, joinByCode, type GroupSummary } from '../api/groups';
 import type { MainStackParamList } from '../navigation/navigationTypes';
+import {groupCurrencyUpdateCopy,isGroupCurrencyUnavailable} from '../utils/groupCurrency';
 
 type Nav = StackNavigationProp<MainStackParamList>;
 
 export default function GroupsListScreen() {
- const {phrase:localizeCopy}=useCopyLanguage();
+ const {phrase:localizeCopy,language}=useCopyLanguage();
   const navigation = useNavigation<Nav>();
   const haptics = useHaptics();
   const [groups, setGroups] = useState<GroupSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [currencyError,setCurrencyError]=useState(false);
   const [creating, setCreating] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
@@ -33,10 +35,12 @@ export default function GroupsListScreen() {
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(false);
+    setCurrencyError(false);
     try {
       const r = await listGroups();
       setGroups(r.groups);
-    } catch {
+    } catch (error) {
+      setCurrencyError(isGroupCurrencyUnavailable(error));
       setLoadError(true);
     } finally {
       setLoading(false);
@@ -145,7 +149,7 @@ export default function GroupsListScreen() {
         {loading ? (
           <ActivityIndicator color={color.forest} style={{ marginTop: 40 }} />
         ) : loadError ? (
-          <EmptyState emoji="📡" title={localizeCopy("Could not load groups.")} subtitle={localizeCopy("Check your connection and try again.")} actionLabel={localizeCopy("Retry")} onAction={() => void load()} />
+          <EmptyState emoji="📡" title={currencyError?groupCurrencyUpdateCopy(language):localizeCopy("Could not load groups.")} subtitle={localizeCopy("Check your connection and try again.")} actionLabel={localizeCopy("Retry")} onAction={() => void load()} />
         ) : groups.length === 0 ? (
           <View style={{ marginTop: 40 }}>
             <EmptyState

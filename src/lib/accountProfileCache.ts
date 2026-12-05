@@ -4,8 +4,10 @@ import { requestAccountId, requestSessionRevision } from './requestSession';
 import { isAccountDeleted } from './accountStorage';
 import { localTokenOwner } from './sessionIdentity';
 import { secureStorage } from './secureStorage';
+import {isMoneyProfileReady,requiresVersionedMoneyCache} from '../utils/moneyProfile';
 
 const KEY = 'ari_user';
+export const MONEY_PROFILE_KEY = 'ari_user_currency_v2';
 let writes: Promise<unknown> = Promise.resolve();
 let generation = 0;
 function serialize(operation: () => Promise<void>): Promise<void> {
@@ -22,10 +24,15 @@ export function cacheUser(user: User | null): Promise<void> {
     if (owner !== requestAccountId() || revision !== requestSessionRevision()) return;
     if (user) {
       if (user.id !== owner || await isAccountDeleted(user.id)) return;
-      await AsyncStorage.setItem(KEY, JSON.stringify(user));
-      if (await isAccountDeleted(user.id)) await AsyncStorage.removeItem(KEY);
+      const key = requiresVersionedMoneyCache(user) ? MONEY_PROFILE_KEY : KEY;
+      await AsyncStorage.setItem(key, JSON.stringify(user));
+      const otherKey = key === KEY ? MONEY_PROFILE_KEY : KEY;
+      const other = await AsyncStorage.getItem(otherKey);
+      if (other && JSON.parse(other)?.id === user.id) await AsyncStorage.removeItem(otherKey);
+      if (await isAccountDeleted(user.id)) await AsyncStorage.removeItem(key);
     } else if (!owner) {
       await AsyncStorage.removeItem(KEY);
+      await AsyncStorage.removeItem(MONEY_PROFILE_KEY);
     }
   }).catch(() => {}); // Profile caching must not turn a successful login into an error.
 }
@@ -34,12 +41,15 @@ export async function readCachedUser(token: string): Promise<User | null> {
   try {
     const started = generation;
     await writes;
-    const raw = await AsyncStorage.getItem(KEY);
+    const versioned = await AsyncStorage.getItem(MONEY_PROFILE_KEY);
+    const versionedUser = versioned ? JSON.parse(versioned) as User : null;
+    const raw = versionedUser?.id === localTokenOwner(token) ? versioned : await AsyncStorage.getItem(KEY);
     if (!raw) return null;
     const user = JSON.parse(raw) as User;
     if (!user || typeof user.id !== 'string' || user.id !== localTokenOwner(token)
         || await isAccountDeleted(user.id) || !await isProfileSessionCurrent(user.id)
         || started !== generation) return null;
+    if (requiresVersionedMoneyCache(user) && (raw !== versioned || !isMoneyProfileReady(user))) return null;
     return user;
   } catch { return null; }
 }
@@ -53,13 +63,15 @@ export async function isProfileSessionCurrent(owner: string): Promise<boolean> {
 
 export function eraseDeletedAccountProfile(owner: string): Promise<void> {
   return serialize(async () => {
-    const raw = await AsyncStorage.getItem(KEY);
-    if (!raw) return;
-    const user = JSON.parse(raw);
-    if (user?.id === owner) {
-      await AsyncStorage.removeItem(KEY);
-      const remaining = await AsyncStorage.getItem(KEY);
-      if (remaining && JSON.parse(remaining)?.id === owner) throw new Error('Profile cleanup was not confirmed');
+    for (const key of [KEY,MONEY_PROFILE_KEY]) {
+      const raw = await AsyncStorage.getItem(key);
+      if (!raw) continue;
+      const user = JSON.parse(raw);
+      if (user?.id === owner) {
+        await AsyncStorage.removeItem(key);
+        const remaining = await AsyncStorage.getItem(key);
+        if (remaining && JSON.parse(remaining)?.id === owner) throw new Error('Profile cleanup was not confirmed');
+      }
     }
   });
 }

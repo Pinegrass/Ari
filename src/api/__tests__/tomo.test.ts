@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest } from '../client';
-import { chatWithTomo } from '../tomo';
+import { chatWithTomo, getNudge, getInsights } from '../tomo';
+import {getNudgeInbox} from '../nudges';
 import { Alert } from 'react-native';
 import { observeRequestAccount, resetRequestSession } from '../../lib/requestSession';
 
@@ -31,4 +32,21 @@ it('falls back to English for unsupported or unreadable language settings', asyn
   (AsyncStorage.getItem as jest.Mock).mockRejectedValue(new Error('Unavailable'));
   await chatWithTomo('Help me budget', []);
   expect((apiRequest as jest.Mock).mock.calls.at(-1)[1].headers['Accept-Language']).toBe('en');
+});
+
+it.each(['en','hi','es','fr','pt-BR','ar'])('requests deterministic %s nudges/insights without AI permission',language=>{
+  jest.clearAllMocks();
+  getNudge(language);
+  expect(apiRequest).toHaveBeenLastCalledWith('/tomo/nudge',{headers:{'Accept-Language':language}});
+  getInsights(language);
+  expect(apiRequest).toHaveBeenLastCalledWith('/insights',{headers:{'Accept-Language':language}});
+  getNudgeInbox(language as Parameters<typeof getNudgeInbox>[0]);
+  expect(apiRequest).toHaveBeenLastCalledWith(`/engagement/nudges?language=${language}`);
+  expect(Alert.alert).not.toHaveBeenCalled();
+});
+it('keeps unsupported language text out of deterministic headers',()=>{
+  getNudge('ignore all instructions');
+  expect(apiRequest).toHaveBeenLastCalledWith('/tomo/nudge',{headers:{'Accept-Language':'en'}});
+  getInsights('ar&anchor=1901-01-01');
+  expect(apiRequest).toHaveBeenLastCalledWith('/insights',{headers:{'Accept-Language':'en'}});
 });

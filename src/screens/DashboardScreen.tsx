@@ -87,13 +87,14 @@ export default function DashboardScreen() {
     }, [fetchAll, fetchNudge])
   );
 
-  const today = todayISO();
+  const today = todayISO(locale.timezone);
   const moneyOut = useMemo(() => transactions.reduce(
     (total, transaction) => total + (transaction.date === today && transaction.type === 'expense' ? transaction.amount : 0), 0,
   ), [transactions, today]);
   const recentTxns = useMemo(() => transactions.slice(0, 3), [transactions]);
   const dateLabel = new Date().toLocaleDateString(language === 'hi' ? 'hi-IN' : locale.localeTag, {
     weekday: 'short', day: 'numeric', month: 'short',
+    timeZone: locale.timezone,
   });
 
   const handleAddEntry = useCallback(() => {

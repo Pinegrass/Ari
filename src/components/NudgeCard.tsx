@@ -20,7 +20,8 @@ interface Props {
  * CoachingBriefCard); a chevron hints that tapping opens the Tomo tab.
  */
 export default function NudgeCard({ nudge, onPress, onDismiss, compact = false }: Props) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isArabic = language === 'ar';
   return (
     <View style={styles.card}>
       <TouchableOpacity
@@ -37,8 +38,7 @@ export default function NudgeCard({ nudge, onPress, onDismiss, compact = false }
           ) : (
             <Icon name="zap" size={20} color={color.forest} />
           )}
-          <Text style={styles.badgeText}>{t('homeTomoNoticed')}</Text>
-          <View style={styles.spacer} />
+          <Text style={[styles.badgeText, isArabic && styles.arabicBadge]}>{t('homeTomoNoticed')}</Text>
           {onPress ? <Icon name="chevron-right" size={16} color={color.inkFaint} /> : null}
         </View>
         <Text style={styles.title} numberOfLines={compact ? 2 : undefined}>{nudge.title}</Text>
@@ -75,16 +75,23 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     gap: 10,
   },
-  spacer: { flex: 1 },
   emoji: {
     fontSize: 22,
   },
   badgeText: {
+    flex: 1,
+    minWidth: 0,
     fontFamily: font.bodyBold,
     fontSize: 10,
     letterSpacing: 1.4,
     color: color.gold,
     textTransform: 'uppercase',
+  },
+  arabicBadge: {
+    letterSpacing: 0,
+    textTransform: 'none',
+    writingDirection: 'rtl',
+    textAlign: 'right',
   },
   title: {
     fontFamily: font.bodyBold,

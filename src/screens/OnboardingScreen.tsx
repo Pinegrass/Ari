@@ -6,6 +6,7 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
+  ScrollView,
 } from 'react-native';
 import ScreenShell from '../components/ScreenShell';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -17,6 +18,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { getLocale } from '../utils/locale';
 import { detectCountryFromDevice } from '../utils/detectCountry';
 import LanguageControl from '../components/LanguageControl';
+import {onboardingMoneyCopy} from '../i18n/onboardingMoneyCopy';
 
 /**
  * Onboarding — Sprint 3 (D4). Value-first, ≤3 skippable steps, ending in a live
@@ -24,15 +26,14 @@ import LanguageControl from '../components/LanguageControl';
  * Target: value understood + first (demo) amount punched in under 60 seconds.
  *
  * Onboarding runs pre-auth (RootNavigator), so the keypad step is a demonstration
- * — the amount they enter is stashed to prefill their genuine first entry right
- * after signup rather than persisted here. Profiling (age/income/goal) stays out
+ * — examples stay in this screen and do not become financial records or drafts.
+ * Profiling (age/income/goal) stays out
  * of onboarding entirely; it's collected optionally at Register / Settings.
  *
  * Funnel: onboarding_started (mount) → onboarding_step_completed / _skipped per
  * step → onboarding_first_transaction (demo amount entered) → onboarding_completed.
  */
 
-const DEMO_AMOUNT_KEY = 'ari_onboarding_demo_amount';
 const STARTED_AT_KEY = 'ari_onboarding_started_at';
 
 interface Props {
@@ -48,7 +49,8 @@ const FEATURES: { icon: IconName; title: string; desc: string }[] = [
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
 
 export default function OnboardingScreen({ onComplete }: Props) {
-  const { phrase } = useLanguage();
+  const { phrase, language } = useLanguage();
+  const moneyCopy = onboardingMoneyCopy(language);
   const haptics = useHaptics();
   const country = detectCountryFromDevice();
   const loc = getLocale(country);
@@ -97,7 +99,6 @@ export default function OnboardingScreen({ onComplete }: Props) {
     if (!Number.isFinite(amt) || amt <= 0) return;
     haptics.success();
     setLogged(true);
-    AsyncStorage.setItem(DEMO_AMOUNT_KEY, String(amt)).catch(() => {});
     track('onboarding_first_transaction', {
       seconds: Math.round(elapsedMs() / 1000),
       amount_len: amount.length, // coarse; avoids sending the raw figure
@@ -121,7 +122,7 @@ export default function OnboardingScreen({ onComplete }: Props) {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.body}>
+        <ScrollView style={{flex:1}} contentContainerStyle={styles.body}>
           {step === 0 && (
             <View style={styles.center}>
               <View style={styles.ring}>
@@ -134,7 +135,7 @@ export default function OnboardingScreen({ onComplete }: Props) {
               {/* Demo dashboard glimpse — show, don't ask */}
               <View style={styles.glimpse}>
                 <Text style={styles.glimpseLabel}>{phrase("Spent today")}</Text>
-                <Text style={styles.glimpseAmount}>{loc.symbol}0</Text>
+                <Text style={styles.glimpseAmount}>0</Text>
                 <Text style={styles.glimpseHint}>{phrase("Let's change that in a moment →")}</Text>
               </View>
             </View>
@@ -162,14 +163,14 @@ export default function OnboardingScreen({ onComplete }: Props) {
           {step === 2 && (
             <View style={styles.center}>
               <Text style={styles.h1}>{phrase("Try it — log a spend")}</Text>
-              <Text style={styles.sub}>{phrase("This is the whole flow. Punch in an amount.")}</Text>
+              <Text style={styles.sub}>{moneyCopy.help}</Text>
 
-              <Text style={styles.amount}>{country ? loc.symbol : ''}{amount ? Number(amount).toLocaleString(loc.localeTag) : '0'}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.45} style={styles.amount}>{amount ? Number(amount).toLocaleString(loc.localeTag) : '0'}</Text>
 
               {logged ? (
                 <View style={styles.doneRow}>
                   <Icon name="check-circle" size={22} color={color.forest} />
-                  <Text style={styles.doneText}>{phrase("That fast. Create your account to save it.")}</Text>
+                  <Text style={styles.doneText}>{moneyCopy.done}</Text>
                 </View>
               ) : (
                 <View style={styles.keypad}>
@@ -178,6 +179,7 @@ export default function OnboardingScreen({ onComplete }: Props) {
                       key={i}
                       style={[styles.key, !k && styles.keyEmpty]}
                       disabled={!k}
+                      accessibilityRole="button"
                       onPress={() => pressKey(k)}
                       accessibilityLabel={k === 'del' ? phrase("Delete") : k}
                     >
@@ -192,7 +194,7 @@ export default function OnboardingScreen({ onComplete }: Props) {
               )}
             </View>
           )}
-        </View>
+        </ScrollView>
 
         {/* Footer CTA */}
         <View style={styles.footer}>
@@ -200,13 +202,14 @@ export default function OnboardingScreen({ onComplete }: Props) {
             <TouchableOpacity
               style={[styles.cta, !amount && styles.ctaDisabled]}
               onPress={logDemo}
+              accessibilityRole="button"
               disabled={!amount}
               activeOpacity={0.85}
             >
               <Text style={styles.ctaText}>{phrase("Log it")}</Text>
             </TouchableOpacity>
           ) : (
-            <TouchableOpacity style={styles.cta} onPress={next} activeOpacity={0.85}>
+            <TouchableOpacity accessibilityRole="button" style={styles.cta} onPress={next} activeOpacity={0.85}>
               <Text style={styles.ctaText}>
                 {step < 2 ? phrase("Next") : phrase("Create account")}
               </Text>
@@ -233,8 +236,8 @@ const styles = StyleSheet.create({
   dotActive: { width: 24, backgroundColor: color.forest },
   skip: { fontSize: 15, color: color.inkSoft, fontFamily: font.bodyMed },
 
-  body: { flex: 1, justifyContent: 'center', paddingHorizontal: 32 },
-  center: { alignItems: 'center' },
+  body: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 16 },
+  center: { alignItems: 'center', width:'100%' },
   ring: {
     width: 104,
     height: 104,
@@ -289,10 +292,10 @@ const styles = StyleSheet.create({
   featureTitle: { fontSize: 16, fontFamily: font.bodySemi, color: color.ink },
   featureDesc: { fontSize: 13, fontFamily: font.body, color: color.inkSoft, marginTop: 2 },
 
-  amount: { fontSize: 56, fontFamily: font.displayBold, color: color.forestDeep, marginVertical: 18 },
-  keypad: { flexDirection: 'row', flexWrap: 'wrap', width: 260, justifyContent: 'space-between' },
+  amount: { fontSize: 56, width:'100%',textAlign:'center', fontFamily: font.displayBold, color: color.forestDeep, marginVertical: 18 },
+  keypad: { flexDirection: 'row', flexWrap: 'wrap', width: '100%', maxWidth:260, justifyContent: 'space-between' },
   key: {
-    width: 76,
+    width: '29%',
     height: 60,
     alignItems: 'center',
     justifyContent: 'center',

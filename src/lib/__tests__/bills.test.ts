@@ -23,6 +23,7 @@ import {
   resolveStartupBillNotification,
   eraseDeletedAccountBills,
   type Bill,
+  verifiedBillCurrency, parseBillAmount, exportOwnedBills,
 } from '../bills';
 
 const mockStore = new Map<string, string>();
@@ -69,6 +70,7 @@ function makeBill(over: Partial<Bill> = {}): Bill {
     id: 'b1',
     name: 'Rent',
     amount: 15000,
+    currency: 'INR', currencyMinorUnit: 2, amountUnit: 'major',
     category: 'housing',
     dueDay: 15,
     repeatMonthly: true,
@@ -82,6 +84,28 @@ beforeEach(async () => {
   mockStore.clear();
   mockScheduled.length = 0;
   await setBillAccount('account-a');
+});
+
+it('keeps explicit GBP/KWD amounts exact and rejects unknown metadata or excess precision',async()=>{
+  expect(parseBillAmount('19.99','GBP','en-GB')).toBe(19.99);expect(parseBillAmount('1.001','KWD','en')).toBe(1.001);
+  expect(parseBillAmount('19.99','JPY','en')).toBeNull();expect(parseBillAmount('1.0001','KWD','en')).toBeNull();expect(parseBillAmount('19.99','ZZZ','en')).toBeNull();
+  const bill=makeBill({amount:1.001,currency:'KWD',currencyMinorUnit:3});await saveBill(bill);
+  expect((await getBills(true))[0]).toMatchObject({amount:1.001,currency:'KWD',currencyMinorUnit:3,amountUnit:'major'});expect(verifiedBillCurrency(bill)).toBe('KWD');
+  await expect(saveBill({...bill,currency:'GBP',currencyMinorUnit:2})).rejects.toThrow('cannot be changed');
+  await expect(saveBill({...bill,amount:1.0001})).rejects.toThrow('precision');
+});
+it('preserves owned legacy values as unverified and refuses to relabel or alter their amount',async()=>{
+  const old=makeBill({amount:125,currency:undefined,currencyMinorUnit:undefined,amountUnit:undefined});
+  mockStore.set('ari_bills:account:account-a',JSON.stringify([old]));const legacy=(await getBills(true))[0];expect(verifiedBillCurrency(legacy)).toBeNull();
+  await saveBill({...legacy,name:'Renamed'});expect((await getBills(true))[0]).toMatchObject({amount:125,name:'Renamed'});expect((await getBills(true))[0].currency).toBeUndefined();
+  await expect(saveBill({...legacy,amount:126})).rejects.toThrow('unverified');
+  await expect(saveBill({...legacy,currency:'GBP',currencyMinorUnit:2,amountUnit:'major'})).rejects.toThrow('cannot be changed');
+});
+it('rejects a new bill without explicit units and foreign-owner data in the current owner storage',async()=>{
+  await expect(saveBill(makeBill({currency:undefined,currencyMinorUnit:undefined,amountUnit:undefined}))).rejects.toThrow('currency');
+  mockStore.set('ari_bills:account:account-a',JSON.stringify([makeBill({ownerId:'foreign-owner'})]));
+  await expect(getBills(true)).rejects.toThrow('Invalid bill storage');
+  await expect(exportOwnedBills()).rejects.toThrow('Invalid bill storage');
 });
 
 it('uses a Hindi preview without bill names or amounts', async () => {

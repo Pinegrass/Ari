@@ -3,6 +3,7 @@ import React from 'react';
 import {render,fireEvent,waitFor,act} from '@testing-library/react-native';
 import AddTransactionScreen from '../AddTransactionScreen';
 import { parseExpenseAI } from '../../api/parse';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 const mockAdd=jest.fn(),mockUpdate=jest.fn(),mockDelete=jest.fn(),mockBack=jest.fn();
 const mockFetch=jest.fn();
 jest.mock('react-native-safe-area-context',()=>({SafeAreaView:require('react-native').View,useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0})}));
@@ -16,6 +17,15 @@ jest.mock('../../components/ui/Icon',()=>()=>null);
 jest.mock('../../api/parse',()=>({parseExpenseAI:jest.fn()}));
 jest.mock('@react-native-community/datetimepicker',()=>()=>null);
 const edit={id:'qa',type:'expense',amount:125.5,category:'food',description:'QA',note:'',date:'2026-09-12'};
+
+it('discards legacy unowned demo amounts instead of relabeling them in the account currency',async()=>{
+ jest.mocked(AsyncStorage.getItem).mockResolvedValueOnce('9876543');
+ const view=screen();
+ fireEvent.press(view.getByRole('button',{name:'9'}));
+ fireEvent.press(view.getByLabelText('Save entry'));
+ await waitFor(()=>expect(mockAdd).toHaveBeenCalledWith(expect.objectContaining({amount:9})));
+ expect(AsyncStorage.removeItem).toHaveBeenCalledWith('ari_onboarding_demo_amount');
+});
 function screen(editing=false){return render(<AddTransactionScreen {...({navigation:{goBack:mockBack},route:{params:editing?{editTransaction:edit}:undefined}} as unknown as React.ComponentProps<typeof AddTransactionScreen>)}/>);}
 beforeEach(()=>{jest.clearAllMocks();mockAdd.mockResolvedValue({ok:true});mockUpdate.mockResolvedValue({ok:true});mockDelete.mockResolvedValue(undefined);});
 it('enters and saves paise from the INR keypad, preserving trailing zero display',async()=>{

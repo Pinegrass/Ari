@@ -13,10 +13,12 @@ import {
   loadWidgetLanguage,
   clearWidgetSnapshot,
   currentWidgetRevision,
+  widgetSnapshotIsFresh,
   type WidgetScope,
 } from '../lib/widgetData';
 import type { Transaction } from '../types';
-import { toLocalISODate } from '../utils/dateHelpers';
+import { getCurrentMonth } from '../utils/dateHelpers';
+import { requestSessionRevision } from '../lib/requestSession';
 
 /** Push the current snapshot to the OS widget host. Best-effort. */
 export async function pushWidgetUpdate(): Promise<void> {
@@ -28,10 +30,11 @@ export async function pushWidgetUpdate(): Promise<void> {
       import('./AriWidget'),
     ]);
     const revision = currentWidgetRevision();
+    const session = requestSessionRevision();
     const [snapshot, language] = await Promise.all([loadWidgetSnapshot(), loadWidgetLanguage()]);
     await requestWidgetUpdate({
       widgetName: ARI_WIDGET_NAME,
-      renderWidget: () => renderAriWidget(revision === currentWidgetRevision() ? snapshot : null, language),
+      renderWidget: () => renderAriWidget(revision === currentWidgetRevision() && session === requestSessionRevision() && widgetSnapshotIsFresh(snapshot) ? snapshot : null, language),
       widgetNotFound: () => {
         /* widget not on the home screen — nothing to update */
       },
@@ -51,15 +54,18 @@ export async function refreshAriWidget(
   scope: WidgetScope,
   now: Date = new Date(),
 ): Promise<void> {
+  const session = requestSessionRevision();
   try {
-    const month = toLocalISODate(now).slice(0, 7);
+    const month = getCurrentMonth(scope.reportTimezone,now);
     const overall = scope.overallBudget;
     const overallLimit = overall?.userId === scope.ownerId && overall.month === month ? overall.limit : null;
     await saveWidgetSnapshot(computeWidgetSnapshot(
-      transactions.filter(row => row.userId === scope.ownerId),
-      budgets.filter(row => row.userId === scope.ownerId && row.month === month), now, overallLimit), scope);
+      transactions.filter(row => row.userId === scope.ownerId || row.userId === ''),
+      budgets.filter(row => row.userId === scope.ownerId && row.month === month), now, overallLimit,
+      {currency:scope.currency ?? undefined,reportTimezone:scope.reportTimezone}), scope);
     await pushWidgetUpdate();
   } catch {
+    if (session === requestSessionRevision()) await clearAriWidget();
     /* a widget refresh must never affect the write that triggered it */
   }
 }

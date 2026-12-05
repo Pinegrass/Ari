@@ -30,7 +30,7 @@ async function ensureAndroidChannel(): Promise<void> {
   });
 }
 
-export async function getExpoPushToken(): Promise<string | null> {
+export async function getExpoPushToken(options: {requestPermission?: boolean} = {}): Promise<string | null> {
   // Expo's docs — push tokens only work on physical devices. On
   // simulators we silently no-op so dev doesn't choke.
   if (!Device.isDevice) return null;
@@ -40,6 +40,7 @@ export async function getExpoPushToken(): Promise<string | null> {
   const existing = await Notifications.getPermissionsAsync();
   let status = existing.status;
   if (status !== 'granted') {
+    if (options.requestPermission === false) return null;
     const requested = await Notifications.requestPermissionsAsync();
     status = requested.status;
   }

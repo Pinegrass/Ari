@@ -2,38 +2,43 @@ import { useLanguage } from '../i18n/LanguageContext';
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, Modal, FlatList,
-  StyleSheet, ActivityIndicator,
+  StyleSheet, ActivityIndicator, TextInput,
 } from 'react-native';
 import Icon from './ui/Icon';
 import { color, font } from '../theme/tokens';
 import * as localesApi from '../api/locales';
-import type { LocaleInfo } from '../utils/locale';
-import { getLocale, SUPPORTED_COUNTRIES } from '../utils/locale';
+import {countryDisplayName,getCountryMetadata,type CountryMetadata} from '../utils/globalLocales';
+import {getWorldwideCopy} from '../i18n/worldwideCopy';
 
 interface Props {
   value: string;          // current country code
   onChange: (code: string) => void;
   /** Optional: show only a compact flag+code pill instead of full name */
   compact?: boolean;
+  onAvailabilityChange?:(countries:string[]|null)=>void;
+  refreshKey?:number;
 }
 
-export default function CountryPicker({ value, onChange, compact }: Props) {
-  const { phrase } = useLanguage();
+export default function CountryPicker({ value, onChange, compact,onAvailabilityChange,refreshKey }: Props) {
+  const { phrase, language } = useLanguage();
   const [visible, setVisible] = useState(false);
-  const [locales, setLocales] = useState<LocaleInfo[]>(() =>
-    SUPPORTED_COUNTRIES.map((c) => getLocale(c))
-  );
+  const [locales, setLocales] = useState<CountryMetadata[]>([]);
+  const [loading,setLoading]=useState(true),[error,setError]=useState(false),[attempt,setAttempt]=useState(0);
+  const retry=()=>{setLoading(true);setError(false);onAvailabilityChange?.(null);setAttempt(value=>value+1);};
 
   useEffect(() => {
-    // Fetch full list from backend (gets any newly added countries)
+    let active=true;
+    onAvailabilityChange?.(null);
     localesApi.getSupportedLocales().then((supported) => {
-      setLocales(supported.filter((locale) => SUPPORTED_COUNTRIES.includes(locale.code)));
+      if(active){setLocales(supported);onAvailabilityChange?.(supported.map(country=>country.code));setError(false);}
     }).catch(() => {
-      // Fallback to the built-in list — already loaded above
-    });
-  }, []);
+      if(active){setError(true);onAvailabilityChange?.(null);}
+    }).finally(()=>{if(active)setLoading(false);});
+    return()=>{active=false;};
+  }, [attempt,refreshKey,onAvailabilityChange]);
 
-  const current = getLocale(value);
+  const current = getCountryMetadata(value);
+  const name=value?countryDisplayName(value,language??'en'):phrase('Select your country');
 
   if (compact) {
     return (
@@ -45,12 +50,13 @@ export default function CountryPicker({ value, onChange, compact }: Props) {
           activeOpacity={0.7}
         >
           <Text style={styles.compactText}>
-            {phrase(current.name)} ({current.symbol})
+            {name}{current?.currency?` (${current.currency})`:''}
           </Text>
           <Icon name="chevron-down" size={14} color={color.inkFaint} />
         </TouchableOpacity>
         <CountryModal
           visible={visible}
+          loading={loading} error={error} onRetry={retry}
           locales={locales}
           selected={value}
           onSelect={(c) => { onChange(c); setVisible(false); }}
@@ -70,15 +76,16 @@ export default function CountryPicker({ value, onChange, compact }: Props) {
       >
         <Text style={styles.fullLabel}>{phrase("Country")}</Text>
         <View style={styles.fullRow}>
-          <Text style={styles.fullValue}>{phrase(value ? current.name : 'Select your country')}</Text>
-          {!!value && <Text style={styles.fullCurrency}>
-            {current.currency} ({current.symbol})
+          <Text style={styles.fullValue}>{name}</Text>
+          {!!current?.currency && <Text style={styles.fullCurrency}>
+            {current.currency}
           </Text>}
           <Icon name="chevron-down" size={16} color={color.inkFaint} />
         </View>
       </TouchableOpacity>
       <CountryModal
         visible={visible}
+        loading={loading} error={error} onRetry={retry}
         locales={locales}
         selected={value}
         onSelect={(c) => { onChange(c); setVisible(false); }}
@@ -89,15 +96,18 @@ export default function CountryPicker({ value, onChange, compact }: Props) {
 }
 
 function CountryModal({
-  visible, locales, selected, onSelect, onClose,
+  visible, locales, selected, onSelect, onClose, loading,error,onRetry,
 }: {
   visible: boolean;
-  locales: LocaleInfo[];
+  locales: CountryMetadata[];
+  loading:boolean;error:boolean;onRetry:()=>void;
   selected: string;
   onSelect: (code: string) => void;
   onClose: () => void;
 }) {
-  const { phrase } = useLanguage();
+  const { phrase,language } = useLanguage(),copy=getWorldwideCopy(language);
+  const [query,setQuery]=useState('');
+  const results=locales.filter(country=>(country.code+' '+country.name+' '+countryDisplayName(country.code,language??'en')).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
@@ -109,11 +119,15 @@ function CountryModal({
             </TouchableOpacity>
           </View>
 
-          {locales.length === 0 ? (
+          <TextInput accessibilityLabel={copy.searchCountries} placeholder={copy.searchCountries} value={query} onChangeText={setQuery} autoCapitalize="none" style={{margin:12,borderWidth:1,borderColor:color.line,borderRadius:8,padding:12,color:color.ink}}/>
+          {loading ? (
             <ActivityIndicator style={{ marginTop: 40 }} color={color.forest} />
+          ) : error ? (<View style={{padding:16}}><Text accessibilityRole="alert">{copy.countriesUnavailable}</Text><TouchableOpacity accessibilityRole="button" onPress={onRetry}><Text>{copy.retry}</Text></TouchableOpacity></View>
           ) : (
             <FlatList
-              data={locales}
+              data={results}
+              keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={<Text style={{padding:16}}>{copy.noResults}</Text>}
               keyExtractor={(l) => l.code}
               renderItem={({ item }) => (
                 <TouchableOpacity
@@ -126,9 +140,9 @@ function CountryModal({
                   activeOpacity={0.7}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.countryName}>{phrase(item.name)}</Text>
+                    <Text style={styles.countryName}>{countryDisplayName(item.code,language??'en')}</Text>
                     <Text style={styles.countryMeta}>
-                      {item.currency} ({item.symbol})
+                      {item.currencies.length?item.currencies.join(' / '):copy.chooseCurrency}
                     </Text>
                   </View>
                   {item.code === selected && (

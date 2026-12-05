@@ -1,0 +1,26 @@
+import React from 'react';
+import {fireEvent,render} from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import OnboardingScreen from '../OnboardingScreen';
+import {onboardingMoneyCopy} from '../../i18n/onboardingMoneyCopy';
+jest.mock('../../components/ScreenShell',()=>({children}:{children:React.ReactNode})=>children);
+jest.mock('../../components/LanguageControl',()=>()=>null);
+jest.mock('../../components/ui/Icon',()=>()=>null);
+jest.mock('../../hooks/useHaptics',()=>({useHaptics:()=>({light:jest.fn(),success:jest.fn()})}));
+jest.mock('../../lib/analytics',()=>({track:jest.fn()}));
+jest.mock('../../utils/detectCountry',()=>({detectCountryFromDevice:()=> 'PA'}));
+jest.mock('../../i18n/LanguageContext',()=>({useLanguage:()=>({language:'en',phrase:(text:string)=>text})}));
+test('practice amounts remain examples without a guessed country currency or financial carry-over',()=>{
+ jest.clearAllMocks();
+ const view=render(<OnboardingScreen onComplete={jest.fn()}/>);
+ fireEvent.press(view.getByRole('button',{name:'Next'}));
+ fireEvent.press(view.getByRole('button',{name:'Next'}));
+ expect(view.getByText(onboardingMoneyCopy('en').help)).toBeTruthy();
+ for(const key of ['9','8','7','6','5','4','3'])fireEvent.press(view.getByRole('button',{name:key}));
+ const amount=view.getByText('9,876,543');
+ expect(amount.props.numberOfLines).toBe(1);
+ expect(amount.props.adjustsFontSizeToFit).toBe(true);
+ fireEvent.press(view.getByRole('button',{name:'Log it'}));
+ expect(view.getByText(onboardingMoneyCopy('en').done)).toBeTruthy();
+ expect(AsyncStorage.setItem).not.toHaveBeenCalledWith('ari_onboarding_demo_amount',expect.anything());
+});

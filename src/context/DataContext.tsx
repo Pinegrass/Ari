@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { ApiError } from '../api/client';
+import {isMoneyProfileReady} from '../utils/moneyProfile';
 import { AiPermissionError } from '../lib/aiPermission';
 import * as txnApi from '../api/transactions';
 import * as budgetApi from '../api/budgets';
@@ -25,6 +26,8 @@ import { checkAndGenerateDue } from '../lib/recurringEngine';
 import { refreshAriWidget } from '../widgets/updateWidget';
 import { usePrivacy } from './PrivacyContext';
 import { useLanguage } from '../i18n/LanguageContext';
+import type {Language} from '../i18n/languages';
+import {getChatCopy,isChatIntroduction} from '../i18n/chatCopy';
 import { track, bucketAmount } from '../lib/analytics';
 import { addBreadcrumb } from '../config/sentry';
 import { useAuth } from './AuthContext';
@@ -94,6 +97,7 @@ interface DataContextValue {
       date?: string;
       recurrenceRule?: Transaction['recurrenceRule'];
       isPaused?: boolean;
+      isRecurring?: boolean;
     }
   ) => Promise<SaveOutcome>;
   saveBudget: (data: { category: string; limit: number; month: string }) => Promise<void>;
@@ -130,11 +134,7 @@ export type SaveOutcome =
 
 const DataContext = createContext<DataContextValue | null>(null);
 
-const INITIAL_TOMO_MESSAGE: ChatMessage = {
-  role: 'assistant',
-  content:
-    "Hey! 👋 I'm Tomo, your personal finance coach. How can I help you build better money habits today?",
-};
+const initialTomoMessage = (language:Language):ChatMessage => ({role:'assistant',content:getChatCopy(language).intro});
 
 function normalizeNudge(data: Nudge): Nudge {
   if (data.id && data.trigger && data.actionPrompt) return data;
@@ -150,6 +150,7 @@ function normalizeNudge(data: Nudge): Nudge {
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  if (!isMoneyProfileReady(user)) return <>{children}</>;
   // Remount before rendering another owner's screens; an effect-based reset
   // would allow one paint of the previous owner's financial state.
   return <AccountDataProvider key={user?.id ?? '__signed_out__'}>{children}</AccountDataProvider>;
@@ -157,6 +158,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
 function AccountDataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const reportTimezone = user?.reportTimezone;
+  const accountCurrency = user?.currency;
   const { isPrivate } = usePrivacy();
   const { language } = useLanguage();
   const { fetchWithCache } = useOfflineCache();
@@ -169,17 +172,25 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [overallBudget, setOverallBudget] = useState<OverallBudget | null>(null);
-  const [nudge, setNudge] = useState<Nudge | null>(null);
-  const [insights, setInsights] = useState<Insight[]>([]);
+  const [nudgeState, setNudgeState] = useState<{language:Language;value:Nudge|null}|null>(null);
+  const [insightState, setInsightState] = useState<{language:Language;value:Insight[]}|null>(null);
+  const nudge = nudgeState?.language === language ? nudgeState.value : null;
+  const insights = insightState?.language === language ? insightState.value : [];
+  const nudgeRequest = useRef(0), insightRequest = useRef(0);
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
   const [userCategories, setUserCategories] = useState<UserCategoryData[]>([]);
   const [dailyData, setDailyData] = useState<reportsApi.DailyAnalytics | null>(null);
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([
-    INITIAL_TOMO_MESSAGE,
+    initialTomoMessage(language),
   ]);
   const [loadingData, setLoadingData] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [tomoLoading, setTomoLoading] = useState(false);
+
+  useEffect(()=>{
+    setChatHistory(previous => previous.length===1 && previous[0].role==='assistant' && isChatIntroduction(previous[0].content)
+      ? [initialTomoMessage(language)] : previous);
+  },[language]);
 
   const handleError = useCallback(
     (err: unknown) => {
@@ -210,7 +221,7 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
   const runRecurringCheck = useCallback(async () => {
     try {
       const current = await localStore.getAll();
-      const newInstances = await checkAndGenerateDue(current);
+      const newInstances = await checkAndGenerateDue(current, reportTimezone);
       if (newInstances.length > 0) {
         setTransactions(await localStore.getAll());
       }
@@ -218,7 +229,7 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
       // Recurring generation is best-effort — never block the load path.
       addBreadcrumb('recurring', `checkAndGenerateDue failed: ${err}`, 'warning');
     }
-  }, []);
+  }, [reportTimezone]);
 
   const fetchTransactions = useCallback(async () => {
     if (pullBusy.current) return;
@@ -300,13 +311,14 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
     void refreshAriWidget(transactions, budgets, {
       ownerId: user?.id ?? null, country: user?.country ?? null,
       currency: user?.currency ?? null, language, isPrivate, overallBudget,
+      reportTimezone: user?.reportTimezone,
       ready: transactions.length > 0 || hasConfirmedTransactionSnapshot,
     });
-  }, [transactions, budgets, overallBudget, user?.id, user?.country, user?.currency, language, isPrivate, hasConfirmedTransactionSnapshot]);
+  }, [transactions, budgets, overallBudget, user?.id, user?.country, user?.currency, user?.reportTimezone, language, isPrivate, hasConfirmedTransactionSnapshot]);
 
   const fetchSummary = useCallback(async () => {
     try {
-      const month = getCurrentMonth();
+      const month = getCurrentMonth(reportTimezone);
       const data = await fetchWithCache(`summary_${month}`, () =>
         txnApi.getSummary(month)
       );
@@ -314,25 +326,25 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       handleError(err);
     }
-  }, [handleError, fetchWithCache]);
+  }, [handleError, fetchWithCache, reportTimezone]);
 
   const fetchDailyData = useCallback(
-    async (month = getCurrentMonth()) => {
+    async (month = getCurrentMonth(reportTimezone)) => {
       try {
         const data = await fetchWithCache(`daily_${month}`, () =>
-          reportsApi.getDailyAnalytics(month)
+          reportsApi.getDailyAnalytics(month, accountCurrency)
         );
         setDailyData(data);
       } catch (err) {
         handleError(err);
       }
     },
-    [handleError, fetchWithCache]
+    [handleError, fetchWithCache, reportTimezone, accountCurrency]
   );
 
   const fetchBudgets = useCallback(async () => {
     try {
-      const month = getCurrentMonth();
+      const month = getCurrentMonth(reportTimezone);
       const data = await fetchWithCache(`budgets_${month}`, () =>
         budgetApi.getBudgets(month)
       );
@@ -344,40 +356,43 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       handleError(err);
     }
-  }, [handleError, fetchWithCache]);
+  }, [handleError, fetchWithCache, reportTimezone]);
 
   const fetchNudge = useCallback(async () => {
+    const request = ++nudgeRequest.current;
     try {
       const cacheOwner = user?.id ?? 'anonymous';
-      const raw = await fetchWithCache(`nudge_${cacheOwner}`, () => tomoApi.getNudge());
-      if (!raw) { setNudge(null); return; }
+      const raw = await fetchWithCache(`nudge_${cacheOwner}_${language}`, () => tomoApi.getNudge(language));
+      if(request!==nudgeRequest.current)return;
+      if (!raw) { setNudgeState({language,value:null}); return; }
       const data = normalizeNudge(raw);
       const dismissed = user
         ? await isNudgeRecentlyDismissed(user.id, data.id)
         : false;
-      setNudge(dismissed ? null : data);
+      if(request===nudgeRequest.current)setNudgeState({language,value:dismissed ? null : data});
     } catch (err) {
       handleError(err);
     }
-  }, [handleError, fetchWithCache, user]);
+  }, [handleError, fetchWithCache, user, language]);
 
   const dismissNudge = useCallback(async (item: Nudge) => {
     if (!user) return;
     // Server acknowledgement is required so scheduled pushes share dismissal.
     await tomoApi.dismissNudge(item.id);
     await dismissNudgeForUser(user.id, item.id).catch(() => {});
-    setNudge((current) => current?.id === item.id ? null : current);
+    setNudgeState(current => current?.value?.id === item.id ? {...current,value:null} : current);
     await fetchNudge();
   }, [user, fetchNudge]);
 
   const fetchInsights = useCallback(async () => {
+    const request=++insightRequest.current;
     try {
-      const data = await fetchWithCache('insights', () => tomoApi.getInsights());
-      setInsights(data.insights ?? []);
+      const data = await fetchWithCache(`insights_${language}`, () => tomoApi.getInsights(language));
+      if(request===insightRequest.current)setInsightState({language,value:data.insights ?? []});
     } catch (err) {
       handleError(err);
     }
-  }, [handleError, fetchWithCache]);
+  }, [handleError, fetchWithCache, language]);
 
   const refreshDerivedFinancialData = useCallback(async () => {
     await Promise.all([
@@ -547,6 +562,7 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
         date?: string;
         recurrenceRule?: Transaction['recurrenceRule'];
         isPaused?: boolean;
+        isRecurring?: boolean;
         resumeFrom?: string | null;
       }
     ): Promise<SaveOutcome> => {
@@ -554,12 +570,13 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
       const updated = await localStore.update(id, {
         type: patch.type as Transaction['type'] | undefined,
         amount: patch.amount,
-        category: patch.category ?? null,
+        category: patch.category,
         description: patch.description,
         note: patch.note,
         date: patch.date,
         recurrenceRule: patch.recurrenceRule,
         isPaused: patch.isPaused,
+        isRecurring: patch.isRecurring,
         resumeFrom: patch.resumeFrom,
       });
       // Row disappeared (e.g. deleted concurrently) — nothing to edit. Not a
@@ -730,8 +747,7 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           {
             role: 'assistant',
-            content:
-              "Sorry, I'm having trouble connecting right now. Please try again in a moment.",
+            content: getChatCopy(language).connectionError,
           },
         ]);
         return false;
@@ -739,12 +755,12 @@ function AccountDataProvider({ children }: { children: React.ReactNode }) {
         if (current()) setTomoLoading(false);
       }
     },
-    [chatHistory, handleError]
+    [chatHistory, handleError, language]
   );
 
   const clearChat = useCallback(() => {
-    setChatHistory([INITIAL_TOMO_MESSAGE]);
-  }, []);
+    setChatHistory([initialTomoMessage(language)]);
+  }, [language]);
 
   return (
     <DataContext.Provider

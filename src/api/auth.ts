@@ -2,6 +2,7 @@ import { apiRequest, ApiError } from './client';
 import type { User, RegisterPayload } from '../types';
 import { currentBillAccount, exportOwnedBills } from '../lib/bills';
 import { requestAccountId, requestSessionRevision } from '../lib/requestSession';
+import {isMoneyProfileReady} from '../utils/moneyProfile';
 
 // refresh_token is optional so the frontend keeps working against a backend
 // that hasn't been redeployed with the refresh_token field yet. The Supabase
@@ -18,11 +19,14 @@ export interface VerificationRequiredResponse {
   verificationRequired: true;
 }
 
-export const login = (email: string, password: string) =>
-  apiRequest<AuthSessionResponse>('/auth/login', {
+export const login = async (email: string, password: string) => {
+  const session = await apiRequest<AuthSessionResponse>('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
+  validateMoneyProfile(session.user);
+  return session;
+};
 
 export const register = async (_payload: RegisterPayload): Promise<AuthSessionResponse | VerificationRequiredResponse> => {
   throw new ApiError(403, 'Use Google or Apple to create an account.', { code: 'social_signup_required' });
@@ -35,7 +39,11 @@ export const getProviderProfile = async () => {
   return user;
 };
 
-export const getMe = () => apiRequest<User>('/auth/me');
+function validateMoneyProfile(user: User): User {
+  if (user.countrySetupRequired !== true && !isMoneyProfileReady(user)) throw new ApiError(426, 'Updated account currency support required.', {code:'unsupported_money_contract'});
+  return user;
+}
+export const getMe = async () => validateMoneyProfile(await apiRequest<User>('/auth/me'));
 
 /** Server account records plus this device's verified-owner local bills. */
 export interface DataExport {
@@ -72,16 +80,17 @@ export interface PatchMePayload {
   monthlyIncome?: number | null;
   /** ISO 3166-1 alpha-2. Backend also syncs `currency` to the new locale. */
   country?: string;
+  reportTimezone?: string;
 }
 
 /** PATCH /api/auth/me — update a small subset of profile fields. */
-export const patchMe = (payload: PatchMePayload) =>
-  apiRequest<User>('/auth/me', {
+export const patchMe = async (payload: PatchMePayload) =>
+  validateMoneyProfile(await apiRequest<User>('/auth/me', {
     method: 'PATCH',
     body: JSON.stringify(payload),
-  });
+  }));
 
 /** First-run selection is a separate, idempotent server contract. */
-export const completeOnboarding = (name: string, country: string) =>
-  apiRequest<User>('/auth/onboarding', { method: 'POST',
-    body: JSON.stringify({ contract: 'provider-onboarding-v1', name, country }) });
+export const completeOnboarding = async (name: string, country: string, currency: string, timezone: string) =>
+  validateMoneyProfile(await apiRequest<User>('/auth/onboarding', { method: 'POST',
+    body: JSON.stringify({ contract: 'provider-onboarding-v2', name, country, currency, timezone }) }));

@@ -1,5 +1,5 @@
 import {useLanguage as useCopyLanguage} from '../i18n/LanguageContext';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,9 @@ import {
 } from 'react-native';
 import ScreenShell from '../components/ScreenShell';
 import { useData } from '../context/DataContext';
+import { useAuth } from '../context/AuthContext';
+import { isMoneyProfileReady } from '../utils/moneyProfile';
+import { isAccountDeleted } from '../lib/accountStorage';
 import * as authApi from '../api/auth';
 import { getPnlReport } from '../api/reports';
 import { buildPnlCsv, buildTransactionsCsv, saveOrShareFile } from '../utils/exportFiles';
@@ -20,7 +23,7 @@ import Button from '../components/ui/Button';
 import AnimatedEntry from '../components/ui/AnimatedEntry';
 import Icon from '../components/ui/Icon';
 import { getExportCopy } from '../i18n/exportCopy';
-import { requestSessionRevision } from '../lib/requestSession';
+import { requestAccountId, requestSessionRevision } from '../lib/requestSession';
 
 interface Props {
   onBack: () => void;
@@ -30,33 +33,51 @@ export default function ExportScreen({ onBack }: Props) {
  const {phrase:localizeCopy,language}=useCopyLanguage();
  const copy = getExportCopy(language);
   const { transactions } = useData();
+  const { user } = useAuth();
+  const profileReady = !!user && isMoneyProfileReady(user) && requestAccountId() === user.id;
   const haptics = useHaptics();
   const [exporting, setExporting] = useState<'transactions' | 'pnl' | 'full' | null>(null);
+  useEffect(() => { setExporting(null); }, [user?.id]);
 
   const today = () => new Date().toISOString().slice(0, 10);
+
+  const beginExport = () => {
+    const owner = user?.id;
+    const revision = requestSessionRevision();
+    const current = () => !!owner && owner === requestAccountId() && revision === requestSessionRevision();
+    const assertCurrent = async () => {
+      if (!current() || await isAccountDeleted(owner!)) throw new Error('Export account changed');
+      if (!current()) throw new Error('Export account changed');
+    };
+    return {current, assertCurrent};
+  };
 
   const deliverFile = async (
     filename: string,
     contents: string,
     mimeType: string,
     fallbackTitle: string,
+    guard: ReturnType<typeof beginExport>,
   ) => {
-    const revision = requestSessionRevision();
+    await guard.assertCurrent();
     try {
-      const outcome = await saveOrShareFile(filename, contents, mimeType);
-      if (requestSessionRevision() !== revision) return;
+      const outcome = await saveOrShareFile(filename, contents, mimeType, guard.assertCurrent);
+      await guard.assertCurrent();
       if (outcome === 'saved') {
         Alert.alert(copy.complete, `${filename}\n${copy.saved}`);
       }
       if (outcome !== 'cancelled') haptics.success();
     } catch {
-      if (requestSessionRevision() !== revision) throw new Error('Export account changed');
-      await Share.share({ message: contents, title: fallbackTitle });
-      haptics.success();
+      await guard.assertCurrent();
+      const result = await Share.share({ message: contents, title: fallbackTitle });
+      await guard.assertCurrent();
+      if (result.action !== Share.dismissedAction) haptics.success();
     }
   };
 
   const handleExport = async () => {
+    if (!profileReady) return;
+    const guard = beginExport();
     if (transactions.length === 0) {
       Alert.alert(copy.noData, copy.addEntries);
       return;
@@ -66,65 +87,75 @@ export default function ExportScreen({ onBack }: Props) {
     haptics.light();
 
     try {
+      await guard.assertCurrent();
       await deliverFile(
         `ari-transactions-${today()}.csv`,
-        buildTransactionsCsv(transactions),
+        buildTransactionsCsv(transactions, {ownerId:user!.id, currency:user!.currency!, accountVerified:true}),
         'text/csv',
         'Ari Transactions Export',
+        guard,
       );
     } catch {
+      if (!guard.current()) return;
       Alert.alert(copy.failed, copy.retry);
       haptics.error();
     } finally {
-      setExporting(null);
+      if (guard.current()) setExporting(null);
     }
   };
 
   const handlePnlExport = async () => {
-    const revision = requestSessionRevision();
+    if (!profileReady) return;
+    const guard = beginExport();
     setExporting('pnl');
     haptics.light();
     try {
-      const report = await getPnlReport(12);
-      if (requestSessionRevision() !== revision) throw new Error('Export account changed');
+      await guard.assertCurrent();
+      const report = await getPnlReport(12, user!.currency!);
+      await guard.assertCurrent();
       if (report.months.length === 0) {
         Alert.alert(copy.noData, copy.addEntries);
         return;
       }
       await deliverFile(
         `ari-pnl-${today()}.csv`,
-        buildPnlCsv(report),
+        buildPnlCsv(report, {ownerId:user!.id, currency:user!.currency!, accountVerified:true}),
         'text/csv',
         'Ari P&L Export',
+        guard,
       );
     } catch {
+      if (!guard.current()) return;
       Alert.alert(copy.failed, copy.retry);
       haptics.error();
     } finally {
-      setExporting(null);
+      if (guard.current()) setExporting(null);
     }
   };
 
   // Explicitly scoped server records plus current-device account-owned bills.
   const handleFullExport = async () => {
-    const revision = requestSessionRevision();
+    const guard = beginExport();
     setExporting('full');
     haptics.light();
 
     try {
+      await guard.assertCurrent();
       const data = await authApi.exportMyData();
-      if (requestSessionRevision() !== revision) throw new Error('Export account changed');
+      await guard.assertCurrent();
       await deliverFile(
         `ari-account-and-bills-${today()}.json`,
         JSON.stringify(data, null, 2),
         'application/json',
         copy.accountTitle,
+        guard,
       );
     } catch {
+      if (!guard.current()) return;
       Alert.alert(copy.failed, copy.retry);
       haptics.error();
     } finally {
-      setExporting(null);
+      if (guard.current()) setExporting(null);
     }
   };
 
@@ -150,19 +181,19 @@ export default function ExportScreen({ onBack }: Props) {
               {copy.csvHelp}
             </Text>
             <Text style={styles.txnCount}>
-              {copy.transactionCount}: {transactions.length}
+              {copy.transactionCount}: {profileReady ? transactions.filter(row => row.userId === user!.id || row.userId === '').length : 0}
             </Text>
           </View>
         </AnimatedEntry>
 
         <AnimatedEntry delay={250}>
-          <Button onPress={handleExport} loading={exporting === 'transactions'} disabled={exporting !== null} fullWidth accessibilityLabel={copy.transactionButton} accessibilityRole="button">
+          <Button onPress={handleExport} loading={exporting === 'transactions'} disabled={exporting !== null || !profileReady} fullWidth accessibilityLabel={copy.transactionButton} accessibilityRole="button">
             {copy.transactionButton}
           </Button>
         </AnimatedEntry>
 
         <AnimatedEntry delay={325}>
-          <Button onPress={handlePnlExport} loading={exporting === 'pnl'} disabled={exporting !== null} variant="secondary" fullWidth accessibilityLabel={copy.pnlButton} accessibilityRole="button">
+          <Button onPress={handlePnlExport} loading={exporting === 'pnl'} disabled={exporting !== null || !profileReady} variant="secondary" fullWidth accessibilityLabel={copy.pnlButton} accessibilityRole="button">
             {copy.pnlButton}
           </Button>
         </AnimatedEntry>

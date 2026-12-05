@@ -1,4 +1,17 @@
-# Current release state — 4 December 2026 IST
+# Current state — worldwide implementation, 4 December 2026 IST
+
+Latest checkpoint in60-HANDOFF supersedes below: backend0ba5CIpass,stage086withverified20columnmigration/globalflagON onlyforacceptance. Mobilefull1095tests103suites+1skip/lint/tscPASS BEFORE newest6langnudges/RTLfixes; sourcescurrentlydirty. Web0de335unit29browser/build/CI/VercelpreviewPASS,workernewlanguageeditsdirty. No worldwideAPK/publicrelease/productionmigrationyet. Exactpublic57source4b4ae8/runtime84cc,HTTPledgerlegacyretainedbutamount-onlygoalsneedsecureupgradebridge; prodschemaallprerequisitesmissing. OwnerOnePlusunlockquestionpending,neverautomateunlock. Agentownership+nextstepsat60top.
+
+Owner explicitly chose WORLDWIDE WITH LOCAL CURRENCIES after senior audit found only4account countries. Newfeaturework across3repos is underway; frozen77deviceQA isbaseline, notworldwidereleaseacceptance. Currentownership: rootMOBILE; senior_launch_audit BACKEND+canonicalglobalregistry; senior_worker_qa WEB; senior_device_qa OnePlus ONLY. Do noteditanotheragent'sruntimefilesorusephoneconcurrently.
+
+Frozen77all4CI47387096157PASS/882tests; backendbf30all5CI47387419432PASS/815tests/pinnedmobile77bridge; webd0b4allGitHub/Vercel47386548163PASS/169units15browser/build. Stage2846e3f5...SUCCESS/healthy39hostedconsentchecksPASS/2fixtureAdmin404/0rows46columns. Newglobaldirtysourceisnotvalidatedbythesechecks.
+
+ProductionoldmonthlyworkerNOWPAUSED: MONTHLY_REVIEW_WORKER_ENABLED=false, cronremoved,restartNEVER, deploymentcb247294-1691-4f04-8b09-77fa167945de. Logmonthly_schedule_required beforeapp/DB/providerimports. Configpin711vsdeploymentmetadata0e2400d documented; exactworker/monthlyfilesidentical. APIstill833healthy. No customerbatch/newproductionAPI/native/OTApublication.
+
+QAAPKbeb091cc FINISHED/source77, isolatedcom.pinegrass.ari.acceptance1.3.0(1), arm64/staging/OTAoff staticPASS; SHA25614a0b0d4e739756363d77384b9c1c8bc5688148c648348c73851a152bf54784a,61083264bytes. Deviceinstalled; GBsetupGBPHome+all4Backfixes/all7SettingslocalviewsphysicalPASS. FictionalCRUD/consent/isolationcontinues. PersonalPlay73preserved/restoredEnglish+privacyoff. Do notclaimall463control definitions/497bindings46surfacescompleted.
+
+Canonicalregistryglobal_locale_data.json hash9d68f16901f62671ed97be218223adeeecfd4a1f658584ea1dd7de8cc9a3838d:257countries/territories/153currenttendercurrencies/0,2,3exponents, pinnedSIX2026-09-17+CLDR49.0.0provenance. Mobilecopy src/data/global_locale_data.json byteidentical. Headercurrency-v2/onboardingv2explicitcurrency+IANAzone, oldclientexpandedprofile426/export+deleteexceptions, serverrolloutdefaultoff. No silentUSD/FX/exponentrounding orlegacyvaluesrelabel. Rootnewmoneyhelpers20tests+registry3tests+existingformat/locale27focusedPASS; broadernewsourceunfinished. Fulltechnicalcontinuity/nextsteps inlatest60-HANDOFF.
+# Frozen candidate checkpoint — 4 December 2026 IST (historical within this day)
 
 Ari remains free. New accounts use Google/Apple; existing email login stays. No SMTP purchase. Git author/committer dev@pinegrass.in; CLI dev-pinegrass only. Dashboards use the in-app browser; connected OnePlus testing explicitly authorized. Primary local root D:/Codex; reuse managed checkouts.
 
@@ -39,4 +52,3 @@ Production API8338784b2f44891ad9a442a0f299550e1fecbc6e provider-onboarding hotfi
 Both Google dev/admin accounts verified but IAM-denied for ari-app-db12a/884760562268. Do not repeat verification loops. Operational owner/provider billing/retention unverified. Basic identity-only external Testing is not itself a blocker; real Play73 login passed.
 
 Remaining gates: exact final CI, staging API and isolated native acceptance; compatible production schema/API/client/web/worker cutover; actual store-signed final phone check; Apple metadata/privacy/rights/screenshots/review; truthful eligible territories (China filings unresolved), fluent six-language/RTL review and operational monitoring/recovery/provider-retention ownership. Six UI languages, four account countries IN/US/GB/AU; no claim of worldwide local tax/banking support. No public promotion/new production deployment from this checkpoint. Old pack archived .ai/archive/2026-12-04-before-senior-audit/.
-

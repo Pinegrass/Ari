@@ -2,12 +2,16 @@ import type { Transaction } from '../types';
 import { displayLocale, type Language } from '../i18n/languages';
 import { phrase } from '../i18n/phrases';
 
-export const getCurrentMonth = (): string => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+export const getCurrentMonth = (timeZone?: string | null, now = new Date()): string => {
+  return toLocalISODate(now,timeZone).slice(0,7);
 };
 
-export const toLocalISODate = (date: Date): string => {
+export const toLocalISODate = (date: Date, timeZone?: string | null): string => {
+  if(timeZone){
+    const parts=new Intl.DateTimeFormat('en-US',{timeZone,calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
+    const part=(type:string)=>parts.find(value=>value.type===type)?.value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  }
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
@@ -67,6 +71,6 @@ export const groupTransactionsByDate = (
     }));
 };
 
-export const todayISO = (): string => {
-  return toLocalISODate(new Date());
+export const todayISO = (timeZone?: string | null, now = new Date()): string => {
+  return toLocalISODate(now,timeZone);
 };

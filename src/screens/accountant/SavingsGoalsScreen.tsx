@@ -1,3 +1,6 @@
+import {getCurrencyMetadata} from '../../utils/globalLocales';
+import {toMinorUnits,decimalSeparator} from '../../utils/moneyUnits';
+import {todayISO} from '../../utils/dateHelpers';
 import {useLanguage as useCopyLanguage} from '../../i18n/LanguageContext';
 import React, { useState, useCallback, useRef } from 'react';
 import {
@@ -112,9 +115,10 @@ export default function SavingsGoalsScreen() {
   };
 
   const openEdit = (goal: SavingsGoal) => {
+    if(goal.currency!==locale.currency){Alert.alert(localizeCopy('Different currency'),localizeCopy('Confirm goal currency'));return;}
     setEditGoal(goal);
     setGoalName(goal.name);
-    setTargetAmount(String(goal.targetAmount));
+    setTargetAmount(String(goal.targetAmount).replace('.',decimalSeparator(locale.localeTag)));
     setTargetDate(goal.targetDate || '');
     const idx = GOAL_ICONS.findIndex(i => i.icon === goal.icon);
     setSelectedIcon(idx >= 0 ? idx : 7);
@@ -498,9 +502,13 @@ function GoalCard({
   completed?: boolean;
 }) {
  const {phrase:localizeCopy}=useCopyLanguage();
+  const {locale}=useLocale();
   const { isPrivate } = usePrivacy();
+  const metadata=getCurrencyMetadata(goal.currency);
+  const invalid=goal.currency&&(!metadata||[goal.currentAmount,goal.targetAmount,goal.remainingAmount,goal.monthlyRequired].some(value=>toMinorUnits(value,metadata.minorUnit)===null));
+  if(invalid)return <View style={styles.goalCard}><Text>{goal.name}</Text><Text accessibilityRole="alert">{localizeCopy('Could not load goals')}</Text></View>;
   const formatAmount = (amount: number) => isPrivate ? '••••'
-    : `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(amount)} ${goal.currency || localizeCopy('Currency unconfirmed')}`;
+    : `${metadata?new Intl.NumberFormat(locale.localeTag, {maximumFractionDigits: metadata.minorUnit}).format(amount):String(amount)} ${goal.currency || localizeCopy('Currency unconfirmed')}`;
   const progressColor = completed
     ? color.forest
     : goal.percentage >= 75 ? color.forest
@@ -508,7 +516,7 @@ function GoalCard({
     : color.clay;
 
   const daysLeft = goal.targetDate
-    ? Math.max(Math.ceil((new Date(goal.targetDate).getTime() - Date.now()) / 86400000), 0)
+    ? Math.max(Math.ceil((Date.parse(goal.targetDate+'T00:00:00Z') - Date.parse(todayISO(locale.timezone)+'T00:00:00Z')) / 86400000), 0)
     : null;
 
   return (

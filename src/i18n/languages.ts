@@ -24,7 +24,7 @@ export function preferredLanguage(localeTag: string): Language {
   return isLanguage(languageCode) ? languageCode : 'en';
 }
 
-/** Older notification APIs accept only the original two message catalogs. */
-export function notificationLanguage(language: string): 'en' | 'hi' {
-  return language === 'hi' ? 'hi' : 'en';
+/** Only fixed, supported language identifiers reach deterministic APIs. */
+export function notificationLanguage(language: string): Language {
+  return isLanguage(language) ? language : 'en';
 }

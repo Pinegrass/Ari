@@ -2,6 +2,11 @@ import React, { useRef, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import ScreenShell from '../components/ScreenShell';
 import CountryPicker from '../components/CountryPicker';
+import CurrencyPicker from '../components/CurrencyPicker';
+import {getCalendars} from 'expo-localization';
+import {getCountryMetadata,isSupportedMoneyProfile} from '../utils/globalLocales';
+import {validReportTimezone} from '../utils/moneyProfile';
+import {getWorldwideCopy} from '../i18n/worldwideCopy';
 import LanguageControl from '../components/LanguageControl';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
@@ -18,21 +23,27 @@ import { requestSessionRevision } from '../lib/requestSession';
 
 export default function AccountSetupScreen() {
   const { user, completeOnboarding, logout } = useAuth();
-  const { phrase } = useLanguage();
+  const { phrase,language } = useLanguage(),copy=getWorldwideCopy(language);
   const [name, setName] = useState(user?.name ?? '');
   const [country, setCountry] = useState('');
+  const [currency,setCurrency]=useState('');
+  const [availableCountries,setAvailableCountries]=useState<string[]|null>(null),[catalogAttempt,setCatalogAttempt]=useState(0);
+  const [deviceTimezone]=useState(()=>{
+    try { const zone=getCalendars()?.[0]?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone; return validReportTimezone(zone)?zone:null; } catch { return null; }
+  });
+  const [timezone,setTimezone]=useState<string|null>(deviceTimezone);
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const save = async () => {
-    if (busy.current || !country || !name.trim()) return;
+    if (busy.current || !name.trim() || !availableCountries?.includes(country) || !isSupportedMoneyProfile(country,currency) || !validReportTimezone(timezone)) return;
     busy.current = true;
     setSaving(true);
     setError('');
     const revision = requestSessionRevision();
-    try { await completeOnboarding(name.trim(), country); }
-    catch { if (revision === requestSessionRevision()) setError('Could not finish account setup. Please try again.'); }
+    try { await completeOnboarding(name.trim(), country, currency, timezone); }
+    catch { if (revision === requestSessionRevision()) {setError('Could not finish account setup. Please try again.');setAvailableCountries(null);setCatalogAttempt(value=>value+1);} }
     finally { busy.current = false; setSaving(false); }
   };
   const removeAccount = async () => {
@@ -67,9 +78,17 @@ export default function AccountSetupScreen() {
     <Text style={{ fontFamily: font.body, color: color.inkSoft, marginBottom: 20 }}>{phrase('Choose your country and account currency before adding money records. This does not convert existing amounts.')}</Text>
     <ErrorBanner message={phrase(error)} />
     <Input label={phrase('Name')} value={name} onChangeText={setName} maxLength={100} editable={!saving && !deleting} />
-    <View pointerEvents={saving || deleting ? 'none' : 'auto'}><CountryPicker value={country} onChange={setCountry} /></View>
-    <Text style={{ fontFamily: font.body, color: color.inkSoft, marginVertical: 20 }}>{phrase('Available account countries: India, United States, United Kingdom and Australia.')}</Text>
-    <Button fullWidth onPress={save} loading={saving} disabled={!country || !name.trim() || saving || deleting}>{phrase('Continue')}</Button>
+    <View pointerEvents={saving || deleting ? 'none' : 'auto'}>
+      <CountryPicker value={country} refreshKey={catalogAttempt} onAvailabilityChange={setAvailableCountries} onChange={code=>{setCountry(code);setCurrency(getCountryMetadata(code)?.currency??'');}} />
+      <CurrencyPicker country={country} value={currency} onChange={setCurrency}/>
+    </View>
+    <Text style={{fontFamily:font.body,color:color.inkSoft,marginVertical:12}}>{copy.currencyHelp}</Text>
+    <Text accessibilityRole="header" style={{fontFamily:font.bodySemi,color:color.ink}}>{copy.timezone}</Text>
+    <Text style={{fontFamily:font.body,color:color.ink,marginVertical:8}}>{timezone??copy.confirmUtc}</Text>
+    <Text style={{fontFamily:font.body,color:color.inkSoft,marginBottom:12}}>{copy.timezoneHelp}</Text>
+    {deviceTimezone&&<Button variant="secondary" fullWidth disabled={saving||deleting} accessibilityState={{selected:timezone===deviceTimezone}} onPress={()=>setTimezone(deviceTimezone)}>{copy.deviceTimezone}</Button>}
+    {deviceTimezone!=='UTC'&&<Button variant="ghost" fullWidth disabled={saving||deleting} accessibilityState={{selected:timezone==='UTC'}} onPress={()=>setTimezone('UTC')}>{copy.utc}</Button>}
+    <Button fullWidth onPress={save} loading={saving} disabled={!availableCountries?.includes(country) || !isSupportedMoneyProfile(country,currency) || !validReportTimezone(timezone) || !name.trim() || saving || deleting}>{phrase('Continue')}</Button>
     <Button variant="ghost" fullWidth disabled={saving || deleting} onPress={logout}>{phrase('Sign out')}</Button>
     <Button variant="ghost" fullWidth disabled={saving || deleting} loading={deleting} onPress={removeAccount}>{phrase('Delete Account')}</Button>
   </ScrollView></ScreenShell>;

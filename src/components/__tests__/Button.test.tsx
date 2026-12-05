@@ -3,6 +3,10 @@ import { render, fireEvent } from '@testing-library/react-native';
 import Button from '../ui/Button';
 
 describe('Button', () => {
+  it('announces selected choices without letting a custom state hide a pending action',()=>{
+    const {getByRole}=render(<Button onPress={jest.fn()} loading accessibilityLabel="Use UTC" accessibilityState={{selected:true,disabled:false,busy:false}}>UTC</Button>);
+    expect(getByRole('button',{name:'Use UTC'}).props.accessibilityState).toMatchObject({selected:true,disabled:true,busy:true});
+  });
   it('renders children text', () => {
     const { getByText } = render(
       <Button onPress={() => {}}>Save</Button>

@@ -11,6 +11,7 @@ import AccountSetupScreen, { AccountServiceCheck } from '../screens/AccountSetup
 import Icon from '../components/ui/Icon';
 import { color, font } from '../theme/tokens';
 import type { RootStackParamList } from './navigationTypes';
+import {isMoneyProfileReady} from '../utils/moneyProfile';
 
 const Stack = createStackNavigator<RootStackParamList>();
 const ONBOARDING_KEY = 'ari_onboarding_done';
@@ -97,6 +98,7 @@ export default function RootNavigator() {
 
   if (user && typeof user.countrySetupRequired !== 'boolean') return <AccountServiceCheck />;
   if (user?.countrySetupRequired) return <AccountSetupScreen key={user.id} />;
+  if (user && !isMoneyProfileReady(user)) return <AccountServiceCheck />;
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>

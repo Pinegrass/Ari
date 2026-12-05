@@ -10,7 +10,7 @@ import Icon from '../components/ui/Icon';
 
 interface Props { onBack: () => void; }
 
-const LAST_UPDATED = '2026-12-03';
+const LAST_UPDATED = '2026-12-04';
 
 export default function TermsScreen({ onBack }: Props) {
   const {phrase, language, setLanguage}=useLanguage();
@@ -27,7 +27,7 @@ export default function TermsScreen({ onBack }: Props) {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <AnimatedEntry delay={0}>
           <TouchableOpacity accessibilityRole="button" onPress={() => { void setLanguage(language === 'hi' ? 'en' : 'hi'); }}><Text accessibilityLanguage={language === 'hi' ? 'en' : 'hi'} style={styles.lastUpdated}>{language === 'hi' ? 'Read in English' : 'हिन्दी में पढ़ें'}</Text></TouchableOpacity>
-          <Text accessibilityLanguage={contentLanguage} style={styles.lastUpdated}>{language === 'hi' ? 'अंतिम अपडेट: 3 दिसंबर 2026' : `Last updated: ${LAST_UPDATED}`}</Text>
+          <Text accessibilityLanguage={contentLanguage} style={styles.lastUpdated}>{language === 'hi' ? 'अंतिम अपडेट: 4 दिसंबर 2026' : `Last updated: ${LAST_UPDATED}`}</Text>
           {language === 'hi' ? termsHindi.map(([title, body]) => <View key={title}><Text accessibilityLanguage="hi" accessibilityRole="header" style={styles.sectionTitle}>{title}</Text><Text accessibilityLanguage="hi" style={styles.body}>{body}</Text></View>) : <>
 
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>1. Acceptance of Terms</Text>
@@ -40,7 +40,7 @@ export default function TermsScreen({ onBack }: Props) {
 
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>2. Eligibility</Text>
           <Text accessibilityLanguage={contentLanguage} style={styles.body}>
-            You must be at least 18 years of age to use Ari. By using Ari, you represent that you meet this age requirement. Financial profiles currently support India, the United States, the United Kingdom and Australia. Language availability does not imply support for every country's financial or tax rules.
+            You must be at least 18 years of age to use Ari. By using Ari, you represent that you meet this age requirement. Available country and currency choices are shown during account setup. Financial tracking and language availability do not imply support for every country's financial or tax rules. Ari does not convert recorded amounts between currencies.
           </Text>
 
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>3. Description of Service</Text>

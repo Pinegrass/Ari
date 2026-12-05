@@ -14,7 +14,9 @@
  * the syncEngine suite) so we can assert the row's true sync state.
  */
 import React from 'react';
-import { renderHook, act } from '@testing-library/react-native';
+import { renderHook, act, render } from '@testing-library/react-native';
+import { Text } from 'react-native';
+import {startAutoFlush} from '../../lib/syncEngine';
 import { DataProvider, useData } from '../DataContext';
 import { localStore } from '../../lib/localStore';
 import * as txnApi from '../../api/transactions';
@@ -23,6 +25,9 @@ import * as budgetApi from '../../api/budgets';
 import { refreshAriWidget } from '../../widgets/updateWidget';
 import { getCurrentMonth } from '../../utils/dateHelpers';
 import { AiPermissionError } from '../../lib/aiPermission';
+import type {Language} from '../../i18n/languages';
+import type {Nudge} from '../../types';
+import {getChatCopy} from '../../i18n/chatCopy';
 
 jest.mock('../../widgets/updateWidget', () => ({ refreshAriWidget: jest.fn() }));
 jest.mock('../../api/budgets', () => ({
@@ -32,7 +37,8 @@ jest.mock('../../api/budgets', () => ({
 }));
 
 jest.mock('../PrivacyContext', () => ({ usePrivacy: () => ({ isPrivate: false }) }));
-jest.mock('../../i18n/LanguageContext', () => ({ useLanguage: () => ({ language: 'en' }) }));
+let mockLanguage:Language='en';
+jest.mock('../../i18n/LanguageContext', () => ({ useLanguage: () => ({ language: mockLanguage }) }));
 
 jest.mock('@react-native-async-storage/async-storage', () => {
   let store: Record<string, string> = {};
@@ -86,6 +92,8 @@ jest.mock('../../api/transactions', () => ({
 }));
 jest.mock('../../api/tomo', () => ({
   chatWithTomo: jest.fn(),
+  getNudge: jest.fn(),
+  getInsights: jest.fn(),
 }));
 jest.mock('../../lib/requestSession', () => ({
   requestAccountId: () => 'test-user',
@@ -111,8 +119,9 @@ jest.mock('../../lib/analytics', () => ({
 }));
 jest.mock('../../config/sentry', () => ({ addBreadcrumb: jest.fn(), captureError: jest.fn() }));
 let mockAccount = 'test-user';
+let mockMoneyProfile:Record<string,unknown> = {country:'US',currency:'USD',countrySetupRequired:false};
 jest.mock('../AuthContext', () => ({
-  useAuth: () => ({ user: { id: mockAccount } }),
+  useAuth: () => ({ user: { id: mockAccount, ...mockMoneyProfile } }),
 }));
 
 const { ApiError } = jest.requireMock('../../api/client') as {
@@ -134,9 +143,72 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 
 beforeEach(async () => {
   mockAccount = 'test-user';
+  mockLanguage='en';
+  mockMoneyProfile = {country:'US',currency:'USD',countrySetupRequired:false};
   await localStore.clear();
   jest.clearAllMocks();
   (txnApi.getTransactionChanges as jest.Mock).mockResolvedValue({ changes: [], nextCursor: 0, hasMore: false });
+});
+
+it('never displays an old-language nudge or lets its late reply overwrite the new language',async()=>{
+ let finishEnglish!:(value:Nudge)=>void;
+ jest.mocked(tomoApi.getNudge).mockImplementationOnce(()=>new Promise(resolve=>{finishEnglish=resolve;}));
+ const {result,rerender}=renderHook(()=>useData(),{wrapper});
+ let old!:Promise<void>;
+ act(()=>{old=result.current.fetchNudge();});
+ mockLanguage='fr';rerender({});
+ expect(result.current.nudge).toBeNull();
+ expect(result.current.chatHistory[0].content).toBe(getChatCopy('fr').intro);
+ const french:Nudge={id:'language-fixture',type:'tip',emoji:'',title:'Votre bilan',message:'Vos données enregistrées',trigger:'reflection',actionPrompt:'Voir mes données',action:'open_report',experimentVariant:'priority_v2'};
+ jest.mocked(tomoApi.getNudge).mockResolvedValueOnce(french);
+ await act(async()=>{await result.current.fetchNudge();});
+ expect(tomoApi.getNudge).toHaveBeenLastCalledWith('fr');
+ expect(result.current.nudge?.title).toBe('Votre bilan');
+ await act(async()=>{finishEnglish({...french,title:'Old English reply'});await old;});
+ expect(result.current.nudge?.title).toBe('Votre bilan');
+});
+
+it.each([
+ {country:'JP',currency:'JPY',countrySetupRequired:true},
+ {country:'KW',currency:'KWD',countrySetupRequired:false,moneyContract:'currency-v1'},
+ {country:'KW',currency:'KWD',countrySetupRequired:false,moneyContract:'currency-v2',currencyMinorUnit:2,reportTimezone:'UTC'},
+])('does not mount financial state or sync before a verified money profile',profile=>{
+ mockMoneyProfile = profile;
+ const view=render(<DataProvider><Text>Account setup or recovery</Text></DataProvider>);
+ expect(view.getByText('Account setup or recovery')).toBeTruthy();
+ expect(startAutoFlush).not.toHaveBeenCalled();
+ expect(txnApi.getTransactionChanges).not.toHaveBeenCalled();
+ expect(refreshAriWidget).not.toHaveBeenCalled();
+});
+
+it('preserves a recurring income category through pause and resume including synced payloads',async()=>{
+  (txnApi.addTransaction as jest.Mock).mockImplementation(async payload=>({...payload,userId:'test-user',serverRevision:1,createdAt:'2026-12-04T10:00:00Z',updatedAt:'2026-12-04T10:00:00Z'}));
+  const {result}=renderHook(()=>useData(),{wrapper});
+  await act(async()=>{await result.current.addTransaction({...input,type:'income',category:'salary',isRecurring:true,recurrenceRule:'weekly'});});
+  const [base]=await localStore.getAll();
+  (txnApi.updateTransaction as jest.Mock).mockImplementation(async (id,patch)=>({...base,...patch,id,userId:'test-user',serverRevision:2,updatedAt:'2026-12-04T10:01:00Z'}));
+  for(const isPaused of [true,false]){
+    await act(async()=>{await result.current.updateTransaction(base.id,{isPaused});});
+    expect((await localStore.getAll())[0]).toMatchObject({category:'salary',type:'income',isPaused});
+    expect(txnApi.updateTransaction).toHaveBeenLastCalledWith(base.id,expect.objectContaining({category:'salary',isPaused}));
+  }
+});
+
+it.each(['income','expense'])('stops future repeats while preserving booked %s and generated children',async type=>{
+  (txnApi.addTransaction as jest.Mock).mockImplementation(async payload=>({...payload,userId:'test-user',serverRevision:1,createdAt:'2026-12-04T10:00:00Z',updatedAt:'2026-12-04T10:00:00Z'}));
+  const {result}=renderHook(()=>useData(),{wrapper});
+  const category=type==='income'?'salary':'food';
+  await act(async()=>{await result.current.addTransaction({...input,type,category,isRecurring:true,recurrenceRule:'weekly'});});
+  const [base]=await localStore.getAll();
+  await localStore.create({...input,type:type as 'income'|'expense',category,parentRecurringId:base.id,date:'2026-12-11'});
+  (txnApi.updateTransaction as jest.Mock).mockImplementation(async (id,patch)=>({...base,...patch,id,userId:'test-user',serverRevision:2,updatedAt:'2026-12-04T10:01:00Z'}));
+  await act(async()=>{await result.current.updateTransaction(base.id,{isRecurring:false,isPaused:true});});
+  const rows=await localStore.getAll();
+  expect(rows).toHaveLength(2);expect(rows.reduce((sum,row)=>sum+row.amount,0)).toBe(input.amount*2);
+  expect(rows.find(row=>row.id===base.id)).toMatchObject({isRecurring:false,isPaused:true,category});
+  expect(rows.find(row=>row.parentRecurringId===base.id)).toBeTruthy();
+  expect(txnApi.deleteTransaction).not.toHaveBeenCalled();
+  expect(txnApi.updateTransaction).toHaveBeenCalledWith(base.id,expect.objectContaining({isRecurring:false,isPaused:true,category}));
 });
 
 it('remounts financial state before another account renders', async () => {

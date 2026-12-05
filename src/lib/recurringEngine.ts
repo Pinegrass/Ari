@@ -18,6 +18,7 @@
  */
 import { localStore } from './localStore';
 import type { Transaction } from '../types';
+import {todayISO} from '../utils/dateHelpers';
 
 const MAX_INSTANCES = 24;
 
@@ -40,9 +41,9 @@ function nextDueDate(
     case 'monthly':
       return addMonths(from, 1);
     case 'weekly':
-      return new Date(from.getTime() + 7 * 24 * 60 * 60 * 1000);
+      { const next = new Date(from); next.setDate(next.getDate() + 7); return next; }
     case 'biweekly':
-      return new Date(from.getTime() + 14 * 24 * 60 * 60 * 1000);
+      { const next = new Date(from); next.setDate(next.getDate() + 14); return next; }
     case 'quarterly':
       return addMonths(from, 3);
     case 'yearly':
@@ -70,9 +71,10 @@ function parseLocalDate(dateStr: string): Date {
  * @returns             Newly created Transaction instances (empty if nothing was due).
  */
 export async function checkAndGenerateDue(
-  transactions: Transaction[]
+  transactions: Transaction[],
+  reportTimezone?: string | null,
 ): Promise<Transaction[]> {
-  const todayStr = toDateOnly(new Date());
+  const todayStr = todayISO(reportTimezone);
   const todayDate = parseLocalDate(todayStr);
 
   // Build a Set of `${parentRecurringId}:${date}` keys for O(1) duplicate checks.

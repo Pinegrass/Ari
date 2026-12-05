@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
   amount: { fontFamily: font.display, fontSize: 48, marginTop: 8, color: onForest.textBright },
   loading: { fontFamily: font.body, fontSize: 18 },
   month: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'baseline', marginTop: 12 },
-  monthLabel: { fontFamily: font.body, fontSize: 13, color: onForest.label },
+  monthLabel: { flexGrow: 1, flexShrink: 1, flexBasis: '50%', minWidth: 0, fontFamily: font.body, fontSize: 13, color: onForest.label },
   monthAmount: { fontFamily: font.bodySemi, fontSize: 15, color: onForest.text },
   plan: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.18)', marginTop: 16, paddingTop: 12, minHeight: 44, justifyContent: 'center' },
   planText: { fontFamily: font.bodySemi, fontSize: 14, color: onForest.textBright },

@@ -1,4 +1,18 @@
 import { apiRequest } from './client';
+import {assertGroupAmount,assertGroupCurrency,GroupCurrencyUnavailable} from '../utils/groupCurrency';
+import {currencyMinorUnit} from '../utils/globalLocales';
+import {toMinorUnits} from '../utils/moneyUnits';
+
+function checkedGroup<T extends {currency:string|null}>(group:T):T{assertGroupCurrency(group?.currency);return group;}
+function checkedExpense(expense:SharedExpense):SharedExpense{
+  checkedGroup(expense);assertGroupAmount(expense.amount,expense.currency);
+  if(!Array.isArray(expense.splits))throw new GroupCurrencyUnavailable();
+  for(const split of expense.splits)assertGroupAmount(split.amount,expense.currency);
+  const exponent=expense.currency?currencyMinorUnit(expense.currency):4;
+  const total=expense.splits.reduce((sum,split)=>sum+toMinorUnits(split.amount,exponent)!,0);
+  if(!Number.isSafeInteger(total)||total!==toMinorUnits(expense.amount,exponent))throw new GroupCurrencyUnavailable();
+  return expense;
+}
 
 export interface GroupSummary {
   currency: string | null;
@@ -64,22 +78,26 @@ export interface BalancesResponse {
 }
 
 // CRUD
-export const createGroup = (name: string, emoji?: string) =>
-  apiRequest<GroupDetail>('/groups', {
+export const createGroup = async(name: string, emoji?: string) =>
+  checkedGroup(await apiRequest<GroupDetail>('/groups', {
     method: 'POST',
     body: JSON.stringify({ name, emoji }),
-  });
+  }));
 
-export const listGroups = () =>
-  apiRequest<{ groups: GroupSummary[] }>('/groups');
+export const listGroups = async() => {
+  const result=await apiRequest<{ groups: GroupSummary[] }>('/groups');result.groups.forEach(checkedGroup);return result;
+};
 
-export const getGroupDetail = (gid: string) =>
-  apiRequest<GroupDetail>(`/groups/${gid}`);
+export const getGroupDetail = async(gid: string) =>
+  checkedGroup(await apiRequest<GroupDetail>(`/groups/${gid}`));
 
-export const confirmGroupCurrency = (gid: string, currency: string) =>
-  apiRequest<{currency: string; amountsConverted: false}>(`/groups/${gid}/currency`, {
+export const confirmGroupCurrency = async(gid: string, currency: string) => {
+  assertGroupCurrency(currency);if(!currency)throw new GroupCurrencyUnavailable();
+  const result=await apiRequest<{currency: string; amountsConverted: false}>(`/groups/${gid}/currency`, {
     method: 'PUT', body: JSON.stringify({currency, confirmExistingAmounts: true}),
   });
+  if(result.currency!==currency||result.amountsConverted!==false)throw new GroupCurrencyUnavailable();return result;
+};
 
 export const archiveGroup = (gid: string) =>
   apiRequest<{ ok: boolean }>(`/groups/${gid}`, { method: 'DELETE' });
@@ -97,24 +115,36 @@ export const joinByCode = (code: string) =>
 // Expenses
 export interface SplitInput { userId: string; amount: number | string }
 
-export const logSharedExpense = (
+export const logSharedExpense = async(
   gid: string,
   payload: { id?: string; currency: string; amount: number; description: string; category: string; date: string; splits: SplitInput[] },
-) =>
-  apiRequest<SharedExpense>(`/groups/${gid}/expenses`, {
+) => {
+  assertGroupCurrency(payload.currency);if(!payload.currency)throw new GroupCurrencyUnavailable();
+  assertGroupAmount(payload.amount,payload.currency);
+  const exponent=currencyMinorUnit(payload.currency),total=toMinorUnits(payload.amount,exponent)!;
+  if(total<=0||payload.amount>10_000_000||!payload.splits.length)throw new GroupCurrencyUnavailable();
+  let splitTotal=0;const members=new Set<string>();
+  for(const split of payload.splits){const units=toMinorUnits(split.amount,exponent);if(units===null||units<0||members.has(split.userId))throw new GroupCurrencyUnavailable();members.add(split.userId);splitTotal+=units;}
+  if(splitTotal!==total)throw new GroupCurrencyUnavailable();
+  const result=checkedExpense(await apiRequest<SharedExpense>(`/groups/${gid}/expenses`, {
     method: 'POST',
     body: JSON.stringify(payload),
-  });
+  }));
+  if(result.currency!==payload.currency||result.amount!==payload.amount||(payload.id&&result.id!==payload.id))throw new GroupCurrencyUnavailable();return result;
+};
 
-export const listSharedExpenses = (gid: string) =>
-  apiRequest<{ expenses: SharedExpense[] }>(`/groups/${gid}/expenses`);
+export const listSharedExpenses = async(gid: string) => {
+  const result=await apiRequest<{ expenses: SharedExpense[] }>(`/groups/${gid}/expenses`);result.expenses.forEach(checkedExpense);return result;
+};
 
 export const deleteSharedExpense = (gid: string, eid: string) =>
   apiRequest<{ ok: boolean }>(`/groups/${gid}/expenses/${eid}`, { method: 'DELETE' });
 
 // Balances
-export const getBalances = (gid: string) =>
-  apiRequest<BalancesResponse>(`/groups/${gid}/balances`);
+export const getBalances = async(gid: string) => {
+  const result=checkedGroup(await apiRequest<BalancesResponse>(`/groups/${gid}/balances`));
+  result.nets.forEach(row=>assertGroupAmount(row.net,result.currency,true));result.pairs.forEach(row=>assertGroupAmount(row.amount,result.currency));return result;
+};
 
 // Settlement
 export interface SettleResponse {
@@ -123,11 +153,15 @@ export interface SettleResponse {
   settledAt?: string;
 }
 
-export const settleSplit = (gid: string, sid: string, method: 'upi' | 'cash' | 'manual' | 'bank', currency: string) =>
-  apiRequest<SettleResponse>(`/groups/${gid}/splits/${sid}/settle`, {
+export const settleSplit = async(gid: string, sid: string, method: 'upi' | 'cash' | 'manual' | 'bank', currency: string) => {
+  assertGroupCurrency(currency);if(!currency||(method==='upi'&&currency!=='INR'))throw new GroupCurrencyUnavailable();
+  return apiRequest<SettleResponse>(`/groups/${gid}/splits/${sid}/settle`, {
     method: 'POST',
     body: JSON.stringify({ method, currency }),
   });
+};
 
-export const confirmUpiSettlement = (gid: string, sid: string, currency: string) =>
-  apiRequest<SettleResponse>(`/groups/${gid}/splits/${sid}/settle/confirm`, { method: 'POST', body: JSON.stringify({currency}) });
+export const confirmUpiSettlement = async(gid: string, sid: string, currency: string) => {
+  if(currency!=='INR')throw new GroupCurrencyUnavailable();
+  return apiRequest<SettleResponse>(`/groups/${gid}/splits/${sid}/settle/confirm`, { method: 'POST', body: JSON.stringify({currency}) });
+};

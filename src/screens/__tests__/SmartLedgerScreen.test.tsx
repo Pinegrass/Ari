@@ -8,10 +8,11 @@ import { getTransactions } from '../../api/transactions';
 import { color } from '../../theme/tokens';
 
 let mockCountry = 'IN';
+let mockTimezone:string|undefined;
 jest.mock('../../api/transactions', () => ({ getTransactions: jest.fn() }));
 jest.mock('../../lib/analytics', () => ({ setPrivacyEnabled: jest.fn() }));
 jest.mock('../../i18n/LanguageContext', () => ({ useLanguage: () => ({ phrase: (text: string) => text }) }));
-jest.mock('../../hooks/useLocale', () => ({ useLocale: () => ({ locale: require('../../utils/locale').getLocale(mockCountry) }) }));
+jest.mock('../../hooks/useLocale', () => ({ useLocale: () => ({ locale: {...require('../../utils/locale').getLocale(mockCountry),timezone:mockTimezone} }) }));
 jest.mock('../../hooks/useHaptics', () => ({ useHaptics: () => ({ light: jest.fn() }) }));
 jest.mock('../../components/ScreenShell', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('../../components/ui/AnimatedEntry', () => ({ children }: { children: React.ReactNode }) => children);
@@ -23,7 +24,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 beforeEach(() => {
-  mockCountry = 'IN';
+  mockCountry = 'IN';mockTimezone=undefined;
   (AsyncStorage.getItem as jest.Mock).mockResolvedValue('0');
 });
 
@@ -54,3 +55,13 @@ it.each([100, -100])('hides net amount, sign and directional color in Private Mo
   expect(screen.queryByText(/₹100/)).toBeNull();
 });
 
+
+it('requests the account month near UTC midnight and keeps a stored date on its original day',async()=>{
+ jest.useFakeTimers({now:new Date('2026-12-01T00:30:00Z')});mockCountry='US';mockTimezone='America/Los_Angeles';
+ try{
+  (getTransactions as jest.Mock).mockResolvedValue([{id:'calendar',type:'expense',amount:1,category:'food',description:'Calendar entry',date:'2026-11-01'}]);
+  const screen=render(<PrivacyProvider><SmartLedgerScreen/></PrivacyProvider>);
+  await waitFor(()=>expect(getTransactions).toHaveBeenCalledWith('2026-11'));
+  await waitFor(()=>expect(screen.getByText('Nov 1')).toBeTruthy());
+ }finally{jest.useRealTimers();}
+});

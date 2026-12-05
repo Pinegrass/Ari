@@ -10,6 +10,14 @@ import {
 import type { Transaction } from '../../types';
 
 describe('getCurrentMonth', () => {
+  it('uses an explicit account zone at year/month boundaries without shifting saved date strings',()=>{
+    const instant=new Date('2026-12-31T23:30:00Z');
+    expect(getCurrentMonth('Pacific/Auckland',instant)).toBe('2027-01');
+    expect(todayISO('Pacific/Auckland',instant)).toBe('2027-01-01');
+    expect(todayISO('America/Los_Angeles',instant)).toBe('2026-12-31');
+    expect(toLocalISODate(new Date('2026-03-08T09:59:00Z'),'America/Los_Angeles')).toBe('2026-03-08');
+    expect(()=>todayISO('Not/AZone',instant)).toThrow();
+  });
   it('returns YYYY-MM format', () => {
     const result = getCurrentMonth();
     expect(result).toMatch(/^\d{4}-\d{2}$/);

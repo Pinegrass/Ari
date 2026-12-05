@@ -95,6 +95,7 @@ export interface UpdateInput {
   note?: string;
   date?: string;
   recurrenceRule?: 'monthly' | 'weekly' | 'biweekly' | 'quarterly' | 'yearly';
+  isRecurring?: boolean;
   isPaused?: boolean;
   resumeFrom?: string | null;
 }
@@ -433,6 +434,7 @@ export const localStore = {
       if (patch.note !== undefined) r.note = patch.note;
       if (patch.date !== undefined) r.date = patch.date;
       if (patch.recurrenceRule !== undefined) r.recurrenceRule = patch.recurrenceRule;
+      if (patch.isRecurring !== undefined) r.isRecurring = patch.isRecurring;
       if (patch.isPaused !== undefined) r.isPaused = patch.isPaused;
       if (patch.resumeFrom !== undefined) r.resumeFrom = patch.resumeFrom;
       r.updatedAt = nowISO();
@@ -519,10 +521,11 @@ export const localStore = {
         ...(r.op === 'create' && {
           id: r.id, parseSource: r.parseSource === 'aa' ? 'local' : r.parseSource,
           confidence: r.confidence, merchant: r.merchant, rawInput: r.rawInput,
-          entryType: r.entryType, isRecurring: r.isRecurring,
+          entryType: r.entryType,
           parentRecurringId: r.parentRecurringId, suppressAlerts: true,
         }),
         ...(r.recurrenceRule !== undefined && { recurrenceRule: r.recurrenceRule }),
+        ...(r.isRecurring !== undefined && { isRecurring: r.isRecurring }),
         ...(r.isPaused !== undefined && { isPaused: r.isPaused }),
         ...(r.resumeFrom !== undefined && { resumeFrom: r.resumeFrom }),
       };

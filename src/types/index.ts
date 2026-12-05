@@ -121,6 +121,9 @@ export interface User {
   role: string;
   currency?: string;
   country?: string;  // ISO 3166-1 alpha-2, e.g. "IN", "US"
+  moneyContract?: 'currency-v1' | 'currency-v2';
+  currencyMinorUnit?: number;
+  reportTimezone?: string | null;
   // RevenueCat entitlement-derived subscription tier
   tier?: 'free' | 'pilot' | 'pro' | 'family';
   subscriptionStatus?: string;
@@ -217,6 +220,7 @@ export interface PnlMonth {
 }
 
 export interface PnlReport {
+  currency?: string;
   months: PnlMonth[];
   categories: Record<string, number>;
   incomeBreakdown: Record<string, number>;

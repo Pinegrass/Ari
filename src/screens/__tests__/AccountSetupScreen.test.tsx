@@ -8,12 +8,14 @@ const mockLogout = jest.fn();
 const mockGetUser = jest.fn();
 const mockReauthenticate = jest.fn();
 const mockDelete = jest.fn();
+jest.mock('expo-localization',()=>({getCalendars:()=>[{timeZone:'UTC'}]}));
 jest.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner', name: 'Fixture' }, completeOnboarding: mockSave, logout: mockLogout }) }));
 jest.mock('../../i18n/LanguageContext', () => ({ useLanguage: () => ({ phrase: (text: string) => text }) }));
 jest.mock('../../components/LanguageControl', () => () => null);
 jest.mock('../../components/ui/Icon', () => () => null);
 jest.mock('../../components/ScreenShell', () => ({ children }: { children: React.ReactNode }) => children);
-jest.mock('../../components/CountryPicker', () => function MockCountryPicker({ onChange, value }: { onChange: (value: string) => void; value: string }) {
+jest.mock('../../components/CountryPicker', () => function MockCountryPicker({ onChange, value,onAvailabilityChange,refreshKey }: { onChange: (value: string) => void; value: string;onAvailabilityChange:(countries:string[])=>void;refreshKey:number }) {
+  require('react').useEffect(()=>onAvailabilityChange(['US']),[onAvailabilityChange,refreshKey]);
   const { Button } = require('react-native'); return <Button title={value || 'Choose US'} onPress={() => onChange('US')}/>;
 });
 jest.mock('../../lib/supabase', () => ({ supabase: { auth: { getUser: () => mockGetUser() } } }));
@@ -33,7 +35,7 @@ it('requires a country and retains the draft after a failed save before retry', 
   expect(screen.getByDisplayValue('Fixture')).toBeTruthy();
   fireEvent.press(screen.getByText('Continue'));
   await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(2));
-  expect(mockSave).toHaveBeenLastCalledWith('Fixture', 'US');
+  expect(mockSave).toHaveBeenLastCalledWith('Fixture', 'US', 'USD', 'UTC');
 });
 it('allows a provider account to delete before choosing a country', async () => {
   mockGetUser.mockResolvedValue({ data: { user: { id: 'owner', identities: [{ provider: 'google' }] } } });

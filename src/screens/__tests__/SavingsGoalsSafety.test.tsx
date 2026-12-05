@@ -79,3 +79,23 @@ it('excludes unconfirmed and different currencies from account totals', async ()
   expect(screen.getByText('50 EUR')).toBeTruthy();
   expect(screen.getByText('Totals include only goals confirmed in USD.')).toBeTruthy();
 });
+
+it('displays all three recorded dinar decimals on a USD account without conversion',async()=>{
+ (api.getSavingsGoals as jest.Mock).mockResolvedValue([{...goal,currency:'KWD',currentAmount:1.234,targetAmount:3.456,remainingAmount:2.222}]);
+ const screen=render(<SavingsGoalsScreen/>);
+ await waitFor(()=>expect(screen.getByText('1.234 KWD')).toBeTruthy());
+ expect(screen.queryByText('1.23 KWD')).toBeNull();
+});
+it('hides values and contribution/edit controls for unknown future goal currency',async()=>{
+ (api.getSavingsGoals as jest.Mock).mockResolvedValue([{...goal,currency:'FUTURE'}]);
+ const screen=render(<SavingsGoalsScreen/>);
+ await waitFor(()=>expect(screen.getByText('Could not load goals')).toBeTruthy());
+ expect(screen.queryByText('200 FUTURE')).toBeNull();
+ expect(screen.queryByLabelText('Add to goal: Holiday')).toBeNull();
+ expect(screen.queryByLabelText('Edit Goal: Holiday')).toBeNull();
+});
+it('does not round historical unconfirmed three-place amounts',async()=>{
+ (api.getSavingsGoals as jest.Mock).mockResolvedValue([{...goal,currency:null,currentAmount:1.234}]);
+ const screen=render(<SavingsGoalsScreen/>);
+ await waitFor(()=>expect(screen.getByText('1.234 Currency unconfirmed')).toBeTruthy());
+});
