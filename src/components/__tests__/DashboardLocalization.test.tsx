@@ -63,3 +63,28 @@ it('uses the corrected Portuguese labels in the actual catalog', () => {
   expect(translate('pt-BR', 'push')).toBe('Notificações push');
   expect(translate('pt-BR', 'spendingNotice')).toBe('Variação dos gastos');
 });
+
+it.each([
+  ['en','Last synced total. May exclude pending changes.'],
+  ['hi','आखिरी सिंक की गई कुल रकम। इसमें लंबित बदलाव शामिल न भी हों।'],
+  ['es','Último total sincronizado. Puede excluir cambios pendientes.'],
+  ['fr','Dernier total synchronisé. Peut exclure les changements en attente.'],
+  ['pt-BR','Último total sincronizado. Pode não incluir alterações pendentes.'],
+  ['ar','آخر إجمالي تمت مزامنته. قد لا يشمل التغييرات المعلّقة.'],
+] as const)('keeps the %s monthly snapshot note readable and amount-free in Private Mode', (language,note) => {
+  mockLanguage=language;
+  const onPlan=jest.fn();
+  const ui=render(<BalanceCard spentToday={3.581} spentThisMonth={1.235} onPlan={onPlan}/>);
+  const text=ui.getByText(note);
+  expect(text.props.numberOfLines).toBeUndefined();
+  expect(text.props.allowFontScaling).not.toBe(false);
+  expect(StyleSheet.flatten(text.props.style)).toMatchObject({flexShrink:1,lineHeight:18});
+  mockPrivate=true;
+  ui.rerender(<BalanceCard spentToday={3.581} spentThisMonth={1.235} onPlan={onPlan}/>);
+  expect(ui.getByText(note)).toBeTruthy();
+  expect(ui.getAllByText('••••')).toHaveLength(2);
+  expect(ui.queryByText('£3.58')).toBeNull();
+  expect(ui.queryByText('£1.24')).toBeNull();
+  fireEvent.press(ui.getByRole('button'));
+  expect(onPlan).toHaveBeenCalledTimes(1);
+});

@@ -29,6 +29,7 @@ export default function BalanceCard({ spentToday, spentThisMonth, loading, onPla
         <Text style={styles.monthLabel}>{t('homeSpentMonth')}</Text>
         <Text style={styles.monthAmount}>{spentThisMonth === null ? '—' : amount(spentThisMonth)}</Text>
       </View>
+      <Text style={styles.syncNote}>{t('homeMonthSyncNote')}</Text>
       <TouchableOpacity onPress={onPlan} style={styles.plan} accessibilityRole="button">
         <Text style={styles.planText}>{t('planning')} →</Text>
       </TouchableOpacity>
@@ -44,6 +45,7 @@ const styles = StyleSheet.create({
   month: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'baseline', marginTop: 12 },
   monthLabel: { flexGrow: 1, flexShrink: 1, flexBasis: '50%', minWidth: 0, fontFamily: font.body, fontSize: 13, color: onForest.label },
   monthAmount: { fontFamily: font.bodySemi, fontSize: 15, color: onForest.text },
+  syncNote: { fontFamily: font.body, fontSize:12,lineHeight:18,color:onForest.label,marginTop:6,flexShrink:1 },
   plan: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.18)', marginTop: 16, paddingTop: 12, minHeight: 44, justifyContent: 'center' },
   planText: { fontFamily: font.bodySemi, fontSize: 14, color: onForest.textBright },
 });
