@@ -1,5 +1,7 @@
 # Current state — worldwide implementation, 4 December 2026 IST
 
+Latest authoritative checkpoint: [tasks/WORLDWIDE-CANDIDATE-CHECKPOINT.md](tasks/WORLDWIDE-CANDIDATE-CHECKPOINT.md). It supersedes historical pending source/CI/staging and clean dependency-audit statements below.
+
 Latest checkpoint in60-HANDOFF supersedes below: backend0ba5CIpass,stage086withverified20columnmigration/globalflagON onlyforacceptance. Mobilefull1095tests103suites+1skip/lint/tscPASS BEFORE newest6langnudges/RTLfixes; sourcescurrentlydirty. Web0de335unit29browser/build/CI/VercelpreviewPASS,workernewlanguageeditsdirty. No worldwideAPK/publicrelease/productionmigrationyet. Exactpublic57source4b4ae8/runtime84cc,HTTPledgerlegacyretainedbutamount-onlygoalsneedsecureupgradebridge; prodschemaallprerequisitesmissing. OwnerOnePlusunlockquestionpending,neverautomateunlock. Agentownership+nextstepsat60top.
 
 Owner explicitly chose WORLDWIDE WITH LOCAL CURRENCIES after senior audit found only4account countries. Newfeaturework across3repos is underway; frozen77deviceQA isbaseline, notworldwidereleaseacceptance. Currentownership: rootMOBILE; senior_launch_audit BACKEND+canonicalglobalregistry; senior_worker_qa WEB; senior_device_qa OnePlus ONLY. Do noteditanotheragent'sruntimefilesorusephoneconcurrently.

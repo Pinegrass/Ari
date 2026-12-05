@@ -1,0 +1,15 @@
+# Worldwide candidate checkpoint — 4 December 2026
+
+This checkpoint supersedes older pending/clean-audit claims in the continuity pack. Free app; provider signup and existing password login; no SMTP. Git author and committer dev@pinegrass.in; dashboards in the in-app browser only.
+
+Mobile baseline 2e3f8c3 contains worldwide currencies, six-language reports and phone-audit fixes. The follow-up security patch changes package.json/package-lock.json only plus this evidence: cross-spawn 7.1.2, minimatch 11.0.10, exact unchanged Jest-preset moved to devDependencies. Full 1122 tests/105 suites plus one existing skip, release10, lint, TypeScript, compatibility and doctor21/21 pass. Zero high/critical findings; legacy glob7 tooling retains 24 moderate full-graph/eight omit-dev audit entries. Fingerprints unchanged by security patch. Source2e3 EAS e7e373c3 was cancelled; next native candidate must include this patch. No public OTA/native publication.
+
+Backend4a96a723e4ac4aab050d018b968ee619c5d29dbc all five CI47476645383 PASS; 928 local tests. Staging deployment57daf9de-9401-48c7-a4d6-14cc8e615140 reports that exact healthy revision. Hosted worldwide acceptance200 PASS, six nonce accounts completely deleted, no provider/mail calls. Global flag ON only in staging; production API8338784 remains unchanged. Monthly worker paused.
+
+Web a7d5d46:343 unit/29 browser/lint/TypeScript/build/CI/preview PASS. Follow-up lock-only cross-spawn7.1.2/minimatch11.0.10 patch:343 tests/lint/TypeScript/build and full/production audit0 PASS; root commit pending.
+
+Production migration preflight prepared authoritative nine-file order: close three client write-grant sets, transaction sync, category archive, goal receipts, change feed, default-off report consent, worldwide precision. Captured schema restored locally; all nine applied, 18 historical money fingerprints unchanged, 17 API smoke checks PASS. Private manifest and receipts: D:/Codex/Artifacts/Ari/2026-12-04/production-migration-preflight. Actual production data backup, brief write quiescence and native acceptance still required. After v2 writes, rollback requires v2-compatible API with worldwide flag OFF; do not return to833 or run mixed writers.
+
+OnePlus is keyguard-locked; owner unlock request is pending. Do not automate unlock. Prior source77 test matrix remains a baseline; do not claim all463 controls/497 bindings passed. Personal Play app protected. New candidate must prove global precision, Arabic RTL, recurring preservation, decimal bills, account isolation/offline recovery and exports on device. Codemagic signed/no-upload modal is prepared on codex/ari-launch-dec03 but not started. Root owns browser and builds; no manual takeover pending.
+
+Remaining public gates: final native/store-signed acceptance, production backup/schema/API cutover, final screenshots/privacy/rights/eligible territories, language review and operational/provider ownership. Apple reviewer credentials already saved; do not ask again. China filings unresolved. Google dev/admin IAM denied; no verification loops. Existing Android57 public, Android73 internal, iOS1.3.0(7) TestFlight remain unchanged.
