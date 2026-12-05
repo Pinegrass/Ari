@@ -82,7 +82,7 @@ it('opens support without attaching account or financial data', async () => {
   const screen = render(<SyncReviewScreen />);
   await waitFor(() => expect(screen.getByText('Contact support about unlinked entries')).toBeTruthy());
   fireEvent.press(screen.getByText('Contact support about unlinked entries'));
-  expect(open).toHaveBeenCalledWith('mailto:support@aritomo.in?subject=Legacy%20transaction%20recovery');
+  expect(open).toHaveBeenCalledWith('mailto:dev@pinegrass.in?subject=Legacy%20transaction%20recovery');
   open.mockRestore();
 });
 

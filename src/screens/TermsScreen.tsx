@@ -90,7 +90,7 @@ export default function TermsScreen({ onBack }: Props) {
 
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>10. Governing Law and Dispute Resolution</Text>
           <Text accessibilityLanguage={contentLanguage} style={styles.body}>
-            These Terms are governed by the laws of India. Any dispute arising from these Terms shall be subject to the exclusive jurisdiction of courts in Manipur, India. Before initiating formal proceedings, you agree to attempt resolution through our Grievance Officer at privacy@pinegrass.in.
+            These Terms are governed by the laws of India. Any dispute arising from these Terms shall be subject to the exclusive jurisdiction of courts in Manipur, India. Before initiating formal proceedings, you agree to attempt resolution through our Grievance Officer at dev@pinegrass.in.
           </Text>
 
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>11. Changes to Terms</Text>
@@ -101,7 +101,7 @@ export default function TermsScreen({ onBack }: Props) {
           <Text accessibilityLanguage={contentLanguage} style={styles.sectionTitle}>12. Contact</Text>
           <Text accessibilityLanguage={contentLanguage} style={styles.body}>
             Pinegrass Technologies Pvt. Ltd.{'\n'}
-            Email: privacy@pinegrass.in{'\n'}
+            Email: dev@pinegrass.in{'\n'}
             CIN: U62011MN2026PTC015607{'\n'}
             Manipur, India
           </Text>

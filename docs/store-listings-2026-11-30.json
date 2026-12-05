@@ -84,5 +84,6 @@
     "existingEmailAccounts": "preserved",
     "smtpRequiredForNewSignup": false,
     "pricing": "free; AI usage limits apply; existing purchases remain provider-managed"
-  }
+  },
+  "publicContactEmail": "dev@pinegrass.in"
 }

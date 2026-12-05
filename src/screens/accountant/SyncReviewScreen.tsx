@@ -162,8 +162,8 @@ export default function SyncReviewScreen() {
         {recovery.unresolved > 0 ? <>
           <Text style={{ color: color.clay }}>{phrase("Unlinked entries stay on this device. Sign in to their original account if known. Do not reinstall or clear app data.")}</Text>
           <TouchableOpacity style={{ minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" onPress={() => {
-            void Linking.openURL('mailto:support@aritomo.in?subject=Legacy%20transaction%20recovery')
-              .catch(() => setRecoveryError('Could not open email. Contact support@aritomo.in directly.'));
+            void Linking.openURL('mailto:dev@pinegrass.in?subject=Legacy%20transaction%20recovery')
+              .catch(() => setRecoveryError('Could not open email. Contact dev@pinegrass.in directly.'));
           }}>
             <Text style={{ color: color.forest }}>{phrase("Contact support about unlinked entries")}</Text>
           </TouchableOpacity>

@@ -51,3 +51,8 @@ and final native permission acceptance remain review gates, not certified result
 Follow the repository release workflow with an exact accepted source and artifact.
 Compilation, a queued submission and an old TestFlight build are distinct from
 Apple processing, tester availability and public release.
+
+Public help, support, privacy, deletion and legal contact: dev@pinegrass.in.
+Use this existing verified mailbox; no new email alias or SMTP setup is required.
+Final public/internal artifacts must include this contact followup; previously
+archived acceptance builds do not contain it. No public phone number is supplied.
