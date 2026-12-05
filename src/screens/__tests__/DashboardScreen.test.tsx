@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Jest mock factories resolve dependencies locally. */
 import React from 'react';
 import { render, fireEvent, act, within } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import DashboardScreen from '../DashboardScreen';
 import BalanceCard from '../../components/BalanceCard';
 import { todayISO } from '../../utils/dateHelpers';
@@ -111,7 +112,8 @@ it('keeps dismissal failure visible so the user can retry', async () => {
   expect(await screen.findByText('Could not dismiss this update. Try again.')).toBeTruthy();
 });
 
-it.each(['create','edit'] as const)('labels the server monthly snapshot while a queued %s changes today locally',kind=>{
+it.each(['create','edit'] as const)('keeps monthly help on request while a queued %s changes today locally',kind=>{
+ const alert=jest.spyOn(Alert,'alert').mockImplementation(()=>{});
  mockUser={name:'Test',country:'KW',currency:'KWD'};
  const baseline={...entries[0],id:'owned-existing',amount:1.235,syncStatus:'synced'};
  mockData.transactions=kind==='create'?[baseline,{...baseline,id:'owned-new',amount:2.346,syncStatus:'pending'}]
@@ -121,14 +123,19 @@ it.each(['create','edit'] as const)('labels the server monthly snapshot while a 
  const card=within(ui.UNSAFE_getByType(BalanceCard));
  expect(card.getByText(/3\.581/)).toBeTruthy();
  expect(card.getByText(/1\.235/)).toBeTruthy();
- expect(card.getByText('Last synced total. May exclude pending changes.')).toBeTruthy();
+ expect(card.queryByText(/Last synced total/)).toBeNull();
+ expect(alert).not.toHaveBeenCalled();
+ fireEvent.press(card.getByRole('button',{name:'About this monthly total'}));
+ expect(alert).toHaveBeenCalledWith('Spent this month','This total shows the latest entries saved to your account. Changes waiting to update may not appear yet.');
  expect(mockData.summary.expenses).toBe(1.235);
+ alert.mockRestore();
 });
 
-it('keeps the snapshot disclosure after sync and preserves navigation',()=>{
+it('keeps the dashboard free of permanent sync notes and preserves navigation',()=>{
  mockData.transactions=entries.map(entry=>({...entry,syncStatus:'synced'}));
  const ui=render(<DashboardScreen/>);
- expect(ui.getByText('Last synced total. May exclude pending changes.')).toBeTruthy();
+ expect(ui.queryByText(/Last synced total/)).toBeNull();
+ expect(ui.getByRole('button',{name:'About this monthly total'})).toBeTruthy();
  fireEvent.press(ui.getByText('Plan to payday →'));
  expect(mockNavigate).toHaveBeenLastCalledWith('Planning');
 });

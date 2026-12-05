@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Jest factory reads the actual translation catalog. */
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import type { Language } from '../../i18n/languages';
 import { translate, type MessageKey } from '../../i18n/catalog';
@@ -18,6 +18,7 @@ jest.mock('../../i18n/LanguageContext', () => ({
 }));
 jest.mock('../../context/PrivacyContext', () => ({ usePrivacy: () => ({ isPrivate: mockPrivate }) }));
 jest.mock('../../hooks/useLocale', () => ({ useLocale: () => ({ formatCurrency: (value: number) => `£${value.toFixed(2)}` }) }));
+jest.mock('../ui/Icon', () => ({ __esModule: true, default: () => null }));
 
 const nudge: Nudge = {
   id: 'fictional', type: 'tip', emoji: '💡', title: 'راجع سجلك الأسبوعي',
@@ -49,7 +50,7 @@ it('keeps the complete Arabic monthly label flexible beside an amount and preser
   expect(label.props.numberOfLines).toBeUndefined();
   expect(label.props.allowFontScaling).not.toBe(false);
   expect(ui.getByText('£12.35')).toBeTruthy();
-  fireEvent.press(ui.getByRole('button'));
+  fireEvent.press(ui.getByRole('button', { name: translate('ar', 'planning') }));
   expect(onPlan).toHaveBeenCalledTimes(1);
   mockPrivate = true;
   ui.rerender(<BalanceCard spentToday={0} spentThisMonth={12.35} onPlan={onPlan} />);
@@ -65,26 +66,34 @@ it('uses the corrected Portuguese labels in the actual catalog', () => {
 });
 
 it.each([
-  ['en','Last synced total. May exclude pending changes.'],
-  ['hi','आखिरी सिंक की गई कुल रकम। इसमें लंबित बदलाव शामिल न भी हों।'],
-  ['es','Último total sincronizado. Puede excluir cambios pendientes.'],
-  ['fr','Dernier total synchronisé. Peut exclure les changements en attente.'],
-  ['pt-BR','Último total sincronizado. Pode não incluir alterações pendentes.'],
-  ['ar','آخر إجمالي تمت مزامنته. قد لا يشمل التغييرات المعلّقة.'],
-] as const)('keeps the %s monthly snapshot note readable and amount-free in Private Mode', (language,note) => {
+  ['en', 'About this monthly total'],
+  ['hi', 'इस महीने की कुल रकम के बारे में'],
+  ['es', 'Acerca de este total mensual'],
+  ['fr', 'À propos de ce total mensuel'],
+  ['pt-BR', 'Sobre este total mensal'],
+  ['ar', 'حول هذا الإجمالي الشهري'],
+] as const)('keeps %s monthly help available on request without a permanent note or private amounts', (language, label) => {
   mockLanguage=language;
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const onPlan=jest.fn();
   const ui=render(<BalanceCard spentToday={3.581} spentThisMonth={1.235} onPlan={onPlan}/>);
-  const text=ui.getByText(note);
-  expect(text.props.numberOfLines).toBeUndefined();
-  expect(text.props.allowFontScaling).not.toBe(false);
-  expect(StyleSheet.flatten(text.props.style)).toMatchObject({flexShrink:1,lineHeight:18});
+  const help = ui.getByRole('button', { name: label });
+  expect(StyleSheet.flatten(help.props.style)).toMatchObject({ minHeight: 48, flexShrink: 1 });
+  const explanation = translate(language, 'homeMonthTotalHelp');
+  expect(ui.queryByText(explanation)).toBeNull();
+  expect(ui.queryByText(/Last synced total/)).toBeNull();
+  expect(alert).not.toHaveBeenCalled();
+  fireEvent.press(help);
+  expect(alert).toHaveBeenLastCalledWith(translate(language, 'homeSpentMonth'), explanation);
+  expect(onPlan).not.toHaveBeenCalled();
   mockPrivate=true;
   ui.rerender(<BalanceCard spentToday={3.581} spentThisMonth={1.235} onPlan={onPlan}/>);
-  expect(ui.getByText(note)).toBeTruthy();
   expect(ui.getAllByText('••••')).toHaveLength(2);
   expect(ui.queryByText('£3.58')).toBeNull();
   expect(ui.queryByText('£1.24')).toBeNull();
-  fireEvent.press(ui.getByRole('button'));
+  fireEvent.press(ui.getByRole('button', { name: label }));
+  expect(alert).toHaveBeenLastCalledWith(translate(language, 'homeSpentMonth'), explanation);
+  fireEvent.press(ui.getByRole('button', { name: translate(language, 'planning') }));
   expect(onPlan).toHaveBeenCalledTimes(1);
+  alert.mockRestore();
 });

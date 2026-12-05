@@ -1,5 +1,6 @@
 {
-  "Last synced total. May exclude pending changes.": "Dernier total synchronisé. Peut exclure les changements en attente.",
+  "About this monthly total": "À propos de ce total mensuel",
+  "This total shows the latest entries saved to your account. Changes waiting to update may not appear yet.": "Ce total présente les dernières opérations enregistrées sur votre compte. Les modifications en attente de mise à jour peuvent ne pas encore apparaître.",
   " (you)": "(vous)",
   "% effective": "% effectif",
   "% rate": "% taux",
