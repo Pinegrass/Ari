@@ -156,10 +156,28 @@ export function formatCurrency(amount: number, locale?: LocaleInfo | string | nu
 
 function formatLocalizedMagnitude(amount: number, loc: LocaleInfo): string {
   const digits = loc.minorUnit ?? 2;
-  const parts = new Intl.NumberFormat(loc.localeTag, {style:'currency',currency:loc.currency,currencyDisplay:'narrowSymbol',
-    maximumFractionDigits:digits,minimumFractionDigits:digits}).formatToParts(amount);
-  const whole = parts.some(part=>part.type==='fraction' && /^[0\u0660\u06f0\u0966]+$/.test(part.value));
-  return parts.filter(part=>!whole || (part.type!=='decimal' && part.type!=='fraction')).map(part=>part.value).join('');
+  // Hermes on iOS supports format(), but may omit formatToParts(). Keep the
+  // selected denomination and scale on every path; never replace them with INR/USD.
+  for (const currencyDisplay of ['narrowSymbol', 'symbol'] as const) {
+    try {
+      const formatter = new Intl.NumberFormat(loc.localeTag, {style:'currency',currency:loc.currency,currencyDisplay,
+        maximumFractionDigits:digits,minimumFractionDigits:digits});
+      try {
+        if (typeof formatter.formatToParts === 'function') {
+          const parts = formatter.formatToParts(amount);
+          const whole = parts.some(part=>part.type==='fraction' && /^[0\u0660\u06f0\u0966]+$/.test(part.value));
+          const formatted = parts.filter(part=>!whole || (part.type!=='decimal' && part.type!=='fraction')).map(part=>part.value).join('');
+          if (formatted) return formatted;
+        }
+      } catch { /* Fall through to this same formatter's supported format API. */ }
+      const formatted = formatter.format(amount);
+      if (formatted) return formatted;
+    } catch { /* Older runtimes may reject narrowSymbol; retry standard symbol. */ }
+  }
+  // If Intl itself fails, label the exact currency and scale explicitly.
+  const iso = /^[A-Z]{3}$/.test(loc.currency) ? loc.currency : 'Currency unavailable';
+  return Number.isFinite(amount) && Number.isInteger(digits) && digits >= 0 && digits <= 4
+    ? `${iso} ${amount.toFixed(digits)}` : `${iso} —`;
 }
 
 /**

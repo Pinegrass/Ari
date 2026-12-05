@@ -30,13 +30,21 @@ function latinDigits(text: string): string {
 }
 
 export function decimalSeparator(localeTag: string): string {
-  return new Intl.NumberFormat(localeTag).formatToParts(1.1).find(part => part.type === 'decimal')?.value ?? '.';
+  // formatToParts is not available on every iOS Hermes runtime. An ungrouped
+  // fixed one-decimal sample identifies the actual separator without guessing.
+  const sample = latinDigits(new Intl.NumberFormat(localeTag, {
+    useGrouping:false, minimumFractionDigits:1, maximumFractionDigits:1,
+  }).format(1.1).replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim());
+  const match = /^1([.,\u066b])1$/.exec(sample);
+  if (!match) throw new Error('Unavailable locale decimal separator');
+  return match[1];
 }
 
 /** Ungrouped localized input only: never guess whether a separator means thousands. */
 export function parseLocalizedMoneyInput(text: string, minorUnit: number, localeTag: string): number | null {
-  let normalized = latinDigits(text.trim().replace(/[\u061c\u200e\u200f\u2066-\u2069]/g, ''));
-  const separator = decimalSeparator(localeTag);
+  let normalized = latinDigits(text.trim().replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ''));
+  let separator: string;
+  try { separator = decimalSeparator(localeTag); } catch { return null; }
   if (separator !== '.') {
     if (normalized.includes('.')) return null;
     normalized = normalized.split(separator).join('.');

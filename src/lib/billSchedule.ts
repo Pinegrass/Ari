@@ -12,6 +12,8 @@
  */
 
 /** IST is UTC+5:30, fixed all year (no daylight saving in India). */
+import { zonedDateTimeParts } from '../utils/zonedDateTimeParts';
+
 export const IST_OFFSET_MIN = 330;
 const IST_OFFSET_MS = IST_OFFSET_MIN * 60 * 1000;
 
@@ -81,19 +83,16 @@ export function istInstant(
 /** Explicit device/account zone; the legacy IST helpers remain for callers
  * that deliberately request India calendar semantics. */
 export function calendarToday(now: Date, timeZone: string): CalDate {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now);
-  const value = (key: string) => Number(parts.find(part => part.type === key)?.value);
-  return { year: value('year'), month: value('month'), day: value('day') };
+  const { year, month, day } = zonedDateTimeParts(now, timeZone);
+  return { year, month, day };
 }
 
 export function zonedInstant(d: CalDate, hour: number, minute: number, timeZone: string): Date {
   const wanted = Date.UTC(d.year, d.month - 1, d.day, hour, minute);
   let instant = wanted;
-  const formatter = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    const parts = formatter.formatToParts(new Date(instant));
-    const value = (key: string) => Number(parts.find(part => part.type === key)?.value);
-    const displayed = Date.UTC(value('year'), value('month') - 1, value('day'), value('hour'), value('minute'));
+    const parts = zonedDateTimeParts(new Date(instant), timeZone);
+    const displayed = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
     if (displayed === wanted) return new Date(instant);
     instant += wanted - displayed;
   }
