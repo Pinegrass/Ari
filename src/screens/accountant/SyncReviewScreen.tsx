@@ -1,7 +1,8 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import ScreenShell from '../../components/ScreenShell';
+import Button from '../../components/ui/Button';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { usePrivacy } from '../../context/PrivacyContext';
 import { color, font } from '../../theme/tokens';
@@ -19,6 +20,7 @@ function describe(amount: number, date: string, category: string | null, format:
 }
 
 export default function SyncReviewScreen() {
+  const navigation = useNavigation();
   const { phrase } = useLanguage();
   const { formatAmount } = usePrivacy();
   const [loading, setLoading] = useState(true);
@@ -152,6 +154,9 @@ export default function SyncReviewScreen() {
   const visibleRows = accountVisible ? rows : [];
 
   return <ScreenShell edges={['top']}>
+    <Button variant="ghost" accessibilityLabel={phrase('Go back')} onPress={() => navigation.goBack()} style={{ alignSelf: 'flex-start' }}>
+      {phrase('Go back')}
+    </Button>
     <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
       {loading ? <ActivityIndicator accessibilityLabel={phrase('Loading saved entries')} /> : null}
       <Text style={{ fontFamily: font.bodySemi, fontSize: 22, color: color.ink }}>{phrase("Sync review")}</Text>

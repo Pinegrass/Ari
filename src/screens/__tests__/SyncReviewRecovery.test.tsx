@@ -10,6 +10,7 @@ import { saveOrShareFile } from '../../utils/exportFiles';
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
+  useNavigation: () => ({ goBack: jest.fn() }),
 }));
 let mockPrivate = false;
 let mockAccount = 'alice';
