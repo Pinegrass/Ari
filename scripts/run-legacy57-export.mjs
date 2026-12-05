@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 
-export const SOURCE='a9253815778b47cc33cf986db9024c1d2c2c59e4';
+export const SOURCE='c222dd16b42ee9764aa85a584571fa86985aaa5f';
 export const RUNTIME='84cc28590bb0a1fffcf4a346d97bd40e18faac45';
 const self=fileURLToPath(import.meta.url);
 export function shellQuote(value){return `'${String(value).replaceAll("'",`'"'"'`)}'`;}
@@ -22,6 +22,7 @@ export function metroEnvironment(environment){
 }
 const inspectorFailureCodes=new Set(['EXPORT_SYMLINK','INCOMPLETE_EXTERNAL_SOURCE_MAP','INVALID_ANDROID_EXPORT_METADATA','INVALID_ARGUMENTS','INVALID_AUDIT_COUNTS','INVALID_AUDIT_ENTRY','INVALID_AUDIT_LOCK_BINDING','INVALID_AUDIT_OR_LOCKFILE','INVALID_HERMES_DISASSEMBLY','INVALID_LEAF_ADVISORY','INVALID_OR_MISSING_JSON','MISSING_ANONYMOUS_AUTH_BINDING','MISSING_ARGUMENTS','MISSING_COMPOSED_BUNDLE_MAP','MISSING_EXTERNAL_SOURCE_MAP','MISSING_HERMES_DISASSEMBLY','NATIVE_RUNTIME_MISMATCH','NON_ANON_EMBEDDED_JWT','NOT_HERMES_BYTECODE','PRIVATE_CREDENTIAL_PATTERN','PRODUCTION_BINDING_MISMATCH','SAFE_DIRECTORY_NOT_EMPTY','SOURCE_COMMIT_NOT_REVIEWED','UNCLASSIFIED_EMBEDDED_JWT','UNSAFE_ASSET_TYPE','UNSAFE_COPY_PATH','UNSAFE_EXPORT_PATH','UNSAFE_OR_MISSING_EXPORT_FILE','UNSAFE_OUTPUT_DIRECTORY','UNSAFE_SUMMARY']);
 const isInspectorFailureCode=code=>typeof code==='string'&&code.length<=200&&code.split('+').every(part=>inspectorFailureCodes.has(part));
+for(const code of ['URI_BACKPORT_MISSING','URI_BACKPORT_AMBIGUOUS','URI_BACKPORT_SOURCE_MISMATCH'])inspectorFailureCodes.add(code);
 export function scannerFailureCode(stderr){
   for(const line of String(stderr).trim().split(/\r?\n/).reverse())try{const value=JSON.parse(line);if(value.status==='FAIL'&&isInspectorFailureCode(value.code))return value.code;}catch{/* Never surface raw scanner/process output. */}
   return null;
@@ -36,6 +37,7 @@ export function failureDiagnostic(run){
     ['Expo export metadata unavailable','EXPORT_METADATA_UNAVAILABLE'],['Android export bundle path is invalid','EXPORT_BUNDLE_PATH_INVALID'],
     ['hermes-disassembly failed','HERMES_DISASSEMBLY_FAILED'],['inspection failed','INSPECTION_FAILED'],
     ['unchanged-tracked-source failed','TRACKED_SOURCE_CHANGED'],['Scanner did not create a safe receipt','SAFE_RECEIPT_MISSING'],
+    ['uri-backport-check failed','URI_BACKPORT_CHECK_FAILED'],
   ];
   const match=fixed.find(([phrase])=>text.includes(phrase));
   if(match)result.stage=match[1];
@@ -82,6 +84,7 @@ export function main(argv){
   fs.mkdirSync(privateDir,{recursive:true,mode:0o700});
   const revision=execute('git',['rev-parse','HEAD'],{cwd:app,environment:process.env,privateDir,name:'source',timeout:30_000}).trim();
   if(revision!==SOURCE)throw new Error('Export source does not match the reviewed finite bridge');
+  execute(process.execPath,[path.join(app,'scripts/patch-legacy57-uri-decoder.mjs'),'--app',app,'--check'],{cwd:app,environment:metroEnvironment(process.env),privateDir,name:'uri-backport-check',timeout:30_000});
   if(mode==='production'){
     if(!process.env.EXPO_TOKEN)throw new Error('Existing Expo repository credential unavailable');
     const command=environmentCommand([process.execPath,self,'inside-production',app,eas,privateDir,safeDir]);

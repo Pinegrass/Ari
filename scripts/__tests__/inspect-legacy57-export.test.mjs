@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {inspectExport,REVIEWED_SOURCE,EXPECTED_RUNTIME} from '../inspect-legacy57-export.mjs';
+import {inspectExport,REVIEWED_SOURCE,EXPECTED_RUNTIME,URI_BACKPORT_SHA256} from '../inspect-legacy57-export.mjs';
+const hardenedDecoder=fs.readFileSync(new URL('./fixtures/decode-uri-component-hardened.index.txt',import.meta.url),'utf8');
 const roots=[];
 afterEach(()=>{for(const root of roots.splice(0))fs.rmSync(root,{recursive:true,force:true});});
 const jwt=role=>`${Buffer.from(JSON.stringify({alg:'HS256'})).toString('base64url')}.${Buffer.from(JSON.stringify({role,ref:'cazigdaoqeoqnqwajibf'})).toString('base64url')}.synthetic_signature`;
@@ -17,6 +19,7 @@ function fixture(){
  const metadata={version:0,bundler:'metro',fileMetadata:{android:{bundle:'index.hbc',assets:[{path:'assets/font',ext:'ttf'}]}}};put('private-export/metadata.json',metadata);
  const dump=`Bytecode File Information:\nGlobal String Table:\nhttps://web-production-7c65f.up.railway.app/api\nhttps://cazigdaoqeoqnqwajibf.supabase.co\n${jwt('anon')}\nFunction<global>\n`;put('hermes.txt',dump);
  const map={version:3,sources:['/runner/app/src/api.ts','/runner/app/node_modules/vulnerable/index.js','/runner/app/node_modules/consumer/index.js'],sourcesContent:['const source = true;','function decode(input) {return input;} module.exports=decode;',"const decode=require('vulnerable'); function handleURL(url){return decode(url);}"],names:[],mappings:''};put('private-export/index.hbc.map',map);
+ map.sources.push('/runner/app/node_modules/decode-uri-component/index.js');map.sourcesContent.push(hardenedDecoder);put('private-export/index.hbc.map',map);
  const leaf=(name,severity)=>({source:123,name,dependency:name,title:'Synthetic advisory',url:'https://github.com/advisories/GHSA-aaaa-bbbb-cccc',severity,range:'<2'});
  const audit={vulnerabilities:{vulnerable:{severity:'high',nodes:['node_modules/vulnerable'],via:[leaf('vulnerable','high')]},consumer:{severity:'high',nodes:['node_modules/consumer'],via:['vulnerable']},'tool-only':{severity:'critical',nodes:['node_modules/tool-only'],via:[leaf('tool-only','critical')]}},metadata:{vulnerabilities:{info:0,low:0,moderate:0,high:2,critical:1,total:3}}};put('audit.json',audit);
  const fp={hash:EXPECTED_RUNTIME,sources:[{type:'dir',filePath:'node_modules/tool-only',reasons:['expoConfigPlugins']}]};put('fingerprint.json',fp);
@@ -28,10 +31,21 @@ function rejected(f,code){assert.throws(()=>inspectExport(f.options),new RegExp(
 test('copies only declared Hermes export payload, excludes raw inputs and reports leaf vs dependency rollups honestly',()=>{
  const f=fixture();f.put('private-export/unreferenced.log','not uploaded');const result=inspectExport(f.options);
  assert.equal(result.status,'PASS');assert.equal(result.securityGreen,false);assert.equal(result.requiresSecurityReview,true);assert.deepEqual(result.audit.counts,{info:0,low:0,moderate:0,high:2,critical:1,total:3});assert.equal(result.audit.bundledHighCritical.length,1);
+ assert.deepEqual(result.uriDecoderBackport,{verified:true,algorithm:'0.5.1',retainedPackageVersion:'0.2.2',composedSourceEntries:1,sourceSha256:URI_BACKPORT_SHA256});
  const leaf=result.audit.bundledHighCritical[0];assert.equal(leaf.package,'vulnerable');assert.ok(leaf.functionNames.includes('decode'));assert.deepEqual(leaf.consumerSources,['node_modules/consumer/index.js']);assert.equal(result.audit.packages.find(row=>row.name==='tool-only').classification,'not_in_metro_native_or_config_input');
  assert.deepEqual(fs.readdirSync(f.options.safeDir).sort(),['assets','index.hbc','inspection-summary.json','metadata.json']);assert.equal(fs.existsSync(path.join(f.options.safeDir,'index.hbc.map')),false);
  const summary=fs.readFileSync(path.join(f.options.safeDir,'inspection-summary.json'),'utf8');assert.equal(summary.includes('/runner/app'),false);assert.equal(summary.includes(jwt('anon')),false);
 });
+
+test('hardened source fixture matches the application-owned committed bytes and reviewed source pin',()=>{
+ assert.equal(crypto.createHash('sha256').update(hardenedDecoder).digest('hex'),URI_BACKPORT_SHA256);assert.equal(REVIEWED_SOURCE,'c222dd16b42ee9764aa85a584571fa86985aaa5f');
+});
+test('rejects missing decoder from the actual composed map',()=>{const f=fixture();f.map.sources.pop();f.map.sourcesContent.pop();f.put('private-export/index.hbc.map',f.map);rejected(f,'URI_BACKPORT_MISSING');});
+test('rejects unpatched or modified decoder source without normalizing away differences',()=>{const f=fixture();f.map.sourcesContent[3]=hardenedDecoder+'\n// changed';f.put('private-export/index.hbc.map',f.map);rejected(f,'URI_BACKPORT_SOURCE_MISMATCH');});
+for(const content of [hardenedDecoder,'module.exports = legacyDecoder;'])test('rejects multiple decoder entries in the actual composed map',()=>{const f=fixture();f.map.sources.push('/runner/app/node_modules/other/node_modules/decode-uri-component/index.js');f.map.sourcesContent.push(content);f.put('private-export/index.hbc.map',f.map);rejected(f,'URI_BACKPORT_AMBIGUOUS');});
+test('a patched decoder in an unrelated map cannot substitute for the actual bundle map',()=>{const f=fixture();f.put('private-export/another.map',f.map);f.map.sources.pop();f.map.sourcesContent.pop();f.put('private-export/index.hbc.map',f.map);rejected(f,'URI_BACKPORT_MISSING');});
+test('an extra map containing old decoder bytes is rejected alongside a fixed composed map',()=>{const f=fixture();f.map.sourcesContent[3]='module.exports = legacyDecoder;';f.put('private-export/another.map',f.map);rejected(f,'URI_BACKPORT_SOURCE_MISMATCH');});
+test('a Windows-separated decoder path still requires the same exact hardened source',()=>{const f=fixture();f.map.sources[3]='C:\\runner\\app\\node_modules\\decode-uri-component\\index.js';f.put('private-export/index.hbc.map',f.map);assert.equal(inspectExport(f.options).uriDecoderBackport.verified,true);});
 test('maps nested resolved package paths and Windows separators to the installed lock version',()=>{
  const f=fixture();f.map.sources[1]='C:\\runner\\app\\node_modules\\parent\\node_modules\\vulnerable\\index.js';f.audit.vulnerabilities.vulnerable.nodes=['node_modules/parent/node_modules/vulnerable'];f.put('private-export/index.hbc.map',f.map);f.put('audit.json',f.audit);f.put('lock.json',{packages:{'node_modules/parent/node_modules/vulnerable':{version:'1.2.3'},'node_modules/consumer':{version:'5.0.0'},'node_modules/tool-only':{version:'0.8.13'}}});
  const result=inspectExport(f.options);assert.equal(result.audit.packages.find(row=>row.name==='vulnerable').metroIncluded,true);
@@ -48,6 +62,7 @@ test('rejects staging Auth binding even alongside a production binding',()=>{con
 test('requires actual anonymous auth key in disassembly, not just source placeholders',()=>{const f=fixture();f.put('hermes.txt',f.dump.replace(jwt('anon'),''));rejected(f,'MISSING_ANONYMOUS_AUTH_BINDING');});
 test('rejects changed native fingerprint with no override',()=>{const f=fixture();f.fp.hash='different';f.put('fingerprint.json',f.fp);rejected(f,'NATIVE_RUNTIME_MISMATCH');});
 test('rejects unreviewed source commit',()=>{const f=fixture();f.options.sourceCommit='0'.repeat(40);rejected(f,'SOURCE_COMMIT_NOT_REVIEWED');});
+test('the earlier unhardened a925 export cannot satisfy the new exact-source gate',()=>{const f=fixture();f.options.sourceCommit='a9253815778b47cc33cf986db9024c1d2c2c59e4';rejected(f,'SOURCE_COMMIT_NOT_REVIEWED');});
 test('rejects npm audit errors instead of treating them as zero advisories',()=>{const f=fixture();f.put('audit.json',{error:{code:'NO_AUDIT'}});rejected(f,'INVALID_AUDIT_OR_LOCKFILE');});
 test('rejects inconsistent audit counts',()=>{const f=fixture();f.audit.metadata.vulnerabilities.total=99;f.put('audit.json',f.audit);rejected(f,'INVALID_AUDIT_COUNTS');});
 test('rejects traversal in metadata asset paths',()=>{const f=fixture();f.metadata.fileMetadata.android.assets[0].path='../secret';f.put('private-export/metadata.json',f.metadata);rejected(f,'UNSAFE_EXPORT_PATH');});

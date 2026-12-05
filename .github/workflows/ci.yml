@@ -30,7 +30,7 @@ jobs:
       - name: Check out the exact reviewed finite bridge
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: a9253815778b47cc33cf986db9024c1d2c2c59e4
+          ref: c222dd16b42ee9764aa85a584571fa86985aaa5f
           path: app
           persist-credentials: false
 
@@ -59,6 +59,14 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund --prefix app > "$LEGACY57_BASE/private/npm-ci.stdout.private" 2> "$LEGACY57_BASE/private/npm-ci.stderr.private"
           npm install --prefix "$LEGACY57_BASE/eas-cli" --no-audit --no-fund eas-cli@23.2.0 > "$LEGACY57_BASE/private/eas-install.stdout.private" 2> "$LEGACY57_BASE/private/eas-install.stderr.private"
           node -e 'const fs=require("node:fs");const p=process.env.LEGACY57_BASE+"/eas-cli/node_modules/eas-cli/package.json";if(JSON.parse(fs.readFileSync(p)).version!=="23.2.0")process.exit(1)'
+
+      - name: Apply the reviewed application-owned URI decoder backport without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${EXPO_TOKEN:-}"
+          node app/scripts/patch-legacy57-uri-decoder.mjs --app "$GITHUB_WORKSPACE/app" > "$LEGACY57_BASE/private/uri-backport.stdout.private" 2> "$LEGACY57_BASE/private/uri-backport.stderr.private"
+          node app/scripts/patch-legacy57-uri-decoder.mjs --app "$GITHUB_WORKSPACE/app" --check > "$LEGACY57_BASE/private/uri-backport-check.stdout.private" 2> "$LEGACY57_BASE/private/uri-backport-check.stderr.private"
 
       - name: Record actual dependency audit without credentials or automatic fixes
         shell: bash

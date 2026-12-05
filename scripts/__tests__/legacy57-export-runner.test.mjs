@@ -18,7 +18,7 @@ test('EAS23.2 outer-quote sanitizer leaves every argv quote intact with the lite
   const old=argv.map(shellQuote).join(' ');assert.notEqual(sanitize(old),old);
   const command=environmentCommand(argv);assert.equal(sanitize(command),command);assert.equal(command,`exec ${old}`);assert.ok(command.includes("'/app $(not-executed)'"));
 });
-test('reviewed source/runtime are fixed rather than dispatch-controlled compatibility overrides',()=>{assert.equal(SOURCE,'a9253815778b47cc33cf986db9024c1d2c2c59e4');assert.equal(RUNTIME,'84cc28590bb0a1fffcf4a346d97bd40e18faac45');});
+test('reviewed source/runtime are fixed rather than dispatch-controlled compatibility overrides',()=>{assert.equal(SOURCE,'c222dd16b42ee9764aa85a584571fa86985aaa5f');assert.equal(RUNTIME,'84cc28590bb0a1fffcf4a346d97bd40e18faac45');});
 test('export paths must be explicit and safe/private output roots remain separate',()=>{
   const root=path.resolve('fixture');const good=['production',path.join(root,'app'),path.join(root,'eas'),path.join(root,'private'),path.join(root,'safe')];
   assert.equal(parseArguments(good).mode,'production');assert.throws(()=>parseArguments(['production','relative',...good.slice(2)]));assert.throws(()=>parseArguments(['publish',...good.slice(1)]));
@@ -38,6 +38,8 @@ test('safe diagnostics classify fixed nested failures and spawn/exit codes witho
   assert.deepEqual(failureDiagnostic({status:1,stderr:'fingerprint failed [exit=1; spawn=none; stage=EAS_AUTHORIZATION_FAILED]; private output was not published'}),{exit:'1',spawn:'none',stage:'FINGERPRINT_COMMAND_FAILED',innerStage:'EAS_AUTHORIZATION_FAILED'});
   assert.deepEqual(failureDiagnostic({status:127,stderr:'/hidden path: command not found'}),{exit:'127',spawn:'none',stage:'EAS_CHILD_OR_FILE_NOT_FOUND'});
   assert.equal(JSON.stringify(failureDiagnostic({status:1,stderr:raw})).includes('sensitive-token'),false);
+  assert.deepEqual(failureDiagnostic({status:1,stderr:'uri-backport-check failed [exit=1; spawn=none]; private output was not published'}),{exit:'1',spawn:'none',stage:'URI_BACKPORT_CHECK_FAILED'});
+  assert.equal(scannerFailureCode('{"status":"FAIL","code":"URI_BACKPORT_SOURCE_MISMATCH"}'),'URI_BACKPORT_SOURCE_MISMATCH');
 });
 function privateFixture(action){
   const root=fs.realpathSync(process.env.TEMP??os.tmpdir()),dir=fs.mkdtempSync(path.join(root,'ari-legacy57-stream-'));

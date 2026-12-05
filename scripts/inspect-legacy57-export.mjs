@@ -3,14 +3,16 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
-export const REVIEWED_SOURCE='a9253815778b47cc33cf986db9024c1d2c2c59e4';
+export const REVIEWED_SOURCE='c222dd16b42ee9764aa85a584571fa86985aaa5f';
 export const EXPECTED_RUNTIME='84cc28590bb0a1fffcf4a346d97bd40e18faac45';
+export const URI_BACKPORT_SHA256='c9b602f467672f91b22b6a297031067889f119ac7096c25cce25e283ad777ba6';
 const API='https://web-production-7c65f.up.railway.app/api';
 const AUTH='https://cazigdaoqeoqnqwajibf.supabase.co';
 const STAGING_AUTH='fzrlbodokgisxcyblmhm.supabase.co';
 const HERMES_MAGIC=0x1f1903c103bc1fc6n;
 const FAIL_CODES=new Set(['INVALID_OR_MISSING_JSON','UNSAFE_EXPORT_PATH','UNSAFE_OR_MISSING_EXPORT_FILE','EXPORT_SYMLINK','PRIVATE_CREDENTIAL_PATTERN','NON_ANON_EMBEDDED_JWT','UNCLASSIFIED_EMBEDDED_JWT','INVALID_AUDIT_OR_LOCKFILE','INVALID_AUDIT_COUNTS','INVALID_AUDIT_ENTRY','INVALID_AUDIT_LOCK_BINDING','INVALID_LEAF_ADVISORY','SOURCE_COMMIT_NOT_REVIEWED','UNSAFE_OUTPUT_DIRECTORY','SAFE_DIRECTORY_NOT_EMPTY','NATIVE_RUNTIME_MISMATCH','INVALID_ANDROID_EXPORT_METADATA','NOT_HERMES_BYTECODE','MISSING_HERMES_DISASSEMBLY','INVALID_HERMES_DISASSEMBLY','PRODUCTION_BINDING_MISMATCH','MISSING_EXTERNAL_SOURCE_MAP','MISSING_COMPOSED_BUNDLE_MAP','INCOMPLETE_EXTERNAL_SOURCE_MAP','UNSAFE_ASSET_TYPE','MISSING_ANONYMOUS_AUTH_BINDING','UNSAFE_SUMMARY','UNSAFE_COPY_PATH','INVALID_ARGUMENTS','MISSING_ARGUMENTS','INSPECTION_FAILED']);
 const fail=code=>{throw new Error(code);};
+for(const code of ['URI_BACKPORT_MISSING','URI_BACKPORT_AMBIGUOUS','URI_BACKPORT_SOURCE_MISMATCH'])FAIL_CODES.add(code);
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const json=file=>{try{return JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));}catch{fail('INVALID_OR_MISSING_JSON');}};
 const inside=(root,file)=>file.startsWith(root+path.sep)&&file!==root;
@@ -103,6 +105,13 @@ export function inspectExport(options){
   if(value.version!==3||!Array.isArray(value.sources)||!value.sources.length||!Array.isArray(value.sourcesContent)||value.sourcesContent.length!==value.sources.length||value.sources.some(source=>typeof source!=='string')||value.sourcesContent.some(source=>typeof source!=='string'))fail('INCOMPLETE_EXTERNAL_SOURCE_MAP');
   return value;
  });
+ const composedMap=maps[mapPaths.findIndex(relative=>normalize(relative)===normalize(android.bundle)+'.map')];
+ const decoderSource=source=>/(?:^|\/)node_modules\/decode-uri-component\/index\.js$/.test(normalize(source));
+ const composedDecoderEntries=composedMap.sources.flatMap((source,index)=>decoderSource(source)?[{source,content:composedMap.sourcesContent[index]}]:[]);
+ if(composedDecoderEntries.length===0)fail('URI_BACKPORT_MISSING');
+ if(composedDecoderEntries.length!==1)fail('URI_BACKPORT_AMBIGUOUS');
+ const allDecoderEntries=maps.flatMap(map=>map.sources.flatMap((source,index)=>decoderSource(source)?[{source,content:map.sourcesContent[index]}]:[]));
+ if(allDecoderEntries.some(entry=>sha(Buffer.from(entry.content,'utf8'))!==URI_BACKPORT_SHA256))fail('URI_BACKPORT_SOURCE_MISMATCH');
  const assets=android.assets.map(asset=>{
   if(!asset||typeof asset.path!=='string'||typeof asset.ext!=='string'||!['png','jpg','jpeg','gif','webp','svg','ttf','otf','woff','woff2','mp3','wav','mp4','json'].includes(asset.ext.toLowerCase())||asset.path.endsWith('.map'))fail('UNSAFE_ASSET_TYPE');
   return asset.path;
@@ -116,6 +125,7 @@ export function inspectExport(options){
   productionBindings:{api:true,supabase:true,anonymousOnly:true,privateCredentialScanPassed:true},
   bundle:{path:android.bundle,bytes:bundle.length,sha256:sha(bundle),hermesVersion:bundle.readUInt32LE(8)},
   sourceMaps:{count:maps.length,sources:maps.reduce((sum,map)=>sum+map.sources.length,0),allSourcesContentScanned:true},
+  uriDecoderBackport:{verified:true,algorithm:'0.5.1',retainedPackageVersion:'0.2.2',composedSourceEntries:composedDecoderEntries.length,sourceSha256:URI_BACKPORT_SHA256},
   audit,securityGreen:false,requiresSecurityReview:audit.requiresSecurityReview,
   artifactAllowlist:allowed.map(relative=>{const bytes=fs.readFileSync(exportFile(root,relative));return{path:normalize(relative),bytes:bytes.length,sha256:sha(bytes)};}),
   excluded:['source maps','Hermes disassembly','fingerprint raw/config','audit raw','environment','logs']};
