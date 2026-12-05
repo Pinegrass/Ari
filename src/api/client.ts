@@ -3,6 +3,7 @@ import { measurementEpoch } from '../lib/measurementSession';
 import { secureStorage } from '../lib/secureStorage';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { addBreadcrumb } from '../config/sentry';
+import {MONEY_CONTRACT} from '../utils/globalLocales';
 
 const BASE_URL =
   process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:5000/api';
@@ -73,6 +74,7 @@ async function _doRequest<T>(
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
+    'X-Ari-Money-Contract': MONEY_CONTRACT,
   };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
@@ -156,7 +158,7 @@ export async function apiRequest<T>(
 /** Destructive account deletion is never automatically replayed. The only
  * pre-discard side effect allowed is captured-owner local cleanup after an
  * authoritative success; stale account response data still cannot escape. */
-export async function deleteAccountRequest(password: string, confirmedCleanup: () => Promise<void>): Promise<{ message: string }> {
+export async function deleteAccountRequest(confirmation: string | { reauthToken: string }, confirmedCleanup: () => Promise<void>): Promise<{ message: string }> {
   const revision = requestSessionRevision();
   const token = await getToken();
   const assertSession = () => {
@@ -164,7 +166,7 @@ export async function deleteAccountRequest(password: string, confirmedCleanup: (
   };
   assertSession();
   const result = await _doRequest<{ message: string }>('/auth/account', {
-    method: 'DELETE', body: JSON.stringify({ password }),
+    method: 'DELETE', body: JSON.stringify(typeof confirmation === 'string' ? { password: confirmation } : confirmation),
   }, token);
   if (result.ok) await confirmedCleanup();
   assertSession();

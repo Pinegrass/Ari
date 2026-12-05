@@ -27,7 +27,11 @@ Measurement v2 requires explicit current-epoch consent. Never auto-enrol existin
 
 Notification-open association and verified paid lifecycle reporting are implemented. Real D1/D7/D30, renewals and willingness to pay need actual consented observations and elapsed time. Uncollected signup census, missing webhook history, revenue/refunds and net subscriber churn remain unavailable rather than zero.
 
-Approved pricing is INR149/month or INR1499/year with a14-day no-card trial after first value. Provider-verified backend state owns paid access. Store catalogue, BillDesk verification and real purchase/restore/renewal/refund acceptance remain external gates. Do not infer success from checkout UI or UPI launch.
+Ari remains free by the owner's current decision. Paid plans and RevenueCat
+initialization are disabled in production release configuration. A future pricing
+change requires its own reviewed catalogue, provider verification, and actual
+purchase/restore/refund acceptance; those are not free-release prerequisites.
+
 
 ## Compatibility and rollback
 
@@ -37,4 +41,4 @@ Preserve schema and planning/group/idempotency compatibility during rollback. Re
 
 ## Acceptance still required
 
-Device testing remains paused until the owner resumes it; iPhone is separately deferred. Production security, alert delivery/recovery, representative load, human Hindi/native accessibility, legal review and elapsed pilot evidence must be recorded independently. Automated tests and a successful deployment do not close these gates.
+The owner explicitly authorized the connected OnePlus audit. One agent owns the phone at a time; protect personal finance and use the isolated staging package/accounts for mutations and deletion. Signed Android/iOS artifacts still need exact-source native acceptance. Production security, alert delivery/recovery, representative load, human review of all six languages, native accessibility, legal review and elapsed pilot evidence must be recorded independently. Automated tests and a successful deployment do not close these gates.

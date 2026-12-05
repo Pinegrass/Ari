@@ -7,9 +7,11 @@
  * Pure and unit-tested. The card/Trends own the data fetching; this only merges,
  * de-dupes, and sorts.
  */
-import { selectUpcomingBills, type Bill } from './bills';
+import { selectUpcomingBills, verifiedBillCurrency, type Bill } from './bills';
 import { projectUpcomingRecurring } from './recurringEngine';
 import type { Transaction } from '../types';
+import {getCurrencyMetadata} from '../utils/globalLocales';
+import {toMinorUnits} from '../utils/moneyUnits';
 
 export type ChargeSource = 'bill' | 'recurring';
 
@@ -42,8 +44,11 @@ export function selectUpcomingCharges(
   transactions: Transaction[],
   now: Date,
   withinDays = 30,
+  currency?: string,
 ): UpcomingCharge[] {
-  const billCharges: UpcomingCharge[] = selectUpcomingBills(bills, now, withinDays).map(
+  const metadata = getCurrencyMetadata(currency);
+  if (!metadata) return [];
+  const billCharges: UpcomingCharge[] = selectUpcomingBills(bills.filter(bill => !!currency && verifiedBillCurrency(bill) === currency), now, withinDays).map(
     (b) => ({
       key: `bill:${b.id}`,
       name: b.name,
@@ -65,6 +70,7 @@ export function selectUpcomingCharges(
     withinDays,
   )
     .filter((r) => r.type === 'expense')
+    .filter((r) => toMinorUnits(r.amount, metadata.minorUnit) !== null)
     .filter((r) => !billSigs.has(signature(r.name, r.amount, r.nextDueDate)))
     .map((r) => ({
       key: `recurring:${r.templateId}`,

@@ -1,5 +1,8 @@
+import {currencyMinorUnit} from '../utils/globalLocales';
+import {todayISO} from '../utils/dateHelpers';
+import { cacheScope, isCacheScopeCurrent } from '../lib/offlineCache';
 import { useLanguage } from '../i18n/LanguageContext';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator,
 } from 'react-native';
@@ -9,7 +12,7 @@ import Icon from '../components/ui/Icon';
 import { color, font } from '../theme/tokens';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useLocale } from '../hooks/useLocale';
-import { getDailyHeatmap, getStreakDays, type DailyHeatmap } from '../api/analytics';
+import { getDailyHeatmap, validateDailyMoney, getStreakDays, type DailyHeatmap } from '../api/analytics';
 import { computeStreaks, writeStreakCache, type StreakInfo } from '../lib/streaks';
 
 /**
@@ -33,16 +36,16 @@ function monthLabel(m: string, localeTag: string): string {
   return new Date(y, mo - 1, 1).toLocaleDateString(localeTag, { month: 'long', year: 'numeric' });
 }
 
-function todayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+
 
 export default function DailyHeatmapScreen() {
   const navigation = useNavigation();
+  const { ownerId, revision } = cacheScope();
   const { formatAmount, isPrivate } = usePrivacy();
   const { language, phrase: localizeCopy } = useLanguage();
   const { locale } = useLocale();
+  const todayIso=()=>todayISO(locale.timezone);
+  const request=useRef(0);
 
   const [month, setMonth] = useState(() => todayIso().slice(0, 7));
   const [loading, setLoading] = useState(true);
@@ -50,17 +53,22 @@ export default function DailyHeatmapScreen() {
   const [streak, setStreak] = useState<StreakInfo | null>(null);
 
   const load = useCallback(async (m: string) => {
-    setLoading(true);
+    const id=++request.current;
+    setLoading(true);setData(null);
     try {
-      setData(await getDailyHeatmap(m));
+      const result = await getDailyHeatmap(m,locale.currency);
+      if(id!==request.current)return;
+      validateDailyMoney(result,locale.currency);
+      if (isCacheScopeCurrent({ ownerId, revision })) setData(result);
     } catch {
-      setData(null);
+      if(id===request.current)setData(null);
     } finally {
-      setLoading(false);
+      if(id===request.current)setLoading(false);
     }
-  }, []);
+  }, [ownerId, revision,locale.currency]);
 
-  useEffect(() => { load(month); }, [month, load]);
+  const cancelLoad=useCallback(()=>{request.current++;},[]);
+  useEffect(() => { void load(month);return cancelLoad; }, [month, load,cancelLoad]);
 
   // Streak history is month-independent — fetch once. Also snapshot it to
   // `ari_streak_cache` so streak state remains available across app sessions.
@@ -69,9 +77,9 @@ export default function DailyHeatmapScreen() {
     (async () => {
       try {
         const history = await getStreakDays();
-        const info = computeStreaks(history.days, todayIso());
-        await writeStreakCache(info);
-        if (active) setStreak(info);
+        const info = computeStreaks(history.days, todayISO(locale.timezone));
+        await writeStreakCache(info, { ownerId, revision });
+        if (active && isCacheScopeCurrent({ ownerId, revision })) setStreak(info);
       } catch {
         // offline — header just stays hidden
       }
@@ -79,7 +87,7 @@ export default function DailyHeatmapScreen() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [ownerId, revision,locale.timezone]);
 
   const sortedEntries = useMemo(() => {
     if (!data) return [] as [string, number][];
@@ -196,6 +204,7 @@ export default function DailyHeatmapScreen() {
                 return (
                   <View
                     key={date}
+                    accessible accessibilityLabel={`${date}: ${formatAmount(amount)}`}
                     style={[
                       styles.cell,
                       styles.cellFilled,
@@ -208,7 +217,7 @@ export default function DailyHeatmapScreen() {
                     </Text>
                     {amount > 0 && (
                       <Text style={[styles.cellAmount, intensity > 0.5 && { color: color.cream }]}>
-                        {isPrivate ? formatAmount(amount) : new Intl.NumberFormat(language === 'hi' ? 'hi-IN' : locale.localeTag, { notation: 'compact', maximumFractionDigits: 0 }).format(amount)}
+                        {isPrivate ? formatAmount(amount) : new Intl.NumberFormat(language === 'hi' ? 'hi-IN' : locale.localeTag, {maximumFractionDigits:currencyMinorUnit(locale.currency)}).format(amount)}
                       </Text>
                     )}
                   </View>

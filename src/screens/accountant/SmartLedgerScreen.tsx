@@ -1,3 +1,5 @@
+import {assertMoneyValues} from '../../utils/reportMoney';
+import {getCurrentMonth} from '../../utils/dateHelpers';
 import {useLanguage as useCopyLanguage} from '../../i18n/LanguageContext';
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
@@ -23,10 +25,7 @@ import type { Transaction } from '../../types';
 
 // ── Month helpers ────────────────────────────────────────────────────
 
-function getCurrentMonth(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
+
 
 function offsetMonth(m: string, delta: number): string {
   const [y, mo] = m.split('-').map(Number);
@@ -34,14 +33,14 @@ function offsetMonth(m: string, delta: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function formatMonth(month: string, language: string): string {
+function formatMonth(month: string, localeTag: string): string {
   const [year, number] = month.split('-').map(Number);
-  return new Date(year, number - 1, 1).toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-US', {month:'long', year:'numeric'});
+  return new Date(year, number - 1, 1).toLocaleDateString(localeTag, {month:'long', year:'numeric'});
 }
 
 function fmtTxnDate(d: string, localeTag: string): string {
   try {
-    const dt = new Date(d);
+    const dt = new Date(/^\d{4}-\d{2}-\d{2}$/.test(d)?d+'T12:00:00':d);
     return dt.toLocaleDateString(localeTag, { day: 'numeric', month: 'short' });
   } catch {
     return d;
@@ -67,7 +66,7 @@ export default function SmartLedgerScreen() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [month, setMonth] = useState(getCurrentMonth());
+  const [month, setMonth] = useState(getCurrentMonth(locale.timezone));
 
   // Filters
   const [typeFilter, setTypeFilter] = useState<FilterType>('all');
@@ -84,13 +83,14 @@ export default function SmartLedgerScreen() {
     try {
       const data = range?await loadReportTransactions(range.start,range.end,txnApi.getTransactions):await txnApi.getTransactions(month);
       if(id!==request.current)return;
+      assertMoneyValues(data.map(row=>row.amount),locale.currency);
       setTransactions(data);
     } catch {
       if(id===request.current)setLoadError(true);
     } finally {
       if(id===request.current){setLoading(false);setRefreshing(false);}
     }
-  }, [month,range]);
+  }, [month,range,locale.currency]);
 
   useFocusEffect(
     useCallback(() => {
@@ -222,7 +222,7 @@ export default function SmartLedgerScreen() {
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={localizeCopy("Previous month")} onPress={() => goMonth(-1)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
           <Icon name="chevron-left" size={22} color={color.ink} />
         </TouchableOpacity>
-        <Text style={styles.monthText}>{formatMonth(month, language)}</Text>
+        <Text style={styles.monthText}>{formatMonth(month, locale.localeTag)}</Text>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={localizeCopy("Next month")} onPress={() => goMonth(1)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
           <Icon name="chevron-right" size={22} color={color.ink} />
         </TouchableOpacity>
@@ -327,7 +327,7 @@ export default function SmartLedgerScreen() {
       )}
 
       {/* Stats bar */}
-      <View style={styles.statsBar}>
+      {!loading&&!loadError&&<View style={styles.statsBar}>
         <View style={styles.statItem}>
           <Text style={styles.statLabel}>{stats.count} {localizeCopy("txns")}</Text>
         </View>
@@ -342,7 +342,7 @@ export default function SmartLedgerScreen() {
             = {isPrivate ? formatAmount(stats.net) : formatCurrencyFull(stats.net, locale)}
           </Text>
         </View>
-      </View>
+      </View>}
 
       {/* Transaction list */}
       {loading ? (

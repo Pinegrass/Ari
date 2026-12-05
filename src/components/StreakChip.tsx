@@ -1,3 +1,4 @@
+import { cacheScope, isCacheScopeCurrent } from '../lib/offlineCache';
 import { useLanguage } from '../i18n/LanguageContext';
 import React, { useState, useCallback } from 'react';
 import { Text, TouchableOpacity, StyleSheet } from 'react-native';
@@ -36,6 +37,7 @@ const CACHE_KEY = 'streak_days'; // useOfflineCache 30-min TTL, prefix added ins
 export default function StreakChip() {
   const { phrase } = useLanguage();
   const navigation = useNavigation<Nav>();
+  const { ownerId, revision } = cacheScope();
   const { fetchWithCache } = useOfflineCache();
   const haptics = useHaptics();
   const [streak, setStreak] = useState<StreakInfo | null>(null);
@@ -47,8 +49,8 @@ export default function StreakChip() {
         try {
           const data = await fetchWithCache(CACHE_KEY, getStreakDays);
           const info = computeStreaks(data.days, todayISO());
-          await writeStreakCache(info); // consumed by useNotifications copy
-          if (active) setStreak(info);
+          await writeStreakCache(info, { ownerId, revision }); // consumed by useNotifications copy
+          if (active && isCacheScopeCurrent({ ownerId, revision })) setStreak(info);
         } catch {
           // offline with no cache — stay hidden
         }
@@ -56,7 +58,7 @@ export default function StreakChip() {
       return () => {
         active = false;
       };
-    }, [fetchWithCache])
+    }, [fetchWithCache, ownerId, revision])
   );
 
   if (!streak || streak.current === 0) return null;

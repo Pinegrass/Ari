@@ -1,0 +1,104 @@
+{
+  "date": "2026-11-30",
+  "public_release": false,
+  "pricing": "free",
+  "mobile_source": "31f98f9d0b10bd8a3f4bfde1e32b3dd4b0881369",
+  "mobile_pr": "https://github.com/Pinegrass/Ari/pull/14",
+  "mobile_ci": {
+    "id": 46469743902,
+    "result": "success",
+    "tests": 769,
+    "release_config_checks": 7
+  },
+  "backend_candidate": "6bbf6df30bf6af404aec527bd8749b70ed2ed06b",
+  "backend_application": "6bbf6df30bf6af404aec527bd8749b70ed2ed06b",
+  "backend_pr": "https://github.com/Pinegrass/ari-backend/pull/27",
+  "backend_ci": {
+    "id": 46467692502,
+    "result": "success",
+    "tests": 760,
+    "mobile_http_postgres_bridge": "pass"
+  },
+  "backend_schema_ci": {
+    "id": 46467692502,
+    "result": "success",
+    "scope": "real_postgres_ledger_and_goal_contracts"
+  },
+  "staging": {
+    "supabase": "fzrlbodokgisxcyblmhm",
+    "railway_environment": "491faae0-506a-45e1-bf29-84e3652c2634",
+    "deployment": "53f51e8a-5f27-429f-8c35-e5e27fd7c686",
+    "hosted_checks": 60,
+    "result": "pass",
+    "smtp_delivery": "not_exercised",
+    "fifth_migration_applied": true,
+    "fixture_cleanup": "all_owned_tables_zero",
+    "application": "6bbf6df30bf6af404aec527bd8749b70ed2ed06b"
+  },
+  "web_source": "66571405bed72e4c95848e577cde715421c196f0",
+  "ota_source": "58657425b14a2201f623e413cfc1bf6d94129ecc",
+  "ota_published": false,
+  "android": {
+    "version": "1.3.0",
+    "build": 69,
+    "id": "6533fa3a-5d97-478e-8c67-8b51dd8f1c54",
+    "source": "a4269a1477d6a11ce20cfaefadf162e266fb1c6c",
+    "runtime": "361b0b2c231df2a48cb3a2be83a989ecd333e553",
+    "status": "FINISHED",
+    "native_acceptance": "pending",
+    "sha256": "b30ee221b686189220a62500d611139789a9a6fb547a8a564b7fe11ed231a64d",
+    "bundletool_validation": "pass"
+  },
+  "ios": {
+    "provider": "Codemagic",
+    "app": "6a508855952b7fd937e1b647",
+    "build": "6b0da88fae3def2365e72de5",
+    "github_actor": "dev-pinegrass",
+    "repository_access": "verified_Pinegrass_Ari",
+    "workflow_branch": "codex/ari-goal-client",
+    "workflow_load": "verified",
+    "version": "1.3.0",
+    "build_number": 7,
+    "status": "SUCCESS",
+    "source": "a4269a1477d6a11ce20cfaefadf162e266fb1c6c",
+    "runtime": "08fc4be8f77eddc0d66a07dba27981ba926d94a5",
+    "sha256": "e1a1956fc82ede07110483b8b52ff7b61929aa74f4b0ca9dd4d7e9a9fe2d7448",
+    "native_acceptance": "pending_later_chat_voice_source"
+  },
+  "migrations": [
+    {
+      "file": "20261002053827_transaction_sync_v2.sql",
+      "sha256": "1c9006989b13801b71af8cbc8f68174c2003924e742be5a09962b616e9a7eeb0"
+    },
+    {
+      "file": "20261002055338_archive_user_categories.sql",
+      "sha256": "23d65e3ba4bc5552bb48df7cb8a5faa551a42cf22137d3e950113f75910bb16e"
+    },
+    {
+      "file": "20261002123000_transaction_change_feed.sql",
+      "sha256": "63a1f859ee2d9d660ab4b32725907ee29aa986b65665372ca8473d4f2b2d33ed"
+    },
+    {
+      "file": "20261130095722_server_owned_ledger_writes.sql",
+      "sha256": "4561509c080ab2f6301bf1688b47fd47544c3e2a31851c14bb835728bf440460"
+    },
+    {
+      "file": "20261130102952_restrict_client_ledger_schema_privileges.sql",
+      "sha256": "99e2c36fece3d48957cbdc95c44cc21dd6b5718773b96a4d5702c4cfd3aa534f"
+    },
+    {
+      "file": "20261002063600_goal_contribution_receipts.sql",
+      "sha256": "0bf3b89411c835dd6baaf10a35bcb6013064de2325f85fccb733ba6c3105ccae"
+    },
+    {
+      "file": "20261130155209_protect_goal_mutation_receipts.sql",
+      "sha256": "2f4f33e96cbcb1e2a227c7b1229591853589ba471db24604e69645b4c27cdedd"
+    }
+  ],
+  "backend_review_head": "5e13172e5dd3119e0a748c76227331cfc031ca4d",
+  "smtp": {
+    "configured": false,
+    "resend_pro_purchase": "not_authorized",
+    "hostinger_owner_login": "password_entry_pending"
+  }
+}

@@ -3,10 +3,16 @@ import {act,renderHook} from '@testing-library/react-native';
 import {useVoiceInput} from '../useVoiceInput';
 import {ExpoSpeechRecognitionModule} from 'expo-speech-recognition';
 const mockHandlers:Record<string,(event:Record<string,unknown>)=>void>={};
+let mockLanguage = 'hi';
 jest.mock('expo-speech-recognition',()=>({ExpoSpeechRecognitionModule:{isRecognitionAvailable:()=>true,abort:jest.fn(),stop:jest.fn(),start:jest.fn(),requestPermissionsAsync:jest.fn()},useSpeechRecognitionEvent:(event:string,handler:(value:Record<string,unknown>)=>void)=>{mockHandlers[event]=handler;}}));
 jest.mock('../useLocale',()=>({useLocale:()=>({locale:{localeTag:'en-IN'}})}));
-jest.mock('../../i18n/LanguageContext',()=>({useLanguage:()=>({language:'hi',phrase:(text:string)=>require('../../i18n/phrases').phrase('hi',text)})}));
-beforeEach(()=>{jest.clearAllMocks();(ExpoSpeechRecognitionModule.requestPermissionsAsync as jest.Mock).mockResolvedValue({granted:true});});
+jest.mock('../../i18n/LanguageContext',()=>({useLanguage:()=>({language:mockLanguage,phrase:(text:string)=>require('../../i18n/phrases').phrase(mockLanguage,text)})}));
+beforeEach(()=>{mockLanguage='hi';jest.clearAllMocks();(ExpoSpeechRecognitionModule.requestPermissionsAsync as jest.Mock).mockResolvedValue({granted:true});});
+it.each([['en','en-IN'],['es','es'],['fr','fr'],['pt-BR','pt-BR'],['ar','ar']])('recognizes the selected %s speech language independently of financial country',async(language,expected)=>{
+ mockLanguage=language;
+ const {result}=renderHook(()=>useVoiceInput());await act(async()=>{await result.current.start();});
+ expect(ExpoSpeechRecognitionModule.start).toHaveBeenCalledWith(expect.objectContaining({lang:expected}));
+});
 it('starts the recognizer in the selected Hindi language without changing typed transcripts',async()=>{
  const {result}=renderHook(()=>useVoiceInput());await act(async()=>{await result.current.start();});
  expect(ExpoSpeechRecognitionModule.start).toHaveBeenCalledWith(expect.objectContaining({lang:'hi-IN'}));

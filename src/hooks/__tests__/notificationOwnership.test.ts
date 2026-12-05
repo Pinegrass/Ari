@@ -5,6 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { getNotificationCapabilities } from '../../api/notificationPreferences';
 import { observeRequestAccount, resetRequestSession } from '../../lib/requestSession';
 import { refreshTomoCheckins, cancelTomoCheckins, useNotifications } from '../useNotifications';
+import {phrase} from '../../i18n/phrases';
 
 const mockStorage = new Map<string, string>();
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -37,6 +38,24 @@ test('device owner schedules only own generic reminders and preserves bill ident
   expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
   const ids = jest.mocked(Notifications.cancelScheduledNotificationAsync).mock.calls.map(([id]) => id);
   expect(ids.every(id => id.startsWith('ari_tomo_checkin') || id === 'ari_daily_reminder')).toBe(true);
+});
+
+test.each(['en','hi','es','fr','pt-BR','ar'])('all four native reminder templates use the saved %s language',async language=>{
+  mockStorage.set('ari_language',language);
+  await refreshTomoCheckins();await refreshTomoCheckins();
+  const originals=[
+    ['A quick money check-in? 🌿','Add anything that changed, or skip today if there is nothing to log.'],
+    ['Want a two-minute review? 🧭','Tomo can show what changed and offer one optional next step.'],
+    ['Your plan is ready when you are','Review your month, add an entry, or choose Not now.'],
+    ['A calm check-in from Tomo','See what is on track and what—if anything—needs attention.'],
+  ];
+  const calls=jest.mocked(Notifications.scheduleNotificationAsync).mock.calls;
+  expect(calls).toHaveLength(4);
+  originals.forEach(([title,body],index)=>{
+    const content=calls[index][0].content;
+    expect(content.title).toBe(phrase(language,title));expect(content.body).toBe(phrase(language,body));
+    if(language!=='en'){expect(content.title).not.toBe(title);expect(content.body).not.toBe(body);}
+  });
 });
 
 test.each(['server', 'unavailable'] as const)('does not schedule generic duplicates for %s capability', async mode => {

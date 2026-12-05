@@ -4,6 +4,7 @@ import {
   ActivityIndicator, Linking, Share,
 } from 'react-native';
 import ScreenShell from '../components/ScreenShell';
+import Button from '../components/ui/Button';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
@@ -21,7 +22,9 @@ import {
 import type { MainStackParamList } from '../navigation/navigationTypes';
 import { useLanguage } from '../i18n/LanguageContext';
 import { groupCopy } from '../i18n/groupFlowCopy';
-import { formatGroupAmount } from '../utils/groupCurrency';
+import { assertGroupAmount,assertGroupCurrency,formatGroupAmount,GroupCurrencyUnavailable,groupCurrencyUpdateCopy,groupCurrencyChooseCopy,groupCurrencyPrecisionCopy,isGroupCurrencyUnavailable } from '../utils/groupCurrency';
+import {CURRENCIES,getCurrencyMetadata} from '../utils/globalLocales';
+import CurrencyPicker from '../components/CurrencyPicker';
 
 type Nav = StackNavigationProp<MainStackParamList>;
 type Rt = RouteProp<MainStackParamList, 'GroupDetail'>;
@@ -42,6 +45,8 @@ export default function GroupDetailScreen() {
   const busy = useRef(false);
   const owner = useRef<string | undefined>(undefined);
   const [loadError, setLoadError] = useState(false);
+  const [currencyError,setCurrencyError]=useState(false);
+  const [currencyChoice,setCurrencyChoice]=useState('');
 
   const [group, setGroup] = useState<GroupDetail | null>(null);
   const formatAmount = (amount: number) => formatGroupAmount(amount, group?.currency ?? null, language, isPrivate);
@@ -59,7 +64,8 @@ export default function GroupDetailScreen() {
     const requestRevision = ++revision.current;
     setLoading(true);
     setLoadError(false);
-    if (owner.current !== uid) { setGroup(null); setExpenses([]); setBalances(null); }
+    setCurrencyError(false);
+    if (owner.current !== uid) { setGroup(null); setExpenses([]); setBalances(null);setCurrencyChoice(''); }
     try {
       const [g, e, b] = await Promise.all([
         getGroupDetail(params.groupId),
@@ -67,12 +73,17 @@ export default function GroupDetailScreen() {
         getBalances(params.groupId),
       ]);
       if (account.current !== uid || requestRevision !== revision.current) return;
+      assertGroupCurrency(g.currency);
+      if(b.currency!==g.currency||e.expenses.some(expense=>expense.currency!==g.currency))throw new GroupCurrencyUnavailable();
+      for(const expense of e.expenses){assertGroupAmount(expense.amount,g.currency);for(const split of expense.splits)assertGroupAmount(split.amount,g.currency);}
+      for(const net of b.nets)assertGroupAmount(net.net,g.currency,true);
+      for(const pair of b.pairs)assertGroupAmount(pair.amount,g.currency);
       owner.current = uid;
       setGroup(g);
       setExpenses(e.expenses);
       setBalances(b);
-    } catch {
-      if (account.current === uid && requestRevision === revision.current) setLoadError(true);
+    } catch (error) {
+      if (account.current === uid && requestRevision === revision.current) {setCurrencyError(isGroupCurrencyUnavailable(error));setLoadError(true);}
     } finally {
       if (account.current === uid && requestRevision === revision.current) setLoading(false);
     }
@@ -113,6 +124,7 @@ export default function GroupDetailScreen() {
   const handleSettle = async (splitId: string, method: 'upi' | 'cash') => {
     const uid = account.current;
     if (!uid || busy.current || !group?.currency) return;
+    if(!getCurrencyMetadata(group.currency)||(method==='upi'&&group.currency!=='INR'))return;
     busy.current = true; setSettling(splitId);
     try {
       const result = await settleSplit(params.groupId, splitId, method, group.currency);
@@ -142,6 +154,13 @@ export default function GroupDetailScreen() {
   };
 
   const chooseCurrency = (currency: string) => {
+    if(!getCurrencyMetadata(currency)||group?.currency||group?.createdBy!==user?.id||busy.current)return;
+    try{
+      for(const expense of expenses){assertGroupAmount(expense.amount,currency);for(const split of expense.splits)assertGroupAmount(split.amount,currency);}
+      for(const net of balances?.nets??[])assertGroupAmount(net.net,currency,true);
+      for(const pair of balances?.pairs??[])assertGroupAmount(pair.amount,currency);
+    }catch{Alert.alert(c('Could not confirm currency'),groupCurrencyPrecisionCopy(language));return;}
+    setCurrencyChoice(currency);
     const uid = account.current;
     Alert.alert(c('Confirm {currency} for existing amounts?', {currency}),
       c('Only confirm after checking the original records with your group. This labels existing amounts; it does not convert them. This cannot be changed later.'), [
@@ -160,10 +179,12 @@ export default function GroupDetailScreen() {
       ]);
   };
 
-  if (loadError) return <ScreenShell edges={['top']}><Text>{c('Could not load group')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => { void load(); }}><Text>{c('Retry')}</Text></TouchableOpacity><TouchableOpacity onPress={() => navigation.goBack()}><Text>{c('Back')}</Text></TouchableOpacity></ScreenShell>;
+  const backButton = <Button variant="ghost" accessibilityLabel={c('Back')} onPress={() => navigation.goBack()} style={{ alignSelf: 'flex-start' }}>{c('Back')}</Button>;
+  if (loadError) return <ScreenShell edges={['top']}>{backButton}<Text>{currencyError?groupCurrencyUpdateCopy(language):c('Could not load group')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => { void load(); }}><Text>{c('Retry')}</Text></TouchableOpacity></ScreenShell>;
   if (loading || !group || owner.current !== scope) {
     return (
       <ScreenShell edges={['top']}>
+        {backButton}
         <ActivityIndicator color={color.forest} style={{ marginTop: 40 }} />
       </ScreenShell>
     );
@@ -177,7 +198,7 @@ export default function GroupDetailScreen() {
   return (
     <ScreenShell edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={8}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={c('Back')} onPress={() => navigation.goBack()} hitSlop={8} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="arrow-left" size={22} color={color.ink} />
         </TouchableOpacity>
         <Text style={styles.title}>{group.name}</Text>
@@ -190,8 +211,8 @@ export default function GroupDetailScreen() {
         <Text>{group.currency ? c('Recorded currency: {currency}', {currency: group.currency}) : c('Recorded currency unknown')}</Text>
         {!group.currency && <View>
           <Text>{c('The group creator must confirm the original currency before adding expenses or recording payments.')}</Text>
-          {group.createdBy === user?.id && <View><Text>{c('Confirm recorded currency')}</Text>
-            {['INR', 'USD', 'GBP', 'AUD'].map(currency => <TouchableOpacity key={currency} accessibilityRole="button" disabled={settling !== null} onPress={() => chooseCurrency(currency)}><Text>{currency}</Text></TouchableOpacity>)}
+          {group.createdBy === user?.id && <View>
+            <CurrencyPicker currencies={Object.keys(CURRENCIES).sort()} value={currencyChoice} onChange={chooseCurrency} disabled={settling!==null} label={c('Confirm recorded currency')} chooseLabel={groupCurrencyChooseCopy(language)}/>
           </View>}
         </View>}
         {group.currency && group.currency !== 'INR' && <Text>{c('UPI is available only for INR groups.')}</Text>}
@@ -265,7 +286,7 @@ export default function GroupDetailScreen() {
                     <Text style={styles.youOwe}>
                       {c('You owe {amount}', {amount: formatAmount(myUnsettledSplit.amount)})}
                     </Text>
-                    <TouchableOpacity
+                    {group.currency==='INR'&&<TouchableOpacity
                       style={styles.settleBtn}
                       disabled={settling !== null || group.currency !== 'INR'}
                       onPress={() => handleSettle(myUnsettledSplit.id, 'upi')}
@@ -273,7 +294,7 @@ export default function GroupDetailScreen() {
                       <Text style={styles.settleText}>
                         {c(settling === myUnsettledSplit.id ? 'Opening UPI…' : 'Settle via UPI')}
                       </Text>
-                    </TouchableOpacity>
+                    </TouchableOpacity>}
                     <TouchableOpacity accessibilityRole="button" disabled={settling !== null || !group.currency} onPress={() => recordCash(myUnsettledSplit.id)}><Text>{c('Record cash')}</Text></TouchableOpacity>
                   </View>
                 )}

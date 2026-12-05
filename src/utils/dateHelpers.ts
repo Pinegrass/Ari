@@ -1,11 +1,17 @@
 import type { Transaction } from '../types';
+import { displayLocale, type Language } from '../i18n/languages';
+import { phrase } from '../i18n/phrases';
+import { zonedDateTimeParts } from './zonedDateTimeParts';
 
-export const getCurrentMonth = (): string => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+export const getCurrentMonth = (timeZone?: string | null, now = new Date()): string => {
+  return toLocalISODate(now,timeZone).slice(0,7);
 };
 
-export const toLocalISODate = (date: Date): string => {
+export const toLocalISODate = (date: Date, timeZone?: string | null): string => {
+  if(timeZone){
+    const parts=zonedDateTimeParts(date,timeZone);
+    return `${String(parts.year).padStart(4,'0')}-${String(parts.month).padStart(2,'0')}-${String(parts.day).padStart(2,'0')}`;
+  }
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
@@ -26,7 +32,7 @@ export const formatDateShort = (dateStr: string): string => {
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 };
 
-export const formatSectionDate = (dateStr: string, language = 'en'): string => {
+export const formatSectionDate = (dateStr: string, language: Language = 'en'): string => {
   const date = new Date(dateStr + 'T00:00:00');
   const today = new Date();
   const yesterday = new Date(today);
@@ -35,10 +41,10 @@ export const formatSectionDate = (dateStr: string, language = 'en'): string => {
   const isToday = date.toDateString() === today.toDateString();
   const isYesterday = date.toDateString() === yesterday.toDateString();
 
-  if (isToday) return language === 'hi' ? 'आज' : 'Today';
-  if (isYesterday) return language === 'hi' ? 'कल' : 'Yesterday';
+  if (isToday) return language === 'hi' ? 'आज' : phrase(language, 'Today');
+  if (isYesterday) return language === 'hi' ? 'कल' : phrase(language, 'Yesterday');
 
-  return date.toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-IN', {
+  return date.toLocaleDateString(displayLocale(language, 'en-IN'), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -47,7 +53,7 @@ export const formatSectionDate = (dateStr: string, language = 'en'): string => {
 
 export const groupTransactionsByDate = (
   transactions: Transaction[],
-  language = 'en'
+  language: Language = 'en'
 ): { title: string; data: Transaction[] }[] => {
   const groups: Record<string, Transaction[]> = {};
 
@@ -65,6 +71,6 @@ export const groupTransactionsByDate = (
     }));
 };
 
-export const todayISO = (): string => {
-  return toLocalISODate(new Date());
+export const todayISO = (timeZone?: string | null, now = new Date()): string => {
+  return toLocalISODate(now,timeZone);
 };

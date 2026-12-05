@@ -16,6 +16,8 @@ import * as taxApi from '../../api/taxProfile';
 import type { TaxEstimate } from '../../types';
 import { getTaxEngine } from '../../utils/taxCalculator';
 import { formatCurrency, getLocale } from '../../utils/locale';
+import { isTaxEstimatorAvailable } from '../../utils/taxCapability';
+import TaxUnavailableScreen from './TaxUnavailableScreen';
 
 const numVal = (s: string): number => {
   const n = parseInt(s.replace(/[^0-9]/g, ''), 10);
@@ -27,6 +29,12 @@ const fmtInput = (n: number): string => (n > 0 ? n.toString() : '');
 type Section = 'income' | 'deductions' | 'result';
 
 export default function TaxEstimatorScreen() {
+  const { user } = useAuth();
+  if (!isTaxEstimatorAvailable(user?.country)) return <TaxUnavailableScreen />;
+  return <AvailableTaxEstimatorScreen />;
+}
+
+function AvailableTaxEstimatorScreen() {
  const {phrase:localizeCopy}=useCopyLanguage();
   const navigation = useNavigation();
   const haptics = useHaptics();

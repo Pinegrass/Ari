@@ -14,6 +14,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
+import { assertAccountStorageActive, isAccountDeleted } from './accountStorage';
+import { getCurrencyMetadata } from '../utils/globalLocales';
+import { parseLocalizedMoneyInput, toMinorUnits } from '../utils/moneyUnits';
 
 import {
   upcomingReminders,
@@ -46,8 +49,14 @@ export const currentBillAccount = () => accountId;
 export function eraseDeletedAccountBills(owner: string): Promise<void> {
   if (accountId === owner) { accountId = null; generation += 1; }
   return serialized(async () => {
-    await cancelByPrefix(`${ID_PREFIX}${encodeURIComponent(owner)}:`);
-    await AsyncStorage.removeItem(storageKey(owner));
+    const results = await Promise.allSettled([
+      cancelByPrefix(`${ID_PREFIX}${encodeURIComponent(owner)}:`, true),
+      (async () => {
+        await AsyncStorage.removeItem(storageKey(owner));
+        if (await AsyncStorage.getItem(storageKey(owner))) throw new Error('Bill erasure was not confirmed');
+      })(),
+    ]);
+    if (results.some(result => result.status === 'rejected')) throw new Error('Local bill cleanup was incomplete');
   });
 }
 
@@ -81,11 +90,40 @@ export interface Bill {
   id: string;
   name: string;
   amount: number;
+  /** Missing on old records: never infer or backfill from the current profile. */
+  currency?: string;
+  currencyMinorUnit?: number;
+  amountUnit?: 'major';
   category: string; // maps to an expense category for prefill
   dueDay: number; // 1-31
   repeatMonthly: boolean;
   oneTimeDate?: string; // 'YYYY-MM-DD' — one-time bills only
   createdAt: string;
+}
+
+/** Return only an explicit, internally consistent stored denomination. */
+export function verifiedBillCurrency(bill: Bill): string | null {
+  const currency = getCurrencyMetadata(bill.currency);
+  if (!currency || bill.amountUnit !== 'major' || bill.currencyMinorUnit !== currency.minorUnit
+      || !Number.isFinite(bill.amount) || bill.amount <= 0 || bill.amount > 10_000_000
+      || toMinorUnits(bill.amount, currency.minorUnit) === null) return null;
+  return currency.code;
+}
+
+/** Localized, ungrouped major-unit input; no separator stripping or rounding. */
+export function parseBillAmount(text: string, currency: string | null | undefined, localeTag: string): number | null {
+  const metadata = getCurrencyMetadata(currency);
+  if (!metadata) return null;
+  const amount = parseLocalizedMoneyInput(text, metadata.minorUnit, localeTag);
+  return amount !== null && amount <= 10_000_000 ? amount : null;
+}
+
+export function formatBillAmount(bill: Bill, localeTag: string): string | null {
+  const currency = verifiedBillCurrency(bill);
+  if (!currency) return null;
+  const digits = getCurrencyMetadata(currency)!.minorUnit;
+  return new Intl.NumberFormat(localeTag, {style:'currency',currency,
+    minimumFractionDigits:digits,maximumFractionDigits:digits}).format(bill.amount);
 }
 
 /** Data payload attached to a bill notification, read by the tap handler. */
@@ -100,13 +138,18 @@ export interface BillNotificationData {
 async function readBills(context: ReturnType<typeof snapshot>, strict = false): Promise<Bill[]> {
   if (!current(context)) return [];
   try {
+    if (await isAccountDeleted(context.owner)) {
+      if (strict) throw new Error('This account was deleted');
+      return [];
+    }
     const raw = await AsyncStorage.getItem(storageKey(context.owner!));
     if (!current(context)) return [];
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.some(bill => !bill || typeof bill !== 'object'
         || typeof bill.id !== 'string' || !bill.id || typeof bill.name !== 'string'
-        || typeof bill.amount !== 'number' || !Number.isFinite(bill.amount))) {
+        || typeof bill.amount !== 'number' || !Number.isFinite(bill.amount)
+        || bill.ownerId !== undefined && bill.ownerId !== context.owner)) {
       throw new Error('Invalid bill storage');
     }
     return (parsed as Bill[]).map(bill => ({ ...bill, ownerId: context.owner! }));
@@ -123,10 +166,9 @@ export async function exportOwnedBills(): Promise<{ ownerId: string; bills: Bill
   const context = snapshot();
   return serialized(async () => {
     if (!current(context)) throw new Error('Bill account unavailable');
-    const raw = await AsyncStorage.getItem(storageKey(context.owner!));
-    const bills: unknown = raw ? JSON.parse(raw) : [];
-    if (!current(context) || !Array.isArray(bills)) throw new Error('Bill export unavailable');
-    return { ownerId: context.owner!, bills: bills as Bill[] };
+    const bills = await readBills(context, true);
+    if (!current(context)) throw new Error('Bill export unavailable');
+    return { ownerId: context.owner!, bills };
   });
 }
 
@@ -164,6 +206,8 @@ export async function resolveStartupBillNotification(data: BillNotificationData,
 
 async function writeBills(bills: Bill[], context: ReturnType<typeof snapshot>): Promise<void> {
   if (!current(context)) throw new Error('Bill account changed');
+  await assertAccountStorageActive(context.owner);
+  if (!current(context)) throw new Error('Bill account changed');
   await AsyncStorage.setItem(storageKey(context.owner!), JSON.stringify(bills));
   if (!current(context)) throw new Error('Bill account changed');
 }
@@ -175,6 +219,15 @@ export async function saveBill(bill: Bill): Promise<Bill> {
   if (bill.ownerId && bill.ownerId !== context.owner) throw new Error('Bill account changed');
   const bills = await readBills(context, true);
   const idx = bills.findIndex((b) => b.id === bill.id);
+  const existing = idx >= 0 ? bills[idx] : null;
+  if (!existing && !verifiedBillCurrency(bill)) throw new Error('Confirm the bill currency and amount before saving');
+  if (existing) {
+    if (existing.currency !== bill.currency || existing.currencyMinorUnit !== bill.currencyMinorUnit || existing.amountUnit !== bill.amountUnit) {
+      throw new Error('A saved bill currency cannot be changed');
+    }
+    if (!verifiedBillCurrency(existing) && existing.amount !== bill.amount) throw new Error('An unverified bill amount must be preserved');
+    if (verifiedBillCurrency(existing) && !verifiedBillCurrency(bill)) throw new Error('Invalid bill amount precision');
+  }
   if (idx >= 0) bills[idx] = bill;
   else bills.push(bill);
   await writeBills(bills.map(row => ({ ...row, ownerId: context.owner! })), context);
@@ -245,7 +298,7 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   return req.status === 'granted';
 }
 
-async function cancelByPrefix(prefix: string): Promise<void> {
+async function cancelByPrefix(prefix: string, strict = false): Promise<void> {
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(
@@ -253,7 +306,11 @@ async function cancelByPrefix(prefix: string): Promise<void> {
         .filter((n) => typeof n.identifier === 'string' && n.identifier.startsWith(prefix))
         .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier))
     );
-  } catch {
+    if (strict && (await Notifications.getAllScheduledNotificationsAsync()).some(n => n.identifier?.startsWith(prefix))) {
+      throw new Error('Bill reminder cancellation was not confirmed');
+    }
+  } catch (error) {
+    if (strict) throw error;
     /* best-effort — a failed cancel just means a possible stale reminder */
   }
 }
@@ -275,7 +332,7 @@ export async function scheduleBillReminders(bill: Bill, now: Date = new Date()):
 }
 
 async function scheduleFor(bill: Bill, now: Date, context: ReturnType<typeof snapshot>): Promise<void> {
-  if (!current(context)) return;
+  if (!current(context) || bill.ownerId !== undefined && bill.ownerId !== context.owner) return;
   await cancelByPrefix(prefix(context.owner!, bill.id));
   const permission = await Notifications.getPermissionsAsync();
   if (permission.status !== 'granted' || !current(context)) return;

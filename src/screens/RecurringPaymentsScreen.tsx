@@ -1,6 +1,6 @@
 
 import { useLanguage } from '../i18n/LanguageContext';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Modal,
   StyleSheet,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -25,6 +26,8 @@ import { nextDueForTemplate } from '../lib/recurringEngine';
 import { totalMonthlyRecurringCost } from '../lib/recurringCost';
 import type { MainStackParamList } from '../navigation/navigationTypes';
 import type { Transaction } from '../types';
+import {getRecurringCopy} from '../i18n/recurringCopy';
+import {requestSessionRevision} from '../lib/requestSession';
 
 type Nav = StackNavigationProp<MainStackParamList>;
 
@@ -56,13 +59,13 @@ function formatDueDate(iso: string, localeTag: string): string {
  * no parentRecurringId) with its next due date, plus the monthly-equivalent
  * cost of the active ones. Per-template actions: edit (reuses the fast-entry
  * edit flow), pause/resume (isPaused — the recurringEngine then skips it in
- * both generation and projection), and stop series (deletes only the
- * template; past child instances are kept).
+ * both generation and projection), and stop series (preserves the booked
+ * original and child entries, removes only future recurrence).
  */
 export default function RecurringPaymentsScreen() {
-  const { phrase } = useLanguage();
+  const { phrase,language } = useLanguage(),copy=getRecurringCopy(language);
   const navigation = useNavigation<Nav>();
-  const { transactions, updateTransaction, deleteTransaction } = useData();
+  const { transactions, updateTransaction } = useData();
   const { locale, formatCurrency } = useLocale();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
@@ -70,6 +73,7 @@ export default function RecurringPaymentsScreen() {
   const [actionFor, setActionFor] = useState<Template | null>(null);
   const [stopFor, setStopFor] = useState<Template | null>(null);
   const [busy, setBusy] = useState(false);
+  const stopBusy=useRef(false);
 
   const templates = useMemo<Template[]>(
     () =>
@@ -126,16 +130,21 @@ export default function RecurringPaymentsScreen() {
   };
 
   const handleStopSeries = async () => {
-    if (!stopFor) return;
+    if (!stopFor || stopBusy.current) return;
+    stopBusy.current=true;
+    const revision=requestSessionRevision();
     setBusy(true);
     try {
-      await deleteTransaction(stopFor.id);
+      const outcome=await updateTransaction(stopFor.id,{isRecurring:false,isPaused:true});
+      if(revision!==requestSessionRevision())return;
+      if(!outcome.ok)throw new Error('Recurring change was not confirmed');
       haptics.success();
-    } catch {
-      haptics.error();
-    } finally {
-      setBusy(false);
       setStopFor(null);
+    } catch {
+      if(revision===requestSessionRevision()){haptics.error();Alert.alert(copy.title,copy.error);}
+    } finally {
+      stopBusy.current=false;
+      if(revision===requestSessionRevision())setBusy(false);
     }
   };
 
@@ -295,11 +304,12 @@ export default function RecurringPaymentsScreen() {
 
       <DeleteConfirmSheet
         visible={!!stopFor}
-        title={phrase("Stop this recurring payment?")}
-        message="This is a recurring payment. Deleting it stops all future repeats; past entries are kept."
-        confirmLabel="Stop series"
+        title={copy.title}
+        message={copy.message}
+        confirmLabel={copy.stop}
+        confirmAccessibilityLabel={copy.stop}
         onConfirm={handleStopSeries}
-        onCancel={() => setStopFor(null)}
+        onCancel={() => {if(!stopBusy.current)setStopFor(null);}}
         loading={busy}
       />
     </ScreenShell>

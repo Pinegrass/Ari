@@ -1,6 +1,6 @@
 
 import { useLanguage } from '../i18n/LanguageContext';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -33,6 +33,8 @@ import LanguageControl from '../components/LanguageControl';
 // we can grow the lookup table without leaking raw 502 bodies to users.
 function humanizeLoginError(err: unknown): string {
   if (err instanceof ApiError) {
+    if (err.body && typeof err.body === 'object'
+        && (err.body as { code?: unknown }).code === 'email_not_confirmed') return 'Check your email';
     if (err.status === 401) return 'Wrong email or password. Please try again.';
     if (err.status === 400) return 'Please enter a valid email and password.';
     if (err.status === 404) return 'No account found for this email. Please sign up first.';
@@ -53,13 +55,14 @@ function humanizeLoginError(err: unknown): string {
   return 'Login failed. Please try again.';
 }
 
-type Props = StackScreenProps<AuthStackParamList, 'Login'>;
+type Props = StackScreenProps<AuthStackParamList, 'Login' | 'Register'>;
 
 export default function LoginScreen({ navigation }: Props) {
- const {phrase:localizeCopy}=useLanguage();
   const { phrase } = useLanguage();
   const { login, refreshFromSession } = useAuth();
   const google = useGoogleSignIn();
+  const busy = useRef(false);
+  const [showEmail, setShowEmail] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -68,10 +71,13 @@ export default function LoginScreen({ navigation }: Props) {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    void isAppleSignInAvailable().then(setAppleAvailable);
+    if (Platform.OS === 'ios') void isAppleSignInAvailable().then(setAppleAvailable);
+    else setAppleAvailable(true);
   }, []);
 
   const handleGoogle = async () => {
+    if (busy.current) return;
+    busy.current = true;
     let profileFetchStarted = false;
     setError('');
     setSocialLoading('google');
@@ -93,7 +99,7 @@ export default function LoginScreen({ navigation }: Props) {
         stage: 'profile_fetch',
       });
       profileFetchStarted = true;
-      const me = await authApi.getMe();
+      const me = await authApi.getProviderProfile();
       trackAuthResult({
         provider: 'google',
         flow: Platform.OS === 'ios' ? 'browser' : 'native',
@@ -118,13 +124,15 @@ export default function LoginScreen({ navigation }: Props) {
       });
       setError('Sign-in failed. Please try again or use your email.');
     } finally {
+      busy.current = false;
       setSocialLoading(null);
     }
   };
 
   const handleApple = async () => {
     let profileFetchStarted = false;
-    if (socialLoading !== null) return;
+    if (busy.current) return;
+    busy.current = true;
     setError('');
     setSocialLoading('apple');
     addBreadcrumb('auth', 'LoginScreen: apple tapped');
@@ -137,7 +145,7 @@ export default function LoginScreen({ navigation }: Props) {
       }
       trackAuthAttempt({ provider: 'apple', flow: 'native', stage: 'profile_fetch' });
       profileFetchStarted = true;
-      const me = await authApi.getMe();
+      const me = await authApi.getProviderProfile();
       trackAuthResult({
         provider: 'apple',
         flow: 'native',
@@ -160,6 +168,7 @@ export default function LoginScreen({ navigation }: Props) {
       });
       setError('Sign-in failed. Please try again or use your email.');
     } finally {
+      busy.current = false;
       setSocialLoading(null);
     }
   };
@@ -169,6 +178,8 @@ export default function LoginScreen({ navigation }: Props) {
     if (!email.trim()) { setError('Email is required'); return; }
     if (!password) { setError('Password is required'); return; }
 
+    if (busy.current) return;
+    busy.current = true;
     setLoading(true);
     addBreadcrumb('auth', 'LoginScreen: submitting');
     try {
@@ -176,6 +187,7 @@ export default function LoginScreen({ navigation }: Props) {
     } catch (err) {
       setError(humanizeLoginError(err));
     } finally {
+      busy.current = false;
       setLoading(false);
     }
   };
@@ -204,14 +216,47 @@ export default function LoginScreen({ navigation }: Props) {
           {/* Header */}
           <View style={styles.header}>
             <Icon name="user" size={48} color={color.forest} />
-            <Text style={styles.title}>{phrase("Welcome back!")}</Text>
-            <Text style={styles.subtitle}>{phrase("Sign in to continue your journey")}</Text>
+            <Text style={styles.title}>{phrase("Continue with Ari")}</Text>
+            <Text style={styles.subtitle}>{phrase("Use Google or Apple to create an account or sign in.")}</Text>
           </View>
 
           {/* Form */}
           <View style={styles.form}>
             <LanguageControl />
             <ErrorBanner message={phrase(error)} />
+            <TouchableOpacity
+              onPress={handleGoogle}
+              style={styles.socialBtn}
+              disabled={loading || socialLoading !== null}
+              accessibilityRole="button"
+              accessibilityLabel={phrase("Continue with Google")}
+            >
+              <Icon name="user" size={16} color={color.ink} />
+              <Text style={styles.socialText}>
+                {socialLoading === 'google' ? phrase("Signing in…") : phrase("Continue with Google")}
+              </Text>
+            </TouchableOpacity>
+
+            {appleAvailable && Platform.OS !== 'ios' && <TouchableOpacity onPress={handleApple} disabled={loading || socialLoading !== null}
+              style={styles.socialBtn} accessibilityRole="button" accessibilityLabel={phrase('Continue with Apple')}>
+              <Text style={styles.socialText}>{phrase(socialLoading === 'apple' ? 'Signing in…' : 'Continue with Apple')}</Text>
+            </TouchableOpacity>}
+            {appleAvailable && Platform.OS === 'ios' && (
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                cornerRadius={10}
+                onPress={() => void handleApple()}
+                style={[styles.appleBtn, socialLoading !== null && styles.socialDisabled]}
+                pointerEvents={!loading && socialLoading === null ? 'auto' : 'none'}
+              />
+            )}
+            <TouchableOpacity style={styles.footer} accessibilityRole="button"
+              accessibilityState={{ expanded: showEmail }} disabled={loading || socialLoading !== null}
+              onPress={() => setShowEmail(value => !value)}>
+              <Text style={styles.footerLink}>{phrase("Existing email account? Sign in")}</Text>
+            </TouchableOpacity>
+            {showEmail && <View style={{ marginTop: 20 }}>
             <Input
               label={phrase("Email")}
               placeholder="you@example.com"
@@ -241,49 +286,12 @@ export default function LoginScreen({ navigation }: Props) {
             >
               {phrase("Sign In")}</Button>
 
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>{phrase("or")}</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            <TouchableOpacity
-              onPress={handleGoogle}
-              style={styles.socialBtn}
-              disabled={socialLoading !== null}
-              accessibilityRole="button"
-              accessibilityLabel={phrase("Continue with Google")}
-            >
-              <Icon name="user" size={16} color={color.ink} />
-              <Text style={styles.socialText}>
-                {socialLoading === 'google' ? phrase("Signing in…") : phrase("Continue with Google")}
-              </Text>
-            </TouchableOpacity>
-
-            {appleAvailable && (
-              <AppleAuthentication.AppleAuthenticationButton
-                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-                cornerRadius={10}
-                onPress={() => void handleApple()}
-                style={[styles.appleBtn, socialLoading !== null && styles.socialDisabled]}
-                pointerEvents={socialLoading === null ? 'auto' : 'none'}
-              />
-            )}
+              <Text style={styles.subtitle}>{phrase("Use your existing email and password. New accounts use Google or Apple.")}</Text>
+            </View>}
+            <Text style={[styles.subtitle, { marginTop: 20 }]}>{phrase("Use the same sign-in method to keep your existing account and history.")}</Text>
 
           </View>
 
-          {/* Footer */}
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Register')}
-            style={styles.footer}
-            accessibilityRole="button"
-          >
-            <Text style={styles.footerText}>
-              {localizeCopy("Don't have an account?")}{' '}
-              <Text style={styles.footerLink}>{phrase("Sign up free")}</Text>
-            </Text>
-          </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
     </ScreenShell>

@@ -1,177 +1,103 @@
 project: Ari
-updated_at: '2026-09-28'
-active_branch: master
-active_task: ARI-SPRINT-ORCHESTRATION
-source_commit: d180073ce12bdde9c86a281fe5ca62696f83da92
-backend_head: ed2af90ec0c0d2791f2e10448612a83646a6feb8
-web_head: b85c656ad2a285185e621fff3c68e6ad1758bd23
-development_stage: backend_and_web_live_android_internal_acceptance_open
-release_status: backend_web_live_android_internal_device_pending
-verification:
-  mobile_tests: 678_pass
-  mobile_suites: 68_pass
-  backend_tests: 674_full_pass
-  web_tests: 132_pass
-  web_files: 13_pass
-  lint: mobile_and_web_pass
-  typecheck: pass
-  web_build: 15_pages_pass
-  postgres: exact_migrations_and_four_isolated_proofs_pass
-latest_turn_device_testing: not_run
-android:
-  version_code: 61
-  runtime: f82b9c561785202f8057920d7a8a052d15c1ed33
-  channel: internal-release
-  published_artifact:
-    update_id: 01a0bfc7-b47d-75e9-aefa-494c1c8207b9
-    group: b0b1612f-9344-4af6-8559-0d6de6a3a6b4
-    source: 9ed8a704e3904c71b4ce1cbcb8604a7a4c634985
-    publication_head: bbf82c4e8213d8671b905a1041393c9865b45709
-    physically_verified: false
-  physically_verified_artifact:
-    update_id: 01a09995-993e-741b-9fff-f2e8c017a182
-    source: 5ba6d31614ee6ee93fa03cd3461ad210af181e2f
-    phone: SM_M166P_API36
-    date: '2026-09-13'
-  testing: pending_by_owner_2026-09-14
-  submission_status: failed_missing_service_account_permission
-live_backend: ed2af90ec0c0d2791f2e10448612a83646a6feb8
-live_web: b85c656ad2a285185e621fff3c68e6ad1758bd23
-commercial:
-  monthly_inr: 149
-  yearly_inr: 1499
-  trial_days: 14
-  card_required: false
-  owner_approved: true
-ios: deferred_by_owner
-outbox_scheduler: gated_off
-known_blockers:
-- Google Play submission permission
-- BillDesk verification
-- store catalog
-- real purchase and restore
-- actual push delivery and receipts
-- full Hindi native review
-- elapsed consented pilot outcomes
-- production query-plan/load acceptance
-- actual alert delivery/recovery and full infrastructure recovery remain unverified
-- human legal/linguistic review
-- weekly brief35526286124 one historical unclassified failure; future classification
-  deployed
-- GitHub automatic receipt cadence timing remains unverified; scheduled-event rerun passed
-evidence: docs/product-programme-2026-09/local-verification-2026-09-24.md
-continuity_schema_version: 2
-backend_deployment: 2b39f50e-bc8a-4253-a6af-140ab19ec3ae
-backend_live_verification:
-  api_checks: prior80_on05a856f; reports_on_b322ac6; current_health_pass
-  supabase_persistence: verified
-  fixture_cleanup: verified
-  health: exact_revision_healthy
-  operational_readiness_run: 36454247809
-  operational_readiness: pass
-android_usability_update:
-  update_id: 01a09995-993e-741b-9fff-f2e8c017a182
-  group: c6c1a184-e6fe-4873-942c-8ebb7f7f958a
-  source: 5ba6d31614ee6ee93fa03cd3461ad210af181e2f
-  channel: internal-release
-  published: true
-  phone_verified: true
-  regression: five_targeted_journeys_pass
-  cleanup: qa_entry_and_planning_deleted_networks_restored
-  remaining_finding: net_sign_fixed_in_new_internal_update_device_unverified
-net_sign_fix:
-  source: 0f70898880f93e25075b9ed7f3b0203593e21eaa
-  update: 01a09a28-cb33-785d-8ab3-61e14353ee89
-  group: ea93b358-a687-4c4d-9ab6-a60d32c67317
-  channel: internal-release
-  published: true
-  phone_verified: false
-  focused_verification:
-    suites: 4
-    tests: 32
-    new_tests: 6
-    typecheck: pass
-    changed_source_lint: pass
-implementation_audit: docs/product-programme-2026-09/implementation-audit-2026-09-13.md
-calm_home:
-  source: c02374a227d45b9cf82c5aed352721965a9e0b1a
-  published: true
-  device_tested: false
-  verification: full_mobile_suite_types_lint_pass_synthetic_browser_preview
-  evidence: docs/product-programme-2026-09/calm-home-2026-09-13.md
-daily_nudges:
-  implemented: true
-  published: true
-  live_enabled: false
-  local_hours:
-  - 9
-  - 14
-  - 19
-  max_per_local_day: 3
-  default_per_rolling_week: 21
-  preserve_saved_lower_limits: true
-  actual_delivery_verified: false
-  evidence: docs/product-programme-2026-09/daily-nudges-2026-09-13.md
-coordinated_release:
-  android_source: dfdaec15bccd87e5287e9a9cac3927adbc53c2f9
-  android_update: 01a09ba2-b520-7bc6-a812-ca4382a245f2
-  android_group: 860cb92d-cb0c-4ab1-8dee-15e7dd150c97
-  android_device_verified: false
-  web_deployment: dpl_12kGaGyRybh341rWWq9HH5r2YwpA
-  daily_gate_verified_disabled: true
-  evidence: docs/product-programme-2026-09/coordinated-release-2026-09-13.md
-orchestration:
-  automation_id: ari-sprint-orchestrator
-  status: ACTIVE
-  cadence_hours: 4
-  ledger: .ai/sprints.yaml
-  daily_postgres_concurrency: pass_synthetic_provider
-  pagination_fix: released_live_verified
-  device_testing: pending_by_owner
-  latest_progress: Backend/web live; mobile dependency and Maestro remediation locally verified
-remaining_engineering:
-- Known live report/decimal/session/guard gaps fixed; see current browser acceptance
-  report
-- Representative load/query plans and actual alert delivery/recovery remain operational
-  gates
-- Full disaster recovery exceeds completed logical public/auth restore scope
-- Tombstone replay horizon, preconsent population and unobserved provider outcomes
-  remain unavailable
-local_candidate:
-  mobile: d180073ce12bdde9c86a281fe5ca62696f83da92
-  backend: ed2af90ec0c0d2791f2e10448612a83646a6feb8
-  web: b85c656ad2a285185e621fff3c68e6ad1758bd23
-  measurement_migration: 20260919132311_measurement_v2.sql
-  helper_migration: 20260919134713_harden_internal_helpers.sql
-  published: backend_web_live_mobile_source_pushed_preview_build_and_maestro_pass_store_unsubmitted
-  devices_accessed: false
-  notification_gates_changed: false
-  new_backend_migrations:
-  - 20260919175629_billing_measurement_consent_start.sql
-  - 20260919175703_measurement_notification_attribution.sql
-  - 20260919183206_immutable_group_currency.sql
-  - 20260919184208_consented_billing_lifecycle.sql
-  - 20260920164749_invite_consumption_survives_account_deletion.sql
-  mobile_published_internal: true
-  backend_published: true
-  web_public_promoted: true
-latest_turn_verification:
-  backend_tests: 674_full_pass
-  web_tests: 132_pass
-  web_lint: scoped_pass
-  web_typecheck: pass
-  web_build: 15_pages_pass
-  mobile_ci: run_36456409771_pass
-  maestro_e2e: run_36456502171_five_flows_pass
-  eas_preview: build_3fbbdd34-f3c6-4c1f-bc8a-39fb04ef3926_finished_unsubmitted
-  workflow_yaml: parsed
-  production: backend_and_web_verified_live
-  devices: not_accessed
-  notifications: sending_gates_unchanged_disabled_receipt_auth_configured
-web_candidate_deployment:
-  source: d39ad2c5607357c87432ada9ed327c58f3fdfc0a
-  deployment: dpl_5QkwZBza1UPEVEtoXdXJqoncNp6J
-  url: https://aritomo-mzdlp0wdh-pinegrass.vercel.app
-  status: READY
-  public_domain_promoted: true
-  authenticated_web_acceptance: fresh_login_EN_HI_cold_reload_and_empty_Hindi_fallback_pass
+updated_at: '2026-12-05'
+pricing: free
+commit_email: dev@pinegrass.in
+github_actor: dev-pinegrass
+release_status: HOTFIX_PUBLIC_HOLD_iPhoneBuild8_launchIncomplete_backendCutoverComplete
+ios_user_report: loginWorked_then_errorBoundary_SomethingWentWrong_TryAgain_CONFIRMED_NOTcompleteAcceptance
+ios_sentry: ARI-N_7884336894_dist8_handledTypeError_formatCurrency_BalanceCard_8events1user
+ios_hotfix: NumberFormat_DateTimeFormat_partsCompatibility_COMMITTED_PUSHED_29625af_CI_PENDING_iOSonlyOTA_PREPARING_NOTpublished
+mobile_hotfix_source: 29625afbaeca1c375ed74515f39bf131a5cc65f1
+mobile_hotfix_checks: 134focusedPASS_typecheck_lintPASS_officialCI_PENDING
+ios_hotfix_runtime: beforeAfter_a2da6f79967380e90200033a6f4bc98b280f05af_128sources_UNCHANGED_matchesActualUploadedBuild8
+ios_uploaded_ipa_sha256: 562c7aa907ba6517a7daf855ba2a3890a5dff506b4dd26b7b271807e0b529451
+ios_uploaded_runtime: a2da6f79967380e90200033a6f4bc98b280f05af_naturalFingerprintMATCH
+ios_uploaded_js: exactAf9Archive11_bundleMatch_fonts56embedded_NOTdeviceAcceptance
+mobile_application_source: af9b9c2a4c69ec1c4ef4b808aee7324df2a98345
+mobile_source_ci: all4_SUCCESS_47536970203
+docs_commit_changes_pinned_build_source: false
+dashboard: no_permanent_note_48px_6language_amount_free_info_alert
+acceptance: b4985311_f4bb_4f13_94ac_80e7e47d653c_staticPASS_installed_hashmatched
+acceptance_bytes: 61254860
+acceptance_sha256: ba57a55d791bc5065b7e3c594c0d0bd8ee6c4e30b583f822a86ba0630a46c2a3
+android_production_artifact: 76_ec631b63_static_JAR_52ELF16KiB_HBC_productionbindings_PASS_uploaded_internal_release5_PUBLISHED
+android76_bytes: 88930587
+android76_sha256: 6abef912380afd4be3bc45220f8804f99079412162948ff70f0720eb6cd9fb66
+ios_static_artifact: archive11_6b142f7d_sourceAF9_actual1.3.0build8_CMS_HBC_privacy_PASS_NOTuploaded
+ios_archive11_sha256: 17b311e2a5f33bfde25649be76732721689cb2c40fa7518347acc12c248d120e
+ios_publisher: 6b143f8e7a3e488dfb09dad1_UPLOAD_SUCCEEDED_PINNED_af9_autoTFtrue_reviewfalse
+ios_delivery_id: 65b44fdd-722d-46df-af32-ee3029b986fb
+ios_delivery_bytes: 35283536
+ios_processing: ASC_actual1.3.0_build8_APPROVED_TestFlight_AriTesterGroupAssigned_invites2_deliveryMatched
+ios_sdk_warning: SDK26.4_future_April2027_requirement27_NOTcurrentFailure
+store_physical_acceptance: PlaySigned76_retainedSession_firstColdLaunchPASS_freshOAuthUNVERIFIED_iPhoneBuild8FAILEDlaunch_HOTFIX_PUBLIC_HOLD
+android76_installed_base_sha256: 5d1d0a3801eea48bcf57f3729fa830634435c9b538c5cbc33e150b096b8e69d5
+android76_play_signer_sha256: 9625d877c7a37678a1289d3451d37cb96fe8e87eaad7af6e01a8aa8b92a4b844
+android76_installed_verification: installerInitiatorPlay_v2v3_SourceStampPASS_baseOnly_2splitSignaturesNotInspected
+android76_personal_session: preserved_NOlogout_NOdataClear_NOfinancialwrites_NOAI
+android_public: 57
+android_internal: 76_PUBLISHED_available_to_internal_testers
+android_internal_release: 5_previewNoErrors_optionalR8MappingWarning_UIrelease5Dec2238
+ios_verified_internal: 1.3.0_build8_TestFlight_APPROVED_notPublicAppStoreApproval
+backend_source: ace494ae46aa44ea984e698d2a79e0bf160c3b61
+backend_ci: all5_SUCCESS_47537547864
+staging_api: ace_deployment402a40b5_healthy_worldON_maintenanceOFF
+staging_legacy_checks: 24PASS_oneNonce_removed_Admin404_allDiscoveredOwnershipCountsZero
+ownership_inventory_correction: retainedStage_andProduction_both49_hardcoded50floor_INVALID_NOTschemaDifference
+production_api: ace494ae46aa44ea984e698d2a79e0bf160c3b61
+production_deployment: 7c50937e_120d_41d2_b55e_9a3d505681fb_SUCCESS_healthy
+production_maintenance: false
+production_worldwide: false
+production_migrations: nine_COMMITTED_ONCE_COMMIT_ACKNOWLEDGED_all20preservationchecks_PASS
+production_backup: REAL637503B_actual68AuthStorageMetadata_isolatedRestorePASS_NOTsyntheticAuth
+production_backup_sha256: e7bcdcbdf1f009924e04b7b05394d3691576eac9a6fbb5bdac4276cc3b892284
+production_independent_verification: exact37history_73tables_RLS_grants_5ownedcleanup_PASS
+production_source_key_patch: APPLIED_NOTpending
+production_old833_rollback: FORBIDDEN
+production_migration_retry: FORBIDDEN
+production_http_smoke: ONCE_18requests_34APIchecksPASS_firstPartyDELETE200_Admin404
+production_http_cleanup: COMPLETE_independentReadonly_all49discoveredOwnerCountsZero_NO_rerun
+production_http_original_result: false_PRESERVED_invalidExpectedAtLeast50_floor_actual49
+production_http_provenance: reviewedE572_observedCounterOnly3f1_editInFlight_loadedHelperHashNOTpinned_requestsCleanupUnchanged
+production_http_receipt: Dec5_production_postcutover_http_smoke_combined_receipt_json_FROZEN
+root_active_exec_session: none_recorded
+ai_workers: OFF_noCron_restartNEVER
+monthly_owner_suppression: GitHub_API_true_PRESERVE
+receipt_cron: API_only_17_47_NO_parallel_DBwriter
+scheduled_paid_canary: 2calls_PASS_localfictional_noCustomerDB_noRealPush_cleanupVerified
+scheduled_canary_tokens: weekly500output845total_month600output958total
+scheduled_content_review: sharedPromptRules_FROZEN_UNCOMMITTED_32focusedPASS_NOdeploy_NOnewPaidCalls
+phone_owner: senior_device_qa_ONLY
+phone_input: STOP_boundedFollowupsComplete_ownerReadyReceived_NOmoreInput
+phone_af9_matrix: 20PASS_3NOT_EXERCISED_3UNIT_ONLY_of26
+phone_af9_passes: 12of12_sixLanguage_private_info48units_SyncBack_AU50.25_12.34_net37.91_2records
+phone_pending: group_Back_AddSharedExpenseCancel_NOT_EXERCISED
+phone_af9_separate_followup: finalColdPASS_EN_PrivateOFF_original26caseAuditNOTrewritten
+phone_qa_logout_observation: AUmatched_confirmationOnce_63secondsSettingsStillSignedIn_coldHomeRestored_causeUNPROVEN_NOproductionInference
+phone_followup_receipt: Dec5_device_qa_af9b9c2_followup_af9_bounded_followups_json
+phone_interruption: externalShellUID2000_toChrome_noOwnAppCrashEventObserved
+phone_7835_historical_matrix: 170PASS_14PARTIAL_1resolved_328NOT_EXERCISED_of513_NOTaf9
+public_web: master0d2fcca_LIVE_dpl_Go7FqLzNuAKmVXuPko7NrTTdjrcE
+full_web_candidate: 4dd4f75_reconciling_fetched_origin_master3f83717_beyond0d_NOdeploy
+revenuecat: AriFinance_e525b31d_ApplePlay_com.pinegrass.ari_firstpartyWebhookOnly_targeting0
+revenuecat_default: ari_free_ofrng3a97e76088_zeroPackages_freshReloadVerified
+revenuecat_legacy: products_entitlements_preserved_noCancellation_charge_planchange_cacheRefreshNOTtested
+sentry_org: ExpoREAD_Project_Event_Org_Alerts_customIntegrations0_DeveloperPlan_retentionNOTdisplayed_identifyingAggregateOptInOFF_DPA_NOTaccepted_noSettingsChange
+sentry_project: scrubON_IPpreventOFF_verified
+posthog_legacy: Ari396793_IPdiscardOFF_GeoIPenabled_default84months_disclosed
+play_data_safety_types: 18_PhoneNumber_OtherInfoAge_Voice_added_DRAFT
+play_purchase_history: saved_required_nonEphemeral_AF_Analytics_Personalization_conservativeSharedYes_DRAFT
+play_user_payment_info: saved_optional_nonEphemeral_AF_conservativeSharedYes_DRAFT
+play_remaining_types: all18handlingSaved_PreviewDRAFT_NOTsubmitted
+play_shared_assumptions: conservativeSharedYes_NOTevidencedExemptions
+play_voice_draft: collected_optional_functionality_nonEphemeral_shared_unless_evidenced_exception
+store_privacy_final_submission: NOTperformed
+worldwide_flag_workers_OTA: NOTenabled_orPublished
+apple_review_password: saved_NEVERreset
+public_privacy_contact: support@pinegrass.in
+new_signup: Google_Apple_existing_password_preserved_noSMTP
+languages: en_hi_es_fr_ptBR_ar
+currency_registry: 257countries_153currencies
+ai_eligible_regions: 231_separate_from_currency_registry
+legacy57_bridge: c222_export47508346140_natural84cc_fixeddecoder_NOpublicOTA_audit56_NOTsecuritygreen
+browser: IAB_only

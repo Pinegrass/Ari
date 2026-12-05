@@ -9,7 +9,9 @@ import {getAaConsent,syncAaConsent} from '../../api/aa';
 import {phrase} from '../../i18n/phrases';
 jest.setTimeout(20000);
 let mockPrivate=false;
-jest.mock('../../api/reports',()=>({getPnlReport:jest.fn()}));
+jest.mock('../../api/client',()=>({apiRequest:jest.fn()}));
+jest.mock('../../api/reports',()=>({...jest.requireActual('../../api/reports'),getPnlReport:jest.fn()}));
+jest.mock('../../hooks/useLocale',()=>({useLocale:()=>({locale:{currency:'INR',minorUnit:2,localeTag:'hi-IN',timezone:'Asia/Kolkata'}})}));
 jest.mock('../../api/aa',()=>({getAaConsent:jest.fn(),syncAaConsent:jest.fn()}));
 jest.mock('../../context/PrivacyContext',()=>({usePrivacy:()=>({isPrivate:mockPrivate,formatAmount:(value:number)=>mockPrivate?'••••':String(value)})}));
 jest.mock('../../i18n/LanguageContext',()=>({useLanguage:()=>({language:'hi',phrase:(text:string)=>require('../../i18n/phrases').phrase('hi',text)})}));
@@ -21,7 +23,7 @@ jest.mock('@react-navigation/native',()=>({
 }));
 beforeEach(()=>{mockPrivate=false;jest.clearAllMocks();(getAaConsent as jest.Mock).mockResolvedValue({status:'ACTIVE',fiTypes:['DEPOSIT']});});
 it('distinguishes report failure from empty records and retries in Hindi',async()=>{
- (getPnlReport as jest.Mock).mockRejectedValueOnce(new Error('private failure')).mockResolvedValueOnce({months:[]});
+ (getPnlReport as jest.Mock).mockRejectedValueOnce(new Error('private failure')).mockResolvedValueOnce({currency:'INR',currencyMinorUnit:2,months:[],totals:{income:0,expenses:0,net:0,avgSavingsRate:0},categories:{},incomeBreakdown:{},trends:{incomeChange:0,expenseChange:0}});
  const screen=render(<PnlReportScreen/>);
  await waitFor(()=>expect(screen.getByText(phrase('hi','Could not load report.'))).toBeTruthy());
  expect(screen.queryByText(phrase('hi','No Data Yet'))).toBeNull();
@@ -48,7 +50,7 @@ it('interpolates bank import counts without returning to English',async()=>{
 
 it('masks P&L chart and table amounts without a sign prefix in private mode',async()=>{
  mockPrivate=true;
- (getPnlReport as jest.Mock).mockResolvedValue({months:[{month:'2026-08',income:200,expenses:100,net:100}],totals:{income:200,expenses:100,net:100,avgSavingsRate:50},trends:{expenseChange:0,incomeChange:0},categories:{},incomeBreakdown:{}});
+ (getPnlReport as jest.Mock).mockResolvedValue({currency:'INR',currencyMinorUnit:2,months:[{month:'2026-08',income:200,expenses:100,net:100}],totals:{income:200,expenses:100,net:100,avgSavingsRate:50},trends:{expenseChange:0,incomeChange:0},categories:{},incomeBreakdown:{}});
  const screen=render(<PnlReportScreen/>);
  await waitFor(()=>expect(screen.getAllByText('••••').length).toBeGreaterThan(0));
  expect(screen.queryByText('0k')).toBeNull();expect(screen.queryByText('+••••')).toBeNull();

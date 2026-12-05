@@ -1,10 +1,11 @@
+import {currencyMinorUnit} from '../utils/globalLocales';
 import {useAuth} from '../context/AuthContext';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,AppState,ScrollView,Platform,Text,TextInput,TouchableOpacity,View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {validatePlanning} from '../utils/planningValidation';
-import {toLocalISODate} from '../utils/dateHelpers';
+import {todayISO,toLocalISODate} from '../utils/dateHelpers';
 import ScreenShell from '../components/ScreenShell';
 import {useColors} from '../context/ThemeContext';
 import {usePrivacy} from '../context/PrivacyContext';
@@ -14,17 +15,17 @@ import {useLanguage} from '../i18n/LanguageContext';
 export default function PlanningScreen(){
   const {t,language}=useLanguage(),c=useColors(),{locale}=useLocale(),{isPrivate}=usePrivacy(),nav=useNavigation();
   const {user}=useAuth();
-  const p=usePlanning(locale.currency,'',user?.id??'');
+  const p=usePlanning(locale.currency,'',user?.id??'',locale.localeTag);
   const [submitted,setSubmitted]=useState(false);
   const [dateField,setDateField]=useState<'payday'|number|null>(null);
   const scroll=useRef<ScrollView>(null),positions=useRef<Record<string,number>>({});
-  const errors=submitted?validatePlanning(p.form):{};
-  const submit=()=>{setSubmitted(true);const found=validatePlanning(p.form);const first=Object.keys(found)[0];if(first){scroll.current?.scrollTo({y:positions.current[first]??0,animated:true});return;}void p.save();};
+  const errors=submitted?validatePlanning(p.form,undefined,locale.timezone,locale.localeTag):{};
+  const submit=()=>{setSubmitted(true);const found=validatePlanning(p.form,undefined,locale.timezone,locale.localeTag);const first=Object.keys(found)[0];if(first){scroll.current?.scrollTo({y:positions.current[first]??0,animated:true});return;}void p.save();};
   const fieldError=(key:string)=>errors[key]?<Text accessibilityRole="alert" style={{color:c.clay}}>{t(errors[key])}</Text>:null;
   const dateButton=(key:'payday'|number,value:string,label:string)=><TouchableOpacity accessibilityRole="button" accessibilityLabel={label} disabled={p.busy} style={box} onPress={()=>setDateField(key)}><Text style={{color:c.ink}}>{value?new Date(value+'T12:00:00').toLocaleDateString(language==='hi'?'hi-IN':locale.localeTag):t('selectDate')}</Text></TouchableOpacity>;
   const selectedDate=dateField==='payday'?p.form.payday:dateField!==null?p.form.obligations[dateField]?.dueOn:'';
-  const minimumDate=new Date();minimumDate.setHours(0,0,0,0);if(dateField==='payday')minimumDate.setDate(minimumDate.getDate()+1);
-  const maximumDate=new Date();maximumDate.setDate(maximumDate.getDate()+90);
+  const minimumDate=new Date(todayISO(locale.timezone)+'T00:00:00');if(dateField==='payday')minimumDate.setDate(minimumDate.getDate()+1);
+  const maximumDate=new Date(todayISO(locale.timezone)+'T12:00:00');maximumDate.setDate(maximumDate.getDate()+90);
   const pickerDate=selectedDate?new Date(selectedDate+'T12:00:00'):minimumDate;
   const invalidate = useRef(p.invalidate);
   invalidate.current = p.invalidate;
@@ -34,7 +35,7 @@ export default function PlanningScreen(){
     });
     return ()=>subscription.remove();
   },[]);
-  const money=(v:string)=>new Intl.NumberFormat(language==='hi'?'hi-IN':locale.localeTag,{style:'currency',currency:locale.currency}).format(Number(v));
+  const money=(v:string)=>new Intl.NumberFormat(language==='hi'?'hi-IN':locale.localeTag,{style:'currency',currency:locale.currency,minimumFractionDigits:currencyMinorUnit(locale.currency),maximumFractionDigits:currencyMinorUnit(locale.currency)}).format(Number(v));
   const box={padding:14,borderRadius:10,borderWidth:1,borderColor:c.line,color:c.ink};
   return <ScreenShell><ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:16}}>
     <TouchableOpacity accessibilityRole="button" style={box} onPress={()=>nav.goBack()}><Text style={{color:c.ink}}>{t('back')}</Text></TouchableOpacity>

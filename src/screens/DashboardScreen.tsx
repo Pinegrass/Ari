@@ -87,13 +87,14 @@ export default function DashboardScreen() {
     }, [fetchAll, fetchNudge])
   );
 
-  const today = todayISO();
+  const today = todayISO(locale.timezone);
   const moneyOut = useMemo(() => transactions.reduce(
     (total, transaction) => total + (transaction.date === today && transaction.type === 'expense' ? transaction.amount : 0), 0,
   ), [transactions, today]);
   const recentTxns = useMemo(() => transactions.slice(0, 3), [transactions]);
   const dateLabel = new Date().toLocaleDateString(language === 'hi' ? 'hi-IN' : locale.localeTag, {
     weekday: 'short', day: 'numeric', month: 'short',
+    timeZone: locale.timezone,
   });
 
   const handleAddEntry = useCallback(() => {
@@ -218,6 +219,14 @@ export default function DashboardScreen() {
         </View>
         <Icon name="chevron-right" size={20} color={c.forest} />
       </TouchableOpacity>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
+        {(['weekly', 'monthly'] as const).map(period => (
+          <TouchableOpacity key={period} accessibilityRole="button" style={styles.textLink}
+            onPress={() => navigation.navigate('PeriodicReports', { period })}>
+            <Text style={styles.reviewTitle}>{t(period)} →</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
     </ScreenShell>
   );
 }

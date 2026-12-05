@@ -1,5 +1,6 @@
 
 import { useLanguage } from '../i18n/LanguageContext';
+import {toMinorUnits,fromMinorUnits,decimalSeparator} from '../utils/moneyUnits';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -31,6 +32,8 @@ import { getCategoryDef, categoryDisplayLabel } from '../constants/categories';
 import { autoDetectCategory } from '../utils/autoDetectCategory';
 import { parseMerchant } from '../utils/merchantParser';
 import { parseExpenseAI, type AiParseResult } from '../api/parse';
+import { AiPermissionError } from '../lib/aiPermission';
+import { getAiPermissionCopy } from '../i18n/aiPermissionCopy';
 import ConfidenceConfirmSheet from '../components/ConfidenceConfirmSheet';
 import { todayISO, toLocalISODate, formatSectionDate } from '../utils/dateHelpers';
 import { useHaptics } from '../hooks/useHaptics';
@@ -50,13 +53,12 @@ const KEYS_DECIMAL = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'de
  * happy path: a Spent/Received toggle, a big Fraunces amount with a blinking
  * caret, an in-app numeric keypad (decimal point only for cents-based
  * locales — INR stays whole-rupee, D5), and Save.
- * Everything else is an optional chip. The voice + MerchantDB + Gemini parse
- * pipeline is preserved (D1) behind the note chip: typing/speaking a
- * description auto-fills the category. Writes go through DataContext, which is
+ * Everything else is an optional chip. Local merchant/keyword parsing can
+ * suggest a category; provider parsing requires a separate action and permission.
+ * Writes go through DataContext, which is
  * local-first (Commit 2), so Save returns instantly and works offline.
  */
 export default function AddTransactionScreen({ navigation, route }: Props) {
- const {phrase:localizeCopy}=useLanguage();
   const { phrase, language } = useLanguage();
   const params = route.params as
     | { type?: 'expense' | 'income'; prefill?: { amount?: number; description?: string; category?: string } }
@@ -87,7 +89,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   const [category, setCategory] = useState(
     editTxn?.category ?? prefill?.category ?? (initialType === 'expense' ? 'food' : 'salary')
   );
-  const [date, setDate] = useState(editTxn?.date ?? todayISO());
+  const [date, setDate] = useState(editTxn?.date ?? todayISO(locale.timezone));
   // Recurring — applies to new entries; in edit mode only recurring TEMPLATES
   // (opened from Recurring Payments) expose their schedule, as rule pills
   // without the toggle (stopping a series happens on that screen instead).
@@ -102,7 +104,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
     if(!editTxn || saving)return;
     setSaving(true);
     try{await deleteTransaction(editTxn.id);setConfirmDelete(false);navigation.goBack();}
-    catch{setConfirmDelete(false);setError(phrase('Could not delete transaction.'));}
+    catch{setConfirmDelete(false);setError('Could not delete transaction.');}
     finally{setSaving(false);}
   };
   const [error, setError] = useState('');
@@ -121,11 +123,13 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   const [pendingAi, setPendingAi] = useState<AiParseResult | null>(null);
   const [aiConfirmVisible, setAiConfirmVisible] = useState(false);
   const [entryType, setEntryType] = useState<'manual' | 'voice'>('manual');
-  const aiDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const aiGeneration = useRef(0);
   const savedNavigationRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveMountedRef = useRef(true);
   useEffect(() => { saveMountedRef.current = true; return () => { saveMountedRef.current = false; if (savedNavigationRef.current) clearTimeout(savedNavigationRef.current); }; }, []);
-  const latestTextRef = useRef('');
+  const latestTextRef = useRef(description);
 
   const caretOpacity = useRef(new Animated.Value(1)).current;
   const toastY = useRef(new Animated.Value(20)).current;
@@ -144,29 +148,18 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     return () => {
-      if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
+      aiGeneration.current += 1;
     };
   }, []);
 
-  // Onboarding carry-over: the amount the user punched into the onboarding demo
-  // keypad becomes their genuine first saved expense (key set in
-  // OnboardingScreen). Only for a fresh, un-prefilled entry; consumed once so it
-  // never resurfaces on later adds.
+  // Old demos had no recorded denomination or owner. Discard that obsolete
+  // sample instead of reinterpreting it in the newly confirmed account unit.
   useEffect(() => {
-    if (editTxn || prefill?.amount != null) return;
-    let active = true;
-    AsyncStorage.getItem('ari_onboarding_demo_amount').then((v) => {
-      AsyncStorage.removeItem('ari_onboarding_demo_amount').catch(() => {});
-      const n = v ? parseInt(v, 10) : NaN;
-      if (active && Number.isFinite(n) && n > 0) setAmount((cur) => cur || String(n));
-    });
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void AsyncStorage.removeItem('ari_onboarding_demo_amount').catch(() => {});
   }, []);
 
   const handleTypeChange = (next: TransactionType) => {
+    aiGeneration.current += 1;
     haptics.light();
     setType(next);
     setCategory(next === 'expense' ? 'food' : 'salary');
@@ -177,20 +170,25 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
       setCategory(r.category);
       if (r.type !== type) setType(r.type);
       if (r.merchant) setMerchantName(r.merchant);
-      if (!amount && r.amount > 0) setAmount(String(Math.round(r.amount * 100) / 100));
+      const units=toMinorUnits(r.amount,locale.minorUnit??2);
+      if (units!==null && units>0 && r.amount<=MAX_AMOUNT) setAmount(current => current || String(r.amount));
       setParseSource('ai');
       setConfidence(r.confidence);
       setRawInput(r.rawInput);
     },
-    [amount, type, setParseSource]
+    [type, setParseSource,locale.minorUnit]
   );
 
-  // Description -> category via MerchantDB (sync), then keyword detector, then
-  // a debounced Gemini call. Identical pipeline to the prior screen (D1).
+  // Typing and voice transcription stay local. Provider parsing is a separate
+  // explicit action with permission before any description leaves the device.
   const handleDescriptionChange = useCallback(
     (text: string) => {
       setDescription(text);
       latestTextRef.current = text;
+      aiGeneration.current += 1;
+      setAiError(null);
+      setPendingAi(null);
+      setAiConfirmVisible(false);
 
       const merchant = parseMerchant(text);
       if (merchant) {
@@ -200,7 +198,6 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
         setParseSource(merchant.source);
         setConfidence(merchant.confidence);
         setRawInput(undefined);
-        if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
         return;
       }
 
@@ -212,29 +209,32 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
         setParseSource('local');
         setConfidence(1.0);
         setRawInput(undefined);
-        if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
         return;
       }
 
-      if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
-      if (text.trim().length < 4) return;
-      aiDebounceRef.current = setTimeout(async () => {
-        if (latestTextRef.current !== text) return;
-        try {
-          const r = await parseExpenseAI(text);
-          if (latestTextRef.current !== text) return;
-          if (r.confidence >= 0.7) applyAiResult(r);
-          else {
-            setPendingAi(r);
-            setAiConfirmVisible(true);
-          }
-        } catch {
-          /* opportunistic — user can still save */
-        }
-      }, 600);
+      setParseSource(undefined);
+      setConfidence(undefined);
+      setRawInput(undefined);
+      setMerchantName(null);
     },
-    [type, applyAiResult, setParseSource]
+    [type, setParseSource]
   );
+
+  const suggestWithAi = async () => {
+    if (aiBusy || description.trim().length < 4) return;
+    const text = description, generation = ++aiGeneration.current;
+    const current = () => saveMountedRef.current && aiGeneration.current === generation && latestTextRef.current === text;
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const r = await parseExpenseAI(text, language, current);
+      if (!current()) return;
+      if (r.confidence >= 0.7) applyAiResult(r);
+      else { setPendingAi(r); setAiConfirmVisible(true); }
+    } catch (error) {
+      if (current() && !(error instanceof AiPermissionError)) setAiError(getAiPermissionCopy(language).failed);
+    } finally { if (saveMountedRef.current) setAiBusy(false); }
+  };
 
   // Voice input streams into the description (D1 differentiator).
   const voice = useVoiceInput();
@@ -271,10 +271,10 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
     setAmount((a) => {
       if (a === '' && k === '0') return a; // no leading zero
       const dot = a.indexOf('.');
-      if (dot >= 0 && a.length - dot > 2) return a; // max 2 decimal places
+      if (dot >= 0 && a.length - dot > (locale.minorUnit??2)) return a;
       const next = a + k;
       if (Number(next) > MAX_AMOUNT) return a;
-      if (next.length > 8 + (dot >= 0 ? 3 : 0)) return a;
+      if (next.length > 8 + (dot >= 0 ? (locale.minorUnit??2)+1 : 0)) return a;
       return next;
     });
   };
@@ -284,7 +284,8 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
     if (selected) setDate(toLocalISODate(selected));
   };
 
-  const numericAmount = amount === '' ? 0 : Number(amount);
+  const amountUnits=toMinorUnits(amount,locale.minorUnit??2);
+  const numericAmount = amountUnits===null ? 0 : fromMinorUnits(amountUnits,locale.minorUnit??2);
   const canSave = numericAmount > 0 && !saving;
 
   const handleSave = async () => {
@@ -355,7 +356,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   // generic emoji + its capitalized name, which reads fine on the chip.
   const cat = getCategoryDef(category);
   const [wholeAmount,fractionAmount]=amount.split('.');
-  const displayAmount = Number(wholeAmount||0).toLocaleString(locale.localeTag)+(fractionAmount!==undefined?'.'+fractionAmount:'');
+  const displayAmount = Number(wholeAmount||0).toLocaleString(locale.localeTag)+(fractionAmount!==undefined?decimalSeparator(locale.localeTag)+fractionAmount.replace(/\d/g,digit=>Number(digit).toLocaleString(locale.localeTag,{useGrouping:false})):'' );
   const dateLabel = formatSectionDate(date, language);
 
   return (
@@ -381,7 +382,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
         >
           <Text style={styles.closeText}>✕</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>{isEdit ? 'Edit entry' : 'New entry'}</Text>
+        <Text style={styles.title}>{phrase(isEdit ? 'Edit entry' : 'New entry')}</Text>
         {isEdit && !editingTemplate ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={phrase('Delete entry')} disabled={saving} onPress={()=>setConfirmDelete(true)} style={{padding:12}}><Text style={{color:c.clay}}>{phrase('Delete')}</Text></TouchableOpacity> : <View style={{ width: 38 }} />}
       </View>
 
@@ -406,7 +407,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
       {/* Amount */}
       <View style={styles.amountBox}>
         <Text style={styles.amountLabel}>
-          {type === 'expense' ? 'Amount spent' : 'Amount received'}
+          {phrase(type === 'expense' ? 'Amount spent' : 'Amount received')}
         </Text>
         <View style={styles.amountRow}>
           <Text style={[styles.amountValue, type === 'income' && { color: c.forest2 }]}>
@@ -415,7 +416,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
           </Text>
           <Animated.View style={[styles.caret, { opacity: caretOpacity }]} />
         </View>
-        {!!error && <Text style={styles.error}>{error}</Text>}
+        {!!error && <Text style={styles.error}>{phrase(error)}</Text>}
       </View>
 
       {/* Optional chips */}
@@ -441,10 +442,10 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
             haptics.light();
             setShowNote(true);
           }}
-          accessibilityLabel={localizeCopy("Add a note")}
+          accessibilityLabel={phrase("Add a note")}
           accessibilityRole="button"
         >
-          <Text style={styles.chipText}>{description ? '✎ Note' : '＋ Note'}</Text>
+          <Text style={styles.chipText}>{description ? '✎ ' : '＋ '}{phrase('Note')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -453,7 +454,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
             haptics.light();
             setShowDatePicker(true);
           }}
-          accessibilityLabel="Date"
+          accessibilityLabel={phrase('Date')}
           accessibilityRole="button"
         >
           <Text style={styles.chipText}>{dateLabel}</Text>
@@ -471,7 +472,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
                 onValueChange={(v) => { haptics.light(); setIsRecurring(v); }}
                 trackColor={{ false: c.line, true: c.forest2 }}
                 thumbColor={c.cream}
-                accessibilityLabel={localizeCopy("Repeat this transaction")}
+                accessibilityLabel={phrase("Repeat this transaction")}
               />
             </View>
           )}
@@ -520,11 +521,11 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
             activeOpacity={k === '' ? 1 : 0.7}
             onPress={() => press(k)}
             disabled={k === ''}
-            accessibilityLabel={k === 'del' ? phrase("Delete") : k || undefined}
+            accessibilityLabel={k === 'del' ? phrase("Delete") : k === '.' ? decimalSeparator(locale.localeTag) : k || undefined}
             accessibilityRole={k === '' ? undefined : 'button'}
           >
             <Text style={[styles.keyText, k === 'del' && styles.keyFn]}>
-              {k === 'del' ? '⌫' : k}
+              {k === 'del' ? '⌫' : k === '.' ? decimalSeparator(locale.localeTag) : k}
             </Text>
           </TouchableOpacity>
         ))}
@@ -535,9 +536,9 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
         onPress={handleSave}
         disabled={!canSave}
         accessibilityRole="button"
-        accessibilityLabel={isEdit ? 'Update entry' : 'Save entry'}
+        accessibilityLabel={phrase(isEdit ? 'Update entry' : 'Save entry')}
       >
-        <Text style={styles.saveText}>{isEdit ? 'Update entry' : 'Save entry'}</Text>
+        <Text style={styles.saveText}>{phrase(isEdit ? 'Update entry' : 'Save entry')}</Text>
       </TouchableOpacity>
       </ScrollView>
       </KeyboardAvoidingView>
@@ -545,7 +546,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
       {/* Toast */}
       {toast && (
         <Animated.View style={[styles.toast, { transform: [{ translateX: -70 }, { translateY: toastY }] }]}>
-          <Text style={styles.toastText}>{isEdit ? '✓ Entry updated' : '✓ Entry saved'}</Text>
+          <Text style={styles.toastText}>✓ {phrase(isEdit ? 'Entry updated' : 'Entry saved')}</Text>
         </Animated.View>
       )}
 
@@ -586,7 +587,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
                         if (voice.isListening) voice.stop();
                         else voice.start();
                       }}
-                      accessibilityLabel={voice.isListening ? 'Stop voice' : 'Start voice'}
+                      accessibilityLabel={phrase(voice.isListening ? 'Stop voice' : 'Start voice')}
                       accessibilityRole="button"
                     >
                       <Icon
@@ -598,6 +599,16 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
                   )}
                 </View>
                 {!!voice.error && <Text style={styles.error}>{voice.error}</Text>}
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={getAiPermissionCopy(language).categorize}
+                  disabled={aiBusy || description.trim().length < 4 || voice.isListening}
+                  onPress={() => { void suggestWithAi(); }}
+                  style={styles.sheetDone}
+                >
+                  <Text style={styles.sheetDoneText}>{getAiPermissionCopy(language)[aiBusy ? 'busy' : 'categorize']}</Text>
+                </TouchableOpacity>
+                {!!aiError && <Text style={styles.error}>{aiError}</Text>}
                 <TextInput
                   style={[styles.noteInput, styles.noteInputExtra]}
                   value={note}
@@ -635,6 +646,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
                   selected={category}
                   type={type}
                   onSelect={(c) => {
+                    aiGeneration.current += 1;
                     setCategory(c);
                     setParseSource(undefined); // user override clears the AI guess mark
                     setShowCategory(false);
@@ -655,7 +667,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
           value={new Date(date + 'T00:00:00')}
           mode="date"
           display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-          maximumDate={new Date()}
+          maximumDate={new Date(todayISO(locale.timezone) + 'T23:59:59')}
           onChange={handleDateChange}
         />
       )}

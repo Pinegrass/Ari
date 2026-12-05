@@ -27,6 +27,10 @@ import LoadingSpinner from '../components/ui/LoadingSpinner';
 import DeleteConfirmSheet from '../components/DeleteConfirmSheet';
 import { useHaptics } from '../hooks/useHaptics';
 import { useLocale } from '../hooks/useLocale';
+import { useAuth } from '../context/AuthContext';
+import { isMoneyProfileReady } from '../utils/moneyProfile';
+import { getCurrencyMetadata } from '../utils/globalLocales';
+import { requestSessionRevision } from '../lib/requestSession';
 import { color, font, type as typeScale } from '../theme/tokens';
 import { track } from '../lib/analytics';
 import {
@@ -35,6 +39,7 @@ import {
   deleteBill,
   ensureNotificationPermission,
   billTimeZone,
+  currentBillAccount, verifiedBillCurrency, parseBillAmount, formatBillAmount,
   type Bill,
 } from '../lib/bills';
 import { nextMonthlyOccurrence, toISODate } from '../lib/billSchedule';
@@ -50,6 +55,14 @@ const BILL_CATEGORIES: { key: string; emoji: string; label: string }[] = [
   { key: 'transport', emoji: '🚗', label: 'Transport' },
   { key: 'other', emoji: '📦', label: 'Other' },
 ];
+const billMoneyCopy = {
+  en:{unverified:'Currency unverified',legacy:'This saved bill’s currency is unverified. Its amount is preserved. Add a new bill to record a new amount with an explicit currency.',invalid:'Check the amount and the decimal places allowed by this currency.'},
+  hi:{unverified:'मुद्रा की पुष्टि नहीं हुई',legacy:'इस सेव किए गए बिल की मुद्रा की पुष्टि नहीं हुई है। इसकी रकम सुरक्षित रखी गई है। स्पष्ट मुद्रा में नई रकम दर्ज करने के लिए नया बिल जोड़ें।',invalid:'रकम और इस मुद्रा में दशमलव के बाद के अंकों की जाँच करें।'},
+  es:{unverified:'Moneda sin verificar',legacy:'La moneda de este recibo guardado no está verificada. Su importe se conserva. Añade un recibo nuevo para registrar un importe nuevo con una moneda explícita.',invalid:'Comprueba el importe y los decimales permitidos por esta moneda.'},
+  fr:{unverified:'Devise non vérifiée',legacy:'La devise de cette facture enregistrée n’est pas vérifiée. Son montant est conservé. Ajoutez une nouvelle facture pour saisir un nouveau montant avec une devise explicite.',invalid:'Vérifiez le montant et les décimales autorisées pour cette devise.'},
+  'pt-BR':{unverified:'Moeda não verificada',legacy:'A moeda desta conta salva não foi verificada. O valor foi preservado. Adicione uma nova conta para registrar um novo valor com uma moeda explícita.',invalid:'Verifique o valor e as casas decimais permitidas para esta moeda.'},
+  ar:{unverified:'العملة غير مؤكدة',legacy:'عملة هذه الفاتورة المحفوظة غير مؤكدة. تم الاحتفاظ بمبلغها. أضف فاتورة جديدة لتسجيل مبلغ جديد بعملة محددة.',invalid:'تحقق من المبلغ والمنازل العشرية المسموح بها لهذه العملة.'},
+};
 
 function genId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -72,7 +85,10 @@ function nextDueLabel(bill: Bill, localeTag: string): string {
 export default function BillsScreen() {
  const {phrase:localizeCopy}=useLanguage();
   const { phrase, language } = useLanguage();
-  const { locale, formatCurrency } = useLocale();
+  const { locale } = useLocale();
+  const { user } = useAuth();
+  const moneyCopy = billMoneyCopy[language] ?? billMoneyCopy.en;
+  const ownerReady = Boolean(user?.id && isMoneyProfileReady(user) && currentBillAccount() === user.id);
   const navigation = useNavigation<StackNavigationProp<MainStackParamList>>();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
@@ -89,15 +105,23 @@ export default function BillsScreen() {
   const [repeatMonthly, setRepeatMonthly] = useState(true);
   const [category, setCategory] = useState('housing');
   const [saving, setSaving] = useState(false);
+  const [formOwner, setFormOwner] = useState<string | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<Bill | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const visibleBills = bills.filter(bill => ownerReady && bill.ownerId === user?.id);
+  const formCurrency = editing ? verifiedBillCurrency(editing) : getCurrencyMetadata(locale.currency)?.code ?? null;
+  const unverifiedEdit = Boolean(editing && !formCurrency);
+  const parsedAmount = unverifiedEdit ? editing!.amount : parseBillAmount(amount, formCurrency, locale.localeTag);
+  const formCurrent = ownerReady && formOwner === user?.id;
 
   const load = useCallback(async () => {
-    try { setBills(await getBills(true)); }
-    catch { Alert.alert(language === 'hi' ? 'बिल लोड नहीं हुए' : 'Could not load bills', language === 'hi' ? 'बिल पढ़े नहीं जा सके। फिर कोशिश करें।' : 'Bills could not be read. Please try again.'); }
-    finally { setLoading(false); }
-  }, [language]);
+    const owner = currentBillAccount(), revision = requestSessionRevision();
+    const active = () => owner === currentBillAccount() && owner === user?.id && revision === requestSessionRevision();
+    try { const rows = await getBills(true); if (active()) setBills(rows); }
+    catch { if (active()) Alert.alert(language === 'hi' ? 'बिल लोड नहीं हुए' : 'Could not load bills', language === 'hi' ? 'बिल पढ़े नहीं जा सके। फिर कोशिश करें।' : 'Bills could not be read. Please try again.'); }
+    finally { if (active()) setLoading(false); }
+  }, [language, user?.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -106,8 +130,10 @@ export default function BillsScreen() {
   );
 
   const openAdd = () => {
+    if (!ownerReady || !user?.id) return;
     haptics.light();
     setEditing(null);
+    setFormOwner(user.id);
     setName('');
     setAmount('');
     setDueDay('1');
@@ -117,10 +143,13 @@ export default function BillsScreen() {
   };
 
   const openEdit = (bill: Bill) => {
+    if (!ownerReady || !user?.id || bill.ownerId !== user.id) return;
     haptics.light();
     setEditing(bill);
+    setFormOwner(user.id);
     setName(bill.name);
-    setAmount(String(bill.amount));
+    const currency = verifiedBillCurrency(bill);
+    setAmount(currency ? new Intl.NumberFormat(locale.localeTag,{useGrouping:false,maximumFractionDigits:getCurrencyMetadata(currency)!.minorUnit}).format(bill.amount) : String(bill.amount));
     setDueDay(String(bill.dueDay));
     setRepeatMonthly(bill.repeatMonthly);
     setCategory(bill.category);
@@ -128,16 +157,19 @@ export default function BillsScreen() {
   };
 
   const handleSave = async () => {
+    if (!formCurrent || saving || !formOwner) return;
+    const owner = formOwner, revision = requestSessionRevision();
+    const active = () => owner === currentBillAccount() && revision === requestSessionRevision();
     const trimmedName = name.trim();
-    const amt = parseInt(amount, 10);
+    const amt = parsedAmount;
     const day = parseInt(dueDay, 10);
 
     if (!trimmedName) {
       Alert.alert(phrase('Name required'), phrase('Give this bill a name, e.g. "Rent" or "Credit card".'));
       return;
     }
-    if (!Number.isFinite(amt) || amt <= 0) {
-      Alert.alert(phrase('Amount required'), phrase('Enter the bill amount.'));
+    if (amt === null || !Number.isFinite(amt) || amt <= 0) {
+      Alert.alert(phrase('Amount required'), moneyCopy.invalid);
       return;
     }
     if (!Number.isFinite(day) || day < 1 || day > 31) {
@@ -148,6 +180,7 @@ export default function BillsScreen() {
     setSaving(true);
     try {
       const granted = await ensureNotificationPermission();
+      if (!active()) throw new Error('Bill account changed');
       if (!granted) {
         Alert.alert(
           phrase('Notifications off'),
@@ -156,8 +189,9 @@ export default function BillsScreen() {
       }
 
       const bill: Bill = {
+        ...editing,
         id: editing?.id ?? genId(),
-        ownerId: editing?.ownerId,
+        ownerId: owner,
         name: trimmedName,
         amount: amt,
         category,
@@ -166,9 +200,11 @@ export default function BillsScreen() {
         // One-time bills resolve to the next occurrence of the chosen day.
         oneTimeDate: repeatMonthly ? undefined : toISODate(nextMonthlyOccurrence(day, new Date(), billTimeZone())),
         createdAt: editing?.createdAt ?? new Date().toISOString(),
+        ...(!editing && formCurrency ? {currency:formCurrency,currencyMinorUnit:getCurrencyMetadata(formCurrency)!.minorUnit,amountUnit:'major' as const} : {}),
       };
 
       await saveBill(bill);
+      if (!active()) return;
       track(editing ? 'bill_updated' : 'bill_created', {
         repeat_monthly: repeatMonthly,
         has_permission: granted,
@@ -177,15 +213,14 @@ export default function BillsScreen() {
       setShowModal(false);
       await load();
     } catch {
-      haptics.error();
-      Alert.alert(phrase('Could not save'), phrase('Something went wrong saving this bill. Please try again.'));
+      if (active()) { haptics.error(); Alert.alert(phrase('Could not save'), phrase('Something went wrong saving this bill. Please try again.')); }
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!deleteTarget) return;
+    if (!ownerReady || !deleteTarget || deleteTarget.ownerId !== user?.id) return;
     setDeleting(true);
     try {
       await deleteBill(deleteTarget.id);
@@ -203,14 +238,14 @@ export default function BillsScreen() {
   return (
     <ScreenShell edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel={phrase("Go back")}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={phrase("Go back")} hitSlop={8}>
           <Icon name="arrow-left" size={22} color={color.ink} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>{phrase("Bills & reminders")}</Text>
           <Text style={styles.headerSub}>{phrase("Plan for rent, EMI and bills")}</Text>
         </View>
-        <TouchableOpacity onPress={openAdd} style={styles.addBtnHeader} accessibilityLabel={phrase("Add bill")}>
+        <TouchableOpacity onPress={openAdd} disabled={!ownerReady} style={styles.addBtnHeader} accessibilityRole="button" accessibilityLabel={phrase("Add bill")}>
           <Icon name="plus" size={18} color={color.cream} />
         </TouchableOpacity>
       </View>
@@ -218,7 +253,7 @@ export default function BillsScreen() {
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {loading ? (
           <LoadingSpinner />
-        ) : bills.length === 0 ? (
+        ) : visibleBills.length === 0 ? (
           <EmptyState
             emoji="🔔"
             title={phrase("No bills yet")}
@@ -227,7 +262,7 @@ export default function BillsScreen() {
             onAction={openAdd}
           />
         ) : (
-          bills.map((bill, i) => (
+          visibleBills.map((bill, i) => (
             <AnimatedEntry key={bill.id} delay={60 + i * 60}>
               <View style={styles.card}>
                 <View style={styles.cardIcon}>
@@ -236,7 +271,7 @@ export default function BillsScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.cardName}>{bill.name}</Text>
                   <Text style={styles.cardMeta}>
-                    {formatCurrency(bill.amount)} · {language === 'hi' ? 'देय' : 'due'} {nextDueLabel(bill, locale.localeTag)}
+                    {formatBillAmount(bill, locale.localeTag) ?? `${bill.amount} · ${moneyCopy.unverified}`} · {language === 'hi' ? 'देय' : 'due'} {nextDueLabel(bill, locale.localeTag)}
                     {bill.repeatMonthly ? ' · monthly' : ''}
                   </Text>
                 </View>
@@ -260,7 +295,7 @@ export default function BillsScreen() {
       </ScrollView>
 
       {/* Add / edit bottom-sheet */}
-      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
+      <Modal visible={showModal && formCurrent} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowModal(false)} />
           <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 24) + 8 }]}>
@@ -269,12 +304,15 @@ export default function BillsScreen() {
 
             <Input label={phrase("Name")} placeholder={phrase("Rent, Credit card, Netflix…")} value={name} onChangeText={setName} />
             <Input
-              label={`Amount (${locale.symbol})`}
+              label={`${phrase('Amount')} (${formCurrency ?? moneyCopy.unverified})`}
               placeholder="0"
               value={amount}
-              onChangeText={(t) => setAmount(t.replace(/[^0-9]/g, ''))}
-              keyboardType="number-pad"
+              onChangeText={setAmount}
+              editable={!unverifiedEdit && !saving}
+              keyboardType={formCurrency && getCurrencyMetadata(formCurrency)?.minorUnit === 0 ? 'number-pad' : 'decimal-pad'}
+              error={!unverifiedEdit && amount.length > 0 && parsedAmount === null ? moneyCopy.invalid : undefined}
             />
+            {unverifiedEdit && <Text style={{color:color.inkSoft,fontFamily:font.body,marginBottom:16}}>{moneyCopy.legacy}</Text>}
             <Input
               label={phrase("Due day of month (1–31)")}
               placeholder="1"
@@ -322,7 +360,7 @@ export default function BillsScreen() {
               />
             </View>
 
-            <Button onPress={handleSave} loading={saving} fullWidth>
+            <Button onPress={handleSave} loading={saving} disabled={!formCurrent || !name.trim() || parsedAmount === null || parsedAmount <= 0} fullWidth>
               {editing ? localizeCopy("Save changes") : phrase("Add bill")}
             </Button>
           </View>
@@ -330,7 +368,7 @@ export default function BillsScreen() {
       </Modal>
 
       <DeleteConfirmSheet
-        visible={!!deleteTarget}
+        visible={!!deleteTarget && deleteTarget.ownerId === user?.id && ownerReady}
         title={phrase("Delete bill?")}
         message={language === 'hi' ? `इससे "${deleteTarget?.name}" हट जाएगा और उसके रिमाइंडर बंद हो जाएँगे।` : `This removes "${deleteTarget?.name}" and cancels its reminders.`}
         onConfirm={handleDelete}

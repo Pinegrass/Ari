@@ -15,9 +15,10 @@ import AddTransactionScreen from '../screens/AddTransactionScreen';
 // Accountant screens
 import AccountantScreen from '../screens/AccountantScreen';
 import SmartLedgerScreen from '../screens/accountant/SmartLedgerScreen';
+import SyncReviewScreen from '../screens/accountant/SyncReviewScreen';
 import BudgetPlannerScreen from '../screens/accountant/BudgetPlannerScreen';
 import SavingsGoalsScreen from '../screens/accountant/SavingsGoalsScreen';
-import TaxEstimatorScreen from '../screens/accountant/TaxEstimatorScreen';
+import TaxEstimatorScreen from '../screens/accountant/TaxUnavailableScreen';
 import PnlReportScreen from '../screens/accountant/PnlReportScreen';
 import TodoNotesScreen from '../screens/TodoNotesScreen';
 import BillsScreen from '../screens/BillsScreen';
@@ -28,6 +29,7 @@ import NudgeInboxScreen from '../screens/NudgeInboxScreen';
 import PlanningScreen from '../screens/PlanningScreen';
 import InviteFriendsScreen from '../screens/InviteFriendsScreen';
 import PaywallScreen from '../screens/PaywallScreen';
+import { arePaidPlansEnabled } from '../config/billing';
 import GroupsListScreen from '../screens/GroupsListScreen';
 import GroupDetailScreen from '../screens/GroupDetailScreen';
 import AddSharedExpenseScreen from '../screens/AddSharedExpenseScreen';
@@ -187,6 +189,7 @@ export default function MainNavigator() {
       {/* Accountant screens */}
       <Stack.Screen name="Accountant" component={AccountantScreen} />
       <Stack.Screen name="SmartLedger" component={SmartLedgerScreen} />
+      <Stack.Screen name="SyncReview" component={SyncReviewScreen} />
       <Stack.Screen name="BudgetPlanner" component={BudgetPlannerScreen} />
       <Stack.Screen name="SavingsGoals" component={SavingsGoalsScreen} />
       <Stack.Screen name="TaxEstimator" component={TaxEstimatorScreen} />
@@ -199,11 +202,11 @@ export default function MainNavigator() {
       <Stack.Screen name="NudgeInbox" component={NudgeInboxScreen} />
       <Stack.Screen name="Planning" component={PlanningScreen} />
       <Stack.Screen name="InviteFriends" component={InviteFriendsScreen} />
-      <Stack.Screen
+      {arePaidPlansEnabled() && <Stack.Screen
         name="Paywall"
         component={PaywallScreen}
         options={{ presentation: 'modal', cardStyle: { backgroundColor: 'transparent' } }}
-      />
+      />}
       <Stack.Screen name="Groups" component={GroupsListScreen} />
       <Stack.Screen name="GroupDetail" component={GroupDetailScreen} />
       <Stack.Screen
