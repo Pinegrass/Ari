@@ -27,6 +27,14 @@ jest.mock('../../lib/socialAuth',()=>({signInWithGoogle:jest.fn()}));
 jest.mock('../../lib/appleAuth',()=>({signInWithApple:jest.fn()}));
 jest.mock('../../lib/requestSession',()=>({requestSessionRevision:()=>mockRevision,requestAccountId:()=>mockOwner}));
 
+// RN's public component getters lazily initialize native Jest modules. Resolve
+// the real components as fixture setup so the first case's 5s budget measures
+// account/catalog/storage behavior, rather than cold ScrollView/Modal transforms.
+const nativeSetupComponents=jest.requireActual<typeof import('react-native')>('react-native');
+for(const component of ['ScrollView','TextInput','TouchableOpacity','Modal','FlatList','KeyboardAvoidingView','ActivityIndicator'] as const){
+  void nativeSetupComponents[component];
+}
+
 function catalog(globalRolloutEnabled=true) {
   return {moneyContract:'currency-v2',registryVersion:'ari-global-locales-v1',registrySha256:'9d68f16901f62671ed97be218223adeeecfd4a1f658584ea1dd7de8cc9a3838d',globalRolloutEnabled,
     locales:Object.values(COUNTRIES).filter(row=>globalRolloutEnabled||['IN','US','GB','AU'].includes(row.code))

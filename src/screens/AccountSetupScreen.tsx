@@ -111,7 +111,7 @@ function AccountSetupForm() {
     {!draftSaving&&!saving&&!deleting&&!draftFailed&&<LanguageControl />}
     <Text style={{ fontFamily: font.displayBold, fontSize: 28, color: color.ink, marginVertical: 20 }}>{phrase('Set up your account')}</Text>
     <Text style={{ fontFamily: font.body, color: color.inkSoft, marginBottom: 20 }}>{phrase('Choose your country and account currency before adding money records. This does not convert existing amounts.')}</Text>
-    <ErrorBanner message={phrase(error)} />
+    <ErrorBanner message={error==='Could not save changes. Please try again.'?copy.draftSaveFailed:phrase(error)} />
     <Input label={phrase('Name')} value={name} onChangeText={setName} maxLength={100} editable={editable} />
     <View pointerEvents={draftSaving||saving||deleting?'none':'auto'} accessibilityElementsHidden={draftSaving||saving||deleting} importantForAccessibility={draftSaving||saving||deleting?'no-hide-descendants':'auto'}>
       <CountryPicker value={country} refreshKey={catalogAttempt} onAvailabilityChange={setAvailableCountries} onChange={code=>{if(editable)void persistDraft({country:code,currency:getCountryMetadata(code)?.currency??'',timezone});}} />
