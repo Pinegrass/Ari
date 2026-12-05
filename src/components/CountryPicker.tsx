@@ -2,7 +2,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, Modal, FlatList,
-  StyleSheet, ActivityIndicator, TextInput,
+  StyleSheet, ActivityIndicator, TextInput, KeyboardAvoidingView, Keyboard, Platform,
 } from 'react-native';
 import Icon from './ui/Icon';
 import { color, font } from '../theme/tokens';
@@ -107,26 +107,30 @@ function CountryModal({
 }) {
   const { phrase,language } = useLanguage(),copy=getWorldwideCopy(language);
   const [query,setQuery]=useState('');
+  const close=()=>{Keyboard.dismiss();setQuery('');onClose();};
+  const select=(code:string)=>{Keyboard.dismiss();setQuery('');onSelect(code);};
   const results=locales.filter(country=>(country.code+' '+country.name+' '+countryDisplayName(country.code,language??'en')).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
+      <KeyboardAvoidingView testID="country-picker-keyboard" style={styles.overlay} behavior={Platform.OS==='ios'?'padding':'height'}>
+        <View testID="country-picker-sheet" style={styles.sheet}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>{phrase("Select your country")}</Text>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel={phrase("Close")} onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={phrase("Close")} onPress={close} style={styles.closeBtn}>
               <Icon name="x" size={20} color={color.inkFaint} />
             </TouchableOpacity>
           </View>
 
-          <TextInput accessibilityLabel={copy.searchCountries} placeholder={copy.searchCountries} value={query} onChangeText={setQuery} autoCapitalize="none" style={{margin:12,borderWidth:1,borderColor:color.line,borderRadius:8,padding:12,color:color.ink}}/>
+          <TextInput accessibilityLabel={copy.searchCountries} placeholder={copy.searchCountries} value={query} onChangeText={setQuery} autoCapitalize="none" returnKeyType="done" onSubmitEditing={Keyboard.dismiss} style={{margin:12,borderWidth:1,borderColor:color.line,borderRadius:8,padding:12,color:color.ink}}/>
           {loading ? (
             <ActivityIndicator style={{ marginTop: 40 }} color={color.forest} />
           ) : error ? (<View style={{padding:16}}><Text accessibilityRole="alert">{copy.countriesUnavailable}</Text><TouchableOpacity accessibilityRole="button" onPress={onRetry}><Text>{copy.retry}</Text></TouchableOpacity></View>
           ) : (
             <FlatList
+              style={styles.list}
               data={results}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               ListEmptyComponent={<Text style={{padding:16}}>{copy.noResults}</Text>}
               keyExtractor={(l) => l.code}
               renderItem={({ item }) => (
@@ -136,7 +140,7 @@ function CountryModal({
                     item.code === selected && styles.countryRowActive,
                   ]}
                   accessibilityRole="radio" accessibilityState={{ selected: item.code === selected }}
-                  onPress={() => onSelect(item.code)}
+                  onPress={() => select(item.code)}
                   activeOpacity={0.7}
                 >
                   <View style={{ flex: 1 }}>
@@ -154,7 +158,7 @@ function CountryModal({
             />
           )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -186,7 +190,9 @@ const styles = StyleSheet.create({
   sheet: {
     backgroundColor: color.card,
     borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    maxHeight: '65%', minHeight: 260,
+    // Size against the keyboard-reduced container; a fixed minimum pushes
+    // the search/results beneath the IME on smaller Android modal windows.
+    height: '75%', maxHeight: '100%', minHeight: 0, flexShrink: 1,
   },
   sheetHeader: {
     flexDirection: 'row', alignItems: 'center',
@@ -194,7 +200,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderColor: color.line,
   },
   sheetTitle: { fontSize: 17, fontFamily: font.bodyBold, color: color.ink, flex: 1 },
-  closeBtn: { padding: 4 },
+  closeBtn: { minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center' },
+  list: { flex:1,minHeight:0 },
   listContent: { paddingHorizontal: 12, paddingBottom: 24 },
   countryRow: {
     flexDirection: 'row', alignItems: 'center',
