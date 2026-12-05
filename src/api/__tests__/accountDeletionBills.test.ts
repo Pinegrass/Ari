@@ -1,3 +1,4 @@
+import { eraseDeletedAccountSetupDraft } from '../../lib/accountSetupDraft';
 import { markAccountDeleted } from '../../lib/accountStorage';
 import { localStore } from '../../lib/localStore';
 import { eraseDeletedAccountContributions } from '../savingsGoals';
@@ -10,6 +11,7 @@ import { deleteAccount } from '../account';
 import { deleteAccountRequest } from '../client';
 import { currentBillAccount, eraseDeletedAccountBills } from '../../lib/bills';
 import { observeRequestAccount, resetRequestSession } from '../../lib/requestSession';
+jest.mock('../../lib/accountSetupDraft',()=>({eraseDeletedAccountSetupDraft:jest.fn().mockResolvedValue(undefined)}));
 jest.mock('../../lib/accountStorage', () => ({ markAccountDeleted: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../../lib/localStore', () => ({ localStore: { eraseDeletedAccount: jest.fn().mockResolvedValue(undefined) } }));
 jest.mock('../savingsGoals', () => ({ eraseDeletedAccountContributions: jest.fn().mockResolvedValue(undefined) }));
@@ -39,7 +41,7 @@ it('captures owner before server deletion can sign out or switch the account', a
     return { message: 'deleted' } as never;
   });
   expect((await deleteAccount('password')).localDataCleanupComplete).toBe(true);
-  for (const erase of [markAccountDeleted, localStore.eraseDeletedAccount, eraseDeletedAccountContributions, eraseOfflineCacheForAccount, eraseDeletedAccountDismissals, eraseDeletedAccountStreak, eraseDeletedAccountProfile, eraseDeletedAccountWidget]) expect(erase).toHaveBeenCalledWith('owner-a');
+  for (const erase of [markAccountDeleted, localStore.eraseDeletedAccount, eraseDeletedAccountContributions, eraseOfflineCacheForAccount, eraseDeletedAccountDismissals, eraseDeletedAccountStreak, eraseDeletedAccountProfile, eraseDeletedAccountWidget, eraseDeletedAccountSetupDraft]) expect(erase).toHaveBeenCalledWith('owner-a');
   expect(eraseDeletedAccountBills).toHaveBeenCalledWith('owner-a');
 });
 
@@ -80,4 +82,10 @@ it('reports failed widget erasure separately from server success without replay'
  expect(result.localDataCleanupComplete).toBe(false);
  expect(result.localBillCleanupComplete).toBe(true);
  expect(deleteAccountRequest).toHaveBeenCalledTimes(1);
+});
+
+it('reports a failed setup draft erasure without replaying confirmed server deletion',async()=>{
+ jest.mocked(eraseDeletedAccountSetupDraft).mockRejectedValueOnce(new Error('draft storage unavailable'));
+ const result=await deleteAccount('password');expect(result.localDataCleanupComplete).toBe(false);
+ expect(eraseDeletedAccountSetupDraft).toHaveBeenCalledWith('owner-a');expect(deleteAccountRequest).toHaveBeenCalledTimes(1);
 });

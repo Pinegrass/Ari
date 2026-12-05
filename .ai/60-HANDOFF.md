@@ -1,3 +1,9 @@
+# Next actions — 5 December 2026
+
+Read latestWORLDWIDE-CANDIDATE-CHECKPOINT.md first. Publicwebsitepolish86cb LIVE; privacycontactsupport@pinegrass.in. Mainworldwidewebrefresh/durablecreate/confirmeddeletecleanup stillinflight, nofullPR8promotion. Native77056physicallyfixesIMEbutArabicnamelookupfailed; newbundledCLDRnames/setupdraft/nav/privacyfollowupfrozen+focusedchecksPASS. Rootcommitsmobile/all4CI thennewacceptanceAPK; senior_device_qa solephoneowner forArabicsearch+RTLdraft/last-syncednoteverification. No all-buttonsignoff.
+
+Backend newa73all5CIPASS, stageexactfrozenbranchsource+RELEASEpatchaccepted; rootmustverifyhealthrevision/deployment. Production833/schema unchanged;9migrations/freshbackupnotexecuted. FullwebneedsoperationcontractoncompatibleAPI beforepublication. RootIABonly, AppleloginRESTOREDApps/PlayadminRESTORED; no pendingtakeover. ReviewercredentialsalreadySAVED, neverreset.
+
 # Handoff — 4 December 2026 IST
 
 Continue the worldwide free release on autopilot; do not claim publication. Read [the exact checkpoint](tasks/WORLDWIDE-CANDIDATE-CHECKPOINT.md), then inspect Git state in each owning repository. Historical pack preserved in archive/2026-12-04-before-keyboard-followup/.

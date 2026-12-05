@@ -1,4 +1,5 @@
 import registry from '../data/global_locale_data.json';
+import displayNames from '../data/locale_display_names.json';
 
 export const MONEY_CONTRACT = 'currency-v2';
 export interface CurrencyMetadata { code: string; name: string; numericCode: string; minorUnit: number }
@@ -29,11 +30,24 @@ export function currencyMinorUnit(currency: string): number {
   return metadata.minorUnit;
 }
 
+// Supported UI names are bundled from pinned CLDR, independent of Hermes Intl coverage.
+const bundledNames:Record<string,{countries:Record<string,string>;currencies:Record<string,string>}>=displayNames.languages;
+function namesForLanguage(language:string){
+  const tag=language.trim().replace(/_/g,'-').toLowerCase();
+  const key=tag==='pt'||tag==='pt-br'?'pt-BR':['en','hi','es','fr','ar'].find(value=>tag===value||tag.startsWith(`${value}-`));
+  return key&&Object.prototype.hasOwnProperty.call(bundledNames,key)?bundledNames[key]:null;
+}
 export function countryDisplayName(country: string, language: string): string {
-  try { return new Intl.DisplayNames([language], {type:'region'}).of(country) || COUNTRIES[country]?.name || country; }
-  catch { return COUNTRIES[country]?.name || country; }
+  const metadata=getCountryMetadata(country);if(!metadata)return country;
+  const bundled=namesForLanguage(language)?.countries;
+  if(bundled&&Object.prototype.hasOwnProperty.call(bundled,country))return bundled[country];
+  try { return new Intl.DisplayNames([language], {type:'region',fallback:'none'}).of(country) || metadata.name; }
+  catch { return metadata.name; }
 }
 export function currencyDisplayName(currency: string, language: string): string {
-  try { return new Intl.DisplayNames([language], {type:'currency'}).of(currency) || CURRENCIES[currency]?.name || currency; }
-  catch { return CURRENCIES[currency]?.name || currency; }
+  const metadata=getCurrencyMetadata(currency);if(!metadata)return currency;
+  const bundled=namesForLanguage(language)?.currencies;
+  if(bundled&&Object.prototype.hasOwnProperty.call(bundled,currency))return bundled[currency];
+  try { return new Intl.DisplayNames([language], {type:'currency',fallback:'none'}).of(currency) || metadata.name; }
+  catch { return metadata.name; }
 }

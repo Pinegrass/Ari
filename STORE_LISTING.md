@@ -67,7 +67,7 @@ translation review and store review remain release gates. See the current
 release checkpoint for exact source/build evidence; do not publish this draft
 merely because compilation and automated checks passed.
 
-Public help, support, privacy, deletion and legal contact: dev@pinegrass.in.
+Public privacy and account-deletion contact: support@pinegrass.in. Other help and legal contact: dev@pinegrass.in.
 Use this existing verified mailbox; no new email alias or SMTP setup is required.
 Final public/internal artifacts must include this contact followup; previously
 archived acceptance builds do not contain it. No public phone number is supplied.

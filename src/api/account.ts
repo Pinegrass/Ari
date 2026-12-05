@@ -9,6 +9,7 @@ import { eraseDeletedAccountDismissals } from '../lib/nudgeDismissals';
 import { eraseDeletedAccountStreak } from '../lib/streaks';
 import { eraseDeletedAccountProfile } from '../lib/accountProfileCache';
 import { eraseDeletedAccountWidget } from '../lib/widgetData';
+import { eraseDeletedAccountSetupDraft } from '../lib/accountSetupDraft';
 import { pushWidgetUpdate } from '../widgets/updateWidget';
 
 export const deleteAccount = async (confirmation: string | { reauthToken: string }) => {
@@ -29,6 +30,7 @@ export const deleteAccount = async (confirmation: string | { reauthToken: string
       eraseDeletedAccountStreak(owner),
       eraseDeletedAccountProfile(owner),
       eraseDeletedAccountWidget(owner),
+      eraseDeletedAccountSetupDraft(owner),
     ]);
     localDataCleanupComplete = fenced && results.every(item => item.status === 'fulfilled');
     await pushWidgetUpdate().catch(() => {});
