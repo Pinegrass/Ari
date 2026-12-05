@@ -1,0 +1,27 @@
+case_id,status,observed,evidence
+DASH-en-VISIBLE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; info target at least48logical units; Planning accessible,161740683570-private.json;161747062987-private.json;161752571460-private.json
+DASH-en-PRIVATE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; known AU amounts masked,161800261932-private.json;161809628278-private.json;161818506260-private.json
+DASH-hi-VISIBLE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; info target at least48logical units; Planning accessible,161901254412-private.json;161907009749-private.json;161913130398-private.json
+DASH-hi-PRIVATE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; known AU amounts masked,161918187327-private.json;161923154051-private.json;161928924345-private.json
+DASH-es-VISIBLE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; info target at least48logical units; Planning accessible,161958537137-private.json;162004090955-private.json;162009653401-private.json
+DASH-es-PRIVATE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; known AU amounts masked,162016122553-private.json;162021582662-private.json;162027687991-private.json
+DASH-fr-VISIBLE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; info target at least48logical units; Planning accessible,162056971761-private.json;162102252562-private.json;162107830691-private.json
+DASH-fr-PRIVATE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; known AU amounts masked,162113437020-private.json;162118615614-private.json;162123593099-private.json
+DASH-pt-BR-VISIBLE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; info target at least48logical units; Planning accessible,162201465860-private.json;162207075771-private.json;162212795639-private.json
+DASH-pt-BR-PRIVATE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; known AU amounts masked,162217947943-private.json;162223180838-private.json;162228465893-private.json
+DASH-ar-VISIBLE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; info target at least48logical units; Planning accessible,162259377188-private.json;162304356930-private.json;162309778031-private.json
+DASH-ar-PRIVATE,PASS,Default footnote absent; localized amount-free dialog opens; native OK dismisses; known AU amounts masked,162316148519-private.json;162323666845-private.json;162330016300-private.json
+NAV-PLANNING,PASS,Plan to payday opens with blank inputs; app Go back returns Home; no save,162432502085-private.json;162445514126-private.json
+NAV-SYNCREVIEW,PASS,Empty Sync review has app rolebutton Go back; returns Accountant tab without hardwareBack,162510832531-private.json;162527514794-private.json
+NAV-BILLS,PASS,Empty Bills has rolebutton Go back; returns Accountant; no bill created,162542395517-private.json;162606334719-private.json;162613262107-private.json
+SMOKE-BUDGET,PASS,Unset BudgetPlanner loads; app Go back returns Accountant; no budget changed,162619060913-private.json;162631706962-private.json
+SMOKE-GOALS,PASS,Empty SavingsGoals loads; app Go back returns Accountant; no goal created,162641843735-private.json;162653574301-private.json;162702678328-private.json
+SMOKE-NOTES,PASS,Notes loads with filters and AddNote; app Go back returns Accountant; no note created,162717358054-private.json;162728072089-private.json;162737874222-private.json
+DATA-AU-MONTH,PASS,Actual Monthly report selected; retained AUDincome50.25/spending12.34/net37.91/2entries; no load error,au-monthly-retained.json;162758341229-private.json
+STATE-EN-PRIVATEOFF,PASS,Restored English/LTR Home after actual ArabicRTL reload; Hide amounts confirms PrivateOff; warm state only,162403262706-private.json;162407733158-private.json
+STATE-FINAL-COLD,NOT_EXERCISED,Stopped after foreignChrome shell launch; no final cold launch in this artifact,chrome-interruption-attribution.json
+NAV-GROUPDETAIL,NOT_EXERCISED,ExistingUS group followup pending; no account switch/fixture modification attempted,chrome-interruption-attribution.json
+NAV-ADD-SHARED,NOT_EXERCISED,Existinggroup AddSharedExpense Cancel followup pending; no newgroup/settlement attempted,chrome-interruption-attribution.json
+NAV-BANK-FALLBACKS,UNIT_ONLY,Bank routes not mounted for free fixtures; source real-route regression only; no tierflag/deeplink changes,device-qa-navigation-exits.md
+NAV-TAX-FALLBACK,UNIT_ONLY,Tax route hidden from public launcher; source route regression only,device-qa-navigation-exits.md
+NAV-SHARECAPTURE,UNIT_ONLY,Targeted synthetic share intent not exercised; source route regression only,device-qa-navigation-exits.md
