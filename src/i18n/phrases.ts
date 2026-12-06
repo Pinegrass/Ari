@@ -16,6 +16,8 @@ const translatedPhrases: Record<string, Record<string, string>> = {
   'pt-BR': { ...ptBR, ...syncReviewPhrases['pt-BR'], ...goalSafetyPhrases['pt-BR'] }, ar: { ...ar, ...syncReviewPhrases.ar, ...goalSafetyPhrases.ar },
 };
 export const hindiPhrases: Record<string, string> = {
+  "If you used Sign in with Apple for Ari, remove Ari from Sign in with Apple in your Apple Account settings. Your Ari account is already deleted.": "अगर आपने Ari में Apple से साइन इन किया था, तो Apple खाते की सेटिंग्स में “Apple से साइन इन” से Ari को हटाएँ। आपका Ari खाता पहले ही मिटाया जा चुका है।",
+  "Open Apple guide": "Apple की गाइड खोलें",
   "Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.": "आपका सर्वर खाता हटा दिया गया है, लेकिन कुछ स्थानीय वित्तीय डेटा मिटाया नहीं जा सका। कृपया सहायता से संपर्क करें। दूसरे खातों का डेटा सुरक्षित रखा गया है।",
   ...syncReviewPhrases.hi, ...goalSafetyPhrases.hi,
   "Check your email": "अपना ईमेल देखें",

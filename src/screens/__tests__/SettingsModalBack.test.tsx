@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Rendered screen with isolated native/service fixtures. */
 import React from 'react';
-import {Alert,BackHandler,Modal} from 'react-native';
+import {Alert,BackHandler,Modal,Linking} from 'react-native';
 import {act,fireEvent,render,waitFor} from '@testing-library/react-native';
 import SettingsScreen from '../SettingsScreen';
 
 const mockFeedback=jest.fn(),mockDelete=jest.fn(),mockLogout=jest.fn(),mockGetUser=jest.fn();
 let mockLanguage='en';
+let mockRevision=0;
 jest.mock('../../context/AuthContext',()=>({useAuth:()=>({user:{id:'modal-fixture',name:'Fixture',email:'fixture@example.test',country:'US',currency:'USD'},logout:mockLogout,updateProfile:jest.fn()})}));
-jest.mock('../../i18n/LanguageContext',()=>({useLanguage:()=>({language:mockLanguage,phrase:(text:string)=>mockLanguage==='fr'&&text==='Close'?'Fermer':text})}));
+jest.mock('../../i18n/LanguageContext',()=>({useLanguage:()=>({language:mockLanguage,phrase:(text:string)=>text.startsWith('If you used Sign in with Apple')||text==='Open Apple guide'?jest.requireActual('../../i18n/phrases').phrase(mockLanguage,text):mockLanguage==='fr'&&text==='Close'?'Fermer':text})}));
 jest.mock('../../hooks/useHaptics',()=>({useHaptics:()=>({light:jest.fn(),medium:jest.fn(),success:jest.fn(),error:jest.fn()})}));
 jest.mock('../../hooks/useBiometric',()=>({useBiometric:()=>({isAvailable:false,isEnabled:false,toggleBiometric:jest.fn()})}));
 jest.mock('../../hooks/useNotifications',()=>({useNotifications:()=>({isEnabled:false,toggleNotifications:jest.fn(),reminderHour:20,reminderMinute:0,setReminderTime:jest.fn()})}));
@@ -36,7 +37,7 @@ jest.mock('../../api/account',()=>({deleteAccount:(...args:unknown[])=>mockDelet
 jest.mock('../../lib/supabase',()=>({supabase:{auth:{getUser:()=>mockGetUser()}}}));
 jest.mock('../../lib/socialAuth',()=>({signInWithGoogle:jest.fn()}));
 jest.mock('../../lib/appleAuth',()=>({signInWithApple:jest.fn()}));
-jest.mock('../../lib/requestSession',()=>({requestSessionRevision:()=>0}));
+jest.mock('../../lib/requestSession',()=>({requestSessionRevision:()=>mockRevision}));
 jest.mock('../../lib/analytics',()=>({track:jest.fn()}));
 
 function deferred<T>(){let resolve!:(value:T)=>void,reject!:(error:Error)=>void;const promise=new Promise<T>((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};}
@@ -45,7 +46,7 @@ function visibleModal(screen:Screen){const modal=screen.UNSAFE_getAllByType(Moda
 let alert:jest.SpyInstance,backSpy:jest.SpyInstance;
 let mockBackListeners:{handler:()=>boolean|null|undefined;remove:jest.Mock}[]=[];
 beforeEach(()=>{
-  jest.clearAllMocks();mockLanguage='en';mockLogout.mockResolvedValue(undefined);
+  jest.clearAllMocks();mockLanguage='en';mockRevision=0;mockLogout.mockResolvedValue(undefined);
   mockBackListeners=[];
   backSpy=jest.spyOn(BackHandler,'addEventListener').mockImplementation((_event,handler)=>{const remove=jest.fn();mockBackListeners.push({handler:()=>handler({type:'hardwareBackPress',timeStamp:0}),remove});return{remove};});
   mockGetUser.mockResolvedValue({data:{user:{id:'modal-fixture',identities:[{provider:'email'}]}}});
@@ -122,6 +123,58 @@ it('unconfirmed deletion releases the busy guard and Back adds no extra deletion
   await waitFor(()=>expect(screen.getByText('Permanently Delete My Account')).toBeTruthy());
   expect(screen.getByPlaceholderText('Password')).toBeTruthy();fireEvent(visibleModal(screen),'requestClose');
   expect(screen.queryByPlaceholderText('Password')).toBeNull();expect(mockDelete).toHaveBeenCalledTimes(1);expect(mockLogout).not.toHaveBeenCalled();
+  expect(alert.mock.calls.some(call=>String(call[1]).includes('Your Ari account is already deleted.'))).toBe(false);
+});
+
+const appleNotice='If you used Sign in with Apple for Ari, remove Ari from Sign in with Apple in your Apple Account settings. Your Ari account is already deleted.';
+it.each(['en','hi','es','fr','pt-BR','ar'])('confirmed password deletion shows the Apple guide in %s after logout',async language=>{
+  mockLanguage=language;mockDelete.mockResolvedValue({localDataCleanupComplete:true});
+  const open=jest.spyOn(Linking,'openURL').mockResolvedValue(true);
+  try{
+    const screen=render(<SettingsScreen/>);await openDelete(screen);
+    fireEvent.changeText(screen.getByPlaceholderText('Password'),'fictional-password');fireEvent.press(screen.getByText('Permanently Delete My Account'));
+    await waitFor(()=>expect(mockLogout).toHaveBeenCalledTimes(1));
+    const success=alert.mock.calls.find(call=>call[0]==='Account Deleted')!;
+    const translate=jest.requireActual('../../i18n/phrases').phrase;
+    expect(success[1]).toContain(translate(language,appleNotice));
+    if(language!=='en')expect(translate(language,appleNotice)).not.toBe(appleNotice);
+    const guide=success[2]!.find((button:{text?:string})=>button.text===translate(language,'Open Apple guide'))!;
+    expect(open).not.toHaveBeenCalled();guide.onPress!();
+    await waitFor(()=>expect(open).toHaveBeenCalledWith('https://support.apple.com/102571'));
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+  }finally{open.mockRestore();}
+});
+
+it.each(['google','apple'])('confirmed %s deletion also shows generic Apple advice',async provider=>{
+  mockGetUser.mockResolvedValue({data:{user:{id:'modal-fixture',identities:[{provider}]}}});
+  const signIn=provider==='google'?jest.requireMock('../../lib/socialAuth').signInWithGoogle:jest.requireMock('../../lib/appleAuth').signInWithApple;
+  signIn.mockResolvedValue({ok:true,reauthToken:'fictional-proof'});mockDelete.mockResolvedValue({localDataCleanupComplete:true});
+  const screen=render(<SettingsScreen/>);await openDelete(screen);
+  fireEvent.press(screen.getByText(provider==='google'?'Confirm deletion with Google':'Confirm deletion with Apple'));
+  await waitFor(()=>expect(mockLogout).toHaveBeenCalledTimes(1));expect(mockDelete).toHaveBeenCalledWith({reauthToken:'fictional-proof'});
+  expect(alert.mock.calls.find(call=>call[0]==='Account Deleted')?.[1]).toContain(appleNotice);
+});
+
+it('confirmed deletion preserves the local cleanup warning and link failure never retries DELETE',async()=>{
+  mockDelete.mockResolvedValue({localDataCleanupComplete:false});mockLogout.mockRejectedValueOnce(new Error('fixture storage cleanup'));
+  const open=jest.spyOn(Linking,'openURL').mockRejectedValueOnce(new Error('fixture link unavailable'));
+  try{
+    const screen=render(<SettingsScreen/>);await openDelete(screen);fireEvent.changeText(screen.getByPlaceholderText('Password'),'fictional-password');fireEvent.press(screen.getByText('Permanently Delete My Account'));
+    await waitFor(()=>expect(alert.mock.calls.some(call=>call[0]==='Account Deleted')).toBe(true));
+    const success=alert.mock.calls.find(call=>call[0]==='Account Deleted')!;
+    expect(success[1]).toContain('some local financial data could not be cleared');expect(success[1]).toContain('Data belonging to other accounts was preserved.');expect(success[1]).toContain(appleNotice);
+    success[2]!.find((button:{text?:string})=>button.text==='Open Apple guide')!.onPress!();
+    await waitFor(()=>expect(alert).toHaveBeenLastCalledWith('Open Apple guide','https://support.apple.com/102571'));
+    expect(mockDelete).toHaveBeenCalledTimes(1);expect(mockLogout).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls.some(call=>call[0]==='Deletion not confirmed')).toBe(false);
+  }finally{open.mockRestore();}
+});
+
+it('a changed owner while deletion is pending does not show success or log out the next session',async()=>{
+  const pending=deferred<{localDataCleanupComplete:boolean}>();mockDelete.mockReturnValue(pending.promise);
+  const screen=render(<SettingsScreen/>);await openDelete(screen);fireEvent.changeText(screen.getByPlaceholderText('Password'),'fictional-password');fireEvent.press(screen.getByText('Permanently Delete My Account'));
+  mockRevision=1;await act(async()=>pending.resolve({localDataCleanupComplete:true}));
+  expect(mockLogout).not.toHaveBeenCalled();expect(alert.mock.calls.some(call=>call[0]==='Account Deleted')).toBe(false);
 });
 
 it.each([

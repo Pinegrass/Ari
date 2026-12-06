@@ -368,10 +368,20 @@ export default function SettingsScreen() {
       track('account_deleted', { source: 'settings' });
       haptics.medium();
       setDeleteVisible(false);
-      Alert.alert(phrase('Account Deleted'), deletion.localDataCleanupComplete
+      const deletedMessage = deletion.localDataCleanupComplete
         ? phrase('Your account has been permanently deleted. We are sorry to see you go.')
-        : phrase('Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.'));
-      await logout();
+        : phrase('Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.');
+      // Logout invalidates the local session synchronously; storage cleanup is
+      // bounded separately. A cleanup problem cannot undo confirmed deletion.
+      await logout().catch(() => {});
+      Alert.alert(phrase('Account Deleted'), `${deletedMessage}\n\n${phrase('If you used Sign in with Apple for Ari, remove Ari from Sign in with Apple in your Apple Account settings. Your Ari account is already deleted.')}`, [
+        { text: phrase('Done'), style: 'cancel' },
+        { text: phrase('Open Apple guide'), onPress: () => {
+          void Linking.openURL('https://support.apple.com/102571').catch(() => {
+            Alert.alert(phrase('Open Apple guide'), 'https://support.apple.com/102571');
+          });
+        } },
+      ]);
     } catch {
       if (requestSessionRevision() !== revision) return;
       Alert.alert(language === 'hi' ? 'हटाने की पुष्टि नहीं हुई' : 'Deletion not confirmed', language === 'hi' ? 'खाता हटने की पुष्टि नहीं हो सकी। दोबारा कोशिश करने से पहले अपना कनेक्शन और खाते की स्थिति जाँचें।' : 'Account deletion could not be confirmed. Check your connection and account status before trying again.');
