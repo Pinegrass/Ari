@@ -19,6 +19,9 @@ SOURCE='e48d5d8c8c65a1d7fed1f3719b01f949753f62ac'
 ARCHIVE='593b66a0f9f682f7b2ab43fca6b72e7839de500f0ca9bdffa8d445c542e30078'
 JS='cc21bd0af09221b588e99351a3af887b2e888863a89e906a208c5083c79f569c'
 RUNTIME='5797e9cd168e88eea540d454ef8626ba4e3eab0e'
+STATIC_RECEIPT='460b4b3d69f8a7e7541ecc5c37fee67b4e655f8b363b1ab4ff13c0de02d654fd'
+NATIVE_EXECUTABLE='91287336cb0d594a7af30db7b6b26ec3b0c140ba87219e0a5cb4dd9ee36c683a'
+STATIC_BINDING_SHA256='7225d275ee4b7dc2e3171c7b8ac0e6e7aeb7952b00ae0896393552f353b0d125'
 BUDGETS={'owned_inventory':30,'installed_code_container':30,'executable_architecture':30,
          'executable_platform':30,'normal_launch':30,'process_identity':30,'preauth_screenshot':30}
 class Stop(Exception):pass
@@ -93,6 +96,36 @@ def ownership(task):
             and prepared.get('newAriBuild') is False,'reviewed_prepare_receipt_missing')
     return owned
 
+def verify_static_native_binding(executable,spec):
+    # Exact installed bytes inherit the prior independently inspected Mach-O
+    # semantics. This is not a fresh lipo/vtool probe or a new parser.
+    path=HERE/'static-native-binding.json'
+    require(path.is_file() and path.stat().st_size<=4096,'static_native_binding_size_invalid')
+    raw=path.read_bytes()
+    require(hashlib.sha256(raw).hexdigest()==STATIC_BINDING_SHA256,'static_native_binding_hash_mismatch')
+    value=json.loads(raw)
+    require(type(value) is dict and set(value)=={'schema','sourceCommit','archiveSha256',
+            'executableSha256','staticReceiptSha256','nativeSlices'}
+            and type(value['schema']) is int and value['schema']==1,'static_native_binding_schema_invalid')
+    require(value['staticReceiptSha256']==STATIC_RECEIPT
+            and value['sourceCommit']==spec['sourceCommit']==SOURCE
+            and value['archiveSha256']==spec['archiveSha256']==ARCHIVE,
+            'static_native_binding_identity_mismatch')
+    require(value['executableSha256']==spec['executableSha256']==NATIVE_EXECUTABLE
+            and sha(executable)==NATIVE_EXECUTABLE,'static_native_installed_hash_mismatch')
+    expected={
+        'x86_64':'4fb3dd86ad40b57f63fbf07455dab60ac632b31e9fe2f3c8fc925a636f723933',
+        'arm64':'d7c7a1392501a3df40b00cce74a7d1609ca0826e7ae0dd3826fa4ae7424e4178',
+    }
+    slices=value['nativeSlices']
+    require(type(slices) is list and len(slices)==2
+            and all(type(x) is dict and set(x)=={'cpu','platform','sha256'} for x in slices)
+            and {x['cpu'] for x in slices}==set(expected)
+            and all(type(x['platform']) is int and x['platform']==7
+                    and x['sha256']==expected[x['cpu']] for x in slices)
+            and spec['expectedMachineArchitecture']=='x86_64',
+            'static_native_architecture_platform_mismatch')
+
 def png(path):
     require(path.is_file() and 0<path.stat().st_size<=20*1024*1024,'PNG_size_invalid')
     data=path.read_bytes();require(data[:8]==b'\x89PNG\r\n\x1a\n','PNG_signature_invalid')
@@ -118,6 +151,10 @@ def publish(temp_root,spec,status,process='NOT_OBSERVED',markers=None,image=None
             'sourceCommit':SOURCE,'archiveSha256':ARCHIVE,'embeddedJsSha256':JS,'runtimeVersion':RUNTIME,
             'bundleIdentifier':spec['bundleIdentifier'],'version':spec['version'],'build':spec['build'],
             'simulatorRuntime':'18.6','device':'iPhone 16 Pro','OTAEnabled':False,
+            'nativeVerificationMethod':'EXACT_INSTALLED_HASH_BOUND_TO_PRIOR_INDEPENDENT_MACHO_INSPECTION',
+            'staticReceiptSha256':STATIC_RECEIPT,'staticNativeBindingSha256':STATIC_BINDING_SHA256,
+            'verifiedNativeSha256':NATIVE_EXECUTABLE,'expectedArchitecture':'x86_64','expectedMachOPlatform':7,
+            'freshLipoOrVtoolProbePerformed':False,
             'freshOwnedSimulator':True,'captureMethod':'simctl_io_first_run_only','credentialInputs':0,'accountsCreatedByLane':0,
             'authStorageInjected':False,'providerRequestsInitiatedByLane':0,'acceptanceProven':False,
             'processMetadata':process,'exitSignal':'NOT_OBSERVED','crashReportsOrBroadHostLogsRead':False,
@@ -147,8 +184,7 @@ def capture(repo,native,spec):
     import plistlib
     info=plistlib.loads((app/'Info.plist').read_bytes());executable=(app/info['CFBundleExecutable']).resolve()
     require(executable.is_relative_to(app),'executable_path_invalid')
-    require('x86_64' in command('executable_architecture',['xcrun','lipo','-archs',str(executable)]).stdout.decode().split(),'architecture_mismatch')
-    require(re.search(r'platform\s+IOSSIMULATOR',command('executable_platform',['xcrun','vtool','-show-build',str(executable)]).stdout.decode()),'platform_mismatch')
+    verify_static_native_binding(executable,spec)
     try:
         launch=command('normal_launch',['xcrun','simctl','launch',owned['udid'],spec['bundleIdentifier']])
         match=re.fullmatch(r'com\.pinegrass\.ari: ([1-9][0-9]{0,8})',launch.stdout.decode().strip())
