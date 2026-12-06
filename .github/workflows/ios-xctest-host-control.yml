@@ -1,0 +1,40 @@
+name: Credential-free native XCTest host control
+on:
+  push:
+    branches: [codex/ari-ios-xctest-host-control]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ari-credential-free-xctest-host-control
+  cancel-in-progress: false
+jobs:
+  control:
+    if: github.repository == 'Pinegrass/Ari' && github.ref == 'refs/heads/codex/ari-ios-xctest-host-control'
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Create and boot only fresh control simulator
+        timeout-minutes: 9
+        run: python3 scripts/ios-xctest-control/run_control.py prepare
+      - name: Build and run one own-host public-label test
+        timeout-minutes: 18
+        run: python3 scripts/ios-xctest-control/run_control.py run
+      - name: Delete only this control job simulator
+        if: always()
+        timeout-minutes: 2
+        run: python3 scripts/ios-xctest-control/run_control.py cleanup
+      - name: Upload only sanitized control result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ari-xctest-host-control-${{ github.run_id }}
+          path: ${{ runner.temp }}/ari-xctest-control-public/control-result.json
+          if-no-files-found: ignore
+          include-hidden-files: false
+          retention-days: 7
