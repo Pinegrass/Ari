@@ -333,7 +333,7 @@ workflows:
       # The fixed release branch permits one reviewed TestFlight build when
       # Codemagic's manual branch picker is unavailable. No Android tag push.
       branch_patterns:
-        - pattern: 'codex/ari-ios-worldwide-build10'
+        - pattern: 'codex/ari-ios-worldwide-build11'
           include: true
           source: true
       tag_patterns:
