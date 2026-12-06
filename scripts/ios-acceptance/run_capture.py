@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import gzip, hashlib, json, os, plistlib, re, shutil, struct, subprocess, sys, tarfile, time, zipfile
+from urllib.parse import quote
 
 BUILD='2096ff67-8d95-4b55-9a0a-55796e647f21'
 SOURCE='66d32b08253275bf3d11171bd9765bc671fe2ed6'
@@ -32,11 +33,39 @@ def save(path,value):
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(value,indent=2),encoding='utf-8')
 
+def safe_diagnostics(*parts):
+    text='\n'.join(p.decode('utf-8',errors='replace') if isinstance(p,bytes) else str(p or '') for p in parts)
+    text=re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]','',text)
+    for name in ['MAESTRO_EMAIL','MAESTRO_PASSWORD']:
+        value=os.environ.get(name,'')
+        if value:
+            for variant in sorted({value,json.dumps(value)[1:-1],quote(value,safe=''),re.escape(value)},key=len,reverse=True):
+                text=text.replace(variant,'[private fixture '+name+']')
+    text=re.sub(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+','[JWT redacted]',text)
+    text=re.sub(r'(?i)Bearer\s+\S+','Bearer [redacted]',text)
+    text=re.sub(r'(?i)(password|access_token|refresh_token|api_key|auth_token)([\s\"\']*[:=][\s\"\']*)[^\s,;\"\']+',r'\1\2[redacted]',text)
+    text=re.sub(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}','[email redacted]',text)
+    allowed=('error','failed','assert','not found','timeout','timed out','tap on','input text','launch app','hide keyboard','waiting for','xcodebuild')
+    return [line.strip()[:240] for line in text.splitlines() if line.strip() and any(term in line.lower() for term in allowed)][-12:]
+
+class HarnessCommandFailure(RuntimeError):
+    def __init__(self,safe):
+        super().__init__('Command failed; sanitized metadata attached')
+        self.safe=safe
+
 def command(args,timeout=90,env=None):
-    # Never stream tool output: Maestro diagnostics can include input values.
-    # Raw output stays only in this ephemeral worker's process memory.
-    result=subprocess.run([str(a) for a in args],capture_output=True,timeout=timeout,env=env)
-    if result.returncode:raise RuntimeError('Command failed: '+Path(str(args[0])).name)
+    # Only bounded, redacted failure metadata can leave the worker. Never
+    # stream raw output, argv, debug directories or failure screenshots.
+    started=time.monotonic();program=Path(str(args[0])).name
+    try:
+        result=subprocess.run([str(a) for a in args],capture_output=True,timeout=timeout,env=env)
+    except subprocess.TimeoutExpired as exc:
+        raise HarnessCommandFailure({'classification':'timeout','program':program,'timeoutSeconds':timeout,
+            'elapsedSeconds':round(time.monotonic()-started,3),'diagnosticLines':safe_diagnostics(exc.stdout,exc.stderr)}) from None
+    if result.returncode:
+        raise HarnessCommandFailure({'classification':'nonzero-exit','program':program,'exitCode':result.returncode,
+            'timeoutSeconds':timeout,'elapsedSeconds':round(time.monotonic()-started,3),
+            'diagnosticLines':safe_diagnostics(result.stdout,result.stderr)})
     return result.stdout.decode('utf-8',errors='replace')
 
 def sim(*args,timeout=90):return command(['xcrun','simctl',*args],timeout=timeout)
@@ -104,27 +133,54 @@ def capture():
     save(STATE,{'udid':udid,'name':name,'runtime':runtime['identifier'],'device':'iPhone 17 Pro','createdByThisJob':True})
     result={'ok':False,'buildId':BUILD,'nativeSource':SOURCE,'runtime':RUNTIME,'harnessRevision':os.environ.get('GITHUB_SHA'),
         'device':'iPhone 17 Pro','simulatorOsVersion':runtime['version'],'normalExistingEmailLogin':False,
-        'checks':[],'screenshots':[],'providerAiConsentGiven':False,'providerCallsRequestedByHarness':0,
+        'checks':[],'screenshots':[],'diagnosticScreenshots':[],'phases':[],'credentialInputPhaseStarted':False,'providerAiConsentGiven':False,'providerCallsRequestedByHarness':0,
         'newAppBinaryBuilt':False,'appStorageOrTokenInjection':False,'financialWritesRequestedByHarness':False,
         'fullFinancialPreservation':'Root-owned before/after fixture hash receipts are required separately.',
         'privateDebugArtifactsUploaded':False,'failureScreenshotsUploaded':False,'screenshotVisualReview':'PENDING'}
     save(PUBLIC/'acceptance-result.json',result)
     try:
-        sim('boot',udid);sim('bootstatus',udid,'-b',timeout=180)
-        sim('status_bar',udid,'override','--time','9:41','--batteryState','charged','--batteryLevel','100')
-        sim('install',udid,prep['appPath'],timeout=120)
+        def step(label,operation,budget):
+            started=time.monotonic()
+            phase={'name':label,'status':'STARTED','timeoutSeconds':budget,'atUtc':datetime.now(timezone.utc).isoformat()}
+            result['activePhase']=label;result['phases'].append(phase)
+            save(PUBLIC/'acceptance-result.json',result)
+            print(json.dumps({'phase':label,'status':'STARTED','timeoutSeconds':budget}),flush=True)
+            value=operation()
+            phase.update(status='PASS',elapsedSeconds=round(time.monotonic()-started,3))
+            save(PUBLIC/'acceptance-result.json',result)
+            print(json.dumps({'phase':label,'status':'PASS','elapsedSeconds':phase['elapsedSeconds']}),flush=True)
+            return value
+        step('sim.boot',lambda:sim('boot',udid),90)
+        step('sim.bootstatus',lambda:sim('bootstatus',udid,'-b',timeout=180),180)
+        step('sim.statusbar',lambda:sim('status_bar',udid,'override','--time','9:41','--batteryState','charged','--batteryLevel','100'),90)
+        step('sim.install',lambda:sim('install',udid,prep['appPath'],timeout=120),120)
+        step('sim.launch.preauth',lambda:sim('launch',udid,APP_ID),90)
+        # One diagnostic image BEFORE any Maestro flow/input can use a
+        # credential. It is never a store asset or a readiness claim.
+        assert result['credentialInputPhaseStarted'] is False
+        preauth=PUBLIC/'00-preauth-diagnostic.png';assert not preauth.exists()
+        step('sim.screenshot.preauth',lambda:sim('io',udid,'screenshot','--type=png','--mask=black',preauth),90)
+        header=preauth.read_bytes()[:24]
+        dimensions=struct.unpack('>II',header[16:24]) if header[:8]==b'\x89PNG\r\n\x1a\n' else None
+        result['diagnosticScreenshots'].append({'file':preauth.name,'bytes':preauth.stat().st_size,'sha256':sha(preauth),
+            'dimensions':dimensions,'storeAsset':False,'purpose':'Immediate native launch before any credentials; may show startup/onboarding, not proof of interactive readiness',
+            'capturedBeforeAllCredentialInputs':True,'method':'native simctl screenshot; no resize/composite/AI'})
+        save(PUBLIC/'acceptance-result.json',result)
+        assert dimensions==(1206,2622),'Pre-auth diagnostic native dimensions differ'
         deadline=time.monotonic()+17*60
         def flow(name):
             assert time.monotonic()<deadline,'Bounded UI acceptance deadline'
             args=[prep['maestroPath'],'--device',udid,'test','--test-output-dir',str(TASK/'private-maestro'),str(FLOWS/(name+'.yaml'))]
-            command(args,timeout=min(180,max(1,int(deadline-time.monotonic()))),env=env)
+            budget=min(180,max(1,int(deadline-time.monotonic())))
+            if name=='login':result['credentialInputPhaseStarted']=True
+            step('maestro.'+name,lambda:command(args,timeout=budget,env=env),budget)
             result['checks'].append(name)
             if name=='login':result['normalExistingEmailLogin']=True;result['uniqueFixtureEmailVerifiedInNativeSettings']=True
             save(PUBLIC/'acceptance-result.json',result)
             print(json.dumps({'flow':name,'status':'PASS'}),flush=True)
         def screenshot(name):
             path=PUBLIC/(name+'.png');assert not path.exists()
-            sim('io',udid,'screenshot','--type=png','--mask=black',path)
+            step('sim.screenshot.'+name,lambda:sim('io',udid,'screenshot','--type=png','--mask=black',path),90)
             header=path.read_bytes()[:24]
             assert header[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',header[16:24])==(1206,2622),'Required native screenshot dimensions differ; no resizing allowed'
             result['screenshots'].append({'file':path.name,'bytes':path.stat().st_size,'sha256':sha(path),'width':1206,'height':2622,
@@ -140,8 +196,17 @@ def capture():
         print(json.dumps({'acceptance':'PASS','screenshots':len(result['screenshots']),'normalUiLogin':True,'logoutAndReloginPassed':True}),flush=True)
     except Exception as exc:
         # Never capture a failure screen: it may contain a filled credential.
-        result['failure']={'type':type(exc).__name__,'detail':'Acceptance step failed; private tool diagnostics deliberately omitted.'}
+        result['failure']={'type':type(exc).__name__,'activePhase':result.get('activePhase'),
+            'detail':'Only bounded redacted diagnostics; no raw debug directories or failure screenshot.'}
+        if isinstance(exc,HarnessCommandFailure):result['failure']['command']=exc.safe
+        try:
+            observed=json.loads(sim('list','devices','--json',timeout=15))['devices']
+            matched=[d for entries in observed.values() for d in entries if d['udid']==udid]
+            result['failure']['ownedSimulatorState']=matched[0].get('state') if len(matched)==1 else 'not-found'
+        except Exception as probe:
+            result['failure']['stateProbe']='unavailable:'+type(probe).__name__
         save(PUBLIC/'acceptance-result.json',result)
+        print(json.dumps({'captureFailure':result['failure']}),flush=True)
         raise
 
 def cleanup():
