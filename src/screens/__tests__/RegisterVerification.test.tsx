@@ -30,12 +30,13 @@ it('offers provider signup and preserves an explicit existing-email login path',
   await waitFor(() => expect(mockLogin).toHaveBeenCalledWith('legacy@example.test', 'existing-password'));
 });
 it('coalesces rapid provider taps and forwards required country setup to the auth context', async () => {
-  let finish!: (value: { ok: boolean }) => void;
+  const attempt = { generation: 7, logoutFence: 'fixture-signout' };
+  let finish!: (value: { ok: boolean; attempt: typeof attempt }) => void;
   mockGoogle.mockReturnValue(new Promise(resolve => { finish = resolve; }));
   const screen = renderScreen();
   const button = screen.getByLabelText('Continue with Google');
   act(() => { fireEvent.press(button); fireEvent.press(button); });
   expect(mockGoogle).toHaveBeenCalledTimes(1);
-  await act(async () => { finish({ ok: true }); });
-  await waitFor(() => expect(mockRefresh).toHaveBeenCalledWith({ id: 'owner', countrySetupRequired: true }, 'google'));
+  await act(async () => { finish({ ok: true, attempt }); });
+  await waitFor(() => expect(mockRefresh).toHaveBeenCalledWith({ id: 'owner', countrySetupRequired: true }, 'google', attempt));
 });
