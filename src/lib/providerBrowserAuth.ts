@@ -1,14 +1,16 @@
 import * as WebBrowser from 'expo-web-browser';
 import * as Crypto from 'expo-crypto';
-import { browserAuthConfiguration, supabase } from './supabase';
-import { secureStorage } from './secureStorage';
+import { browserAuthConfiguration, supabase, retireSupabaseClient } from './supabase';
+import { beginAuthAttempt, assertAuthAttempt, persistAuthToken, type AuthAttempt } from './authLifecycle';
 
-export type ProviderAuthResult = { ok: boolean; cancelled?: boolean; error?: string; reauthToken?: string };
+export type ProviderAuthResult = { ok: boolean; cancelled?: boolean; error?: string; reauthToken?: string; attempt?: AuthAttempt };
 const REDIRECT = 'ari://auth/callback';
 
 /** Memory-only PKCE verifier binds the callback to this exact provider flow. */
 export async function browserProviderSignIn(provider: 'google' | 'apple', expectedUserId?: string): Promise<ProviderAuthResult> {
   try {
+    const attempt = expectedUserId ? undefined : await beginAuthAttempt();
+    if (attempt) retireSupabaseClient();
     // auth-js falls back to plain PKCE without WebCrypto on React Native.
     // Use installed native Expo cryptography for both entropy and S256.
     const { url, key } = browserAuthConfiguration();
@@ -44,9 +46,11 @@ export async function browserProviderSignIn(provider: 'google' | 'apple', expect
     if (expectedUserId) return verified.user.id === expectedUserId
       ? { ok: true, reauthToken: session.access_token }
       : { ok: false, error: 'Use the same account to confirm deletion.' };
-    const { error: adoptionError } = await supabase.auth.setSession(session);
+    assertAuthAttempt(attempt!);
+    const auth = supabase.auth;
+    const { error: adoptionError } = await auth.setSession(session);
     if (adoptionError) throw new Error('Could not save session');
-    await secureStorage.setItem('ari_token', session.access_token);
-    return { ok: true };
+    await persistAuthToken(attempt!, session.access_token, verified.user.id);
+    return { ok: true, attempt };
   } catch { return { ok: false, error: 'Sign-in failed. Please try again.' }; }
 }

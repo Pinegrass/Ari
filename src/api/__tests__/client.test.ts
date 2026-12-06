@@ -3,6 +3,7 @@ import {setMeasurementEpoch,setMeasurementPrivate} from '../../lib/measurementSe
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest, ApiError, deleteAccountRequest } from '../client';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
+import {secureStorage} from '../../lib/secureStorage';
 
 jest.mock('../../lib/supabase', () => ({
   isSupabaseConfigured: jest.fn(() => false),
@@ -158,10 +159,12 @@ describe('apiRequest', () => {
   });
 
   it('refreshes and retries /auth/me after an expired access token', async () => {
-    (AsyncStorage.getItem as jest.Mock).mockResolvedValue('old-token');
+    const refreshed=`header.${btoa(JSON.stringify({sub:'u1'}))}.signature`;
+    const strict=jest.spyOn(secureStorage,'getItemStrict').mockResolvedValue(refreshed);
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValue(`header.${btoa(JSON.stringify({sub:'u1'}))}.old`);
     (isSupabaseConfigured as jest.Mock).mockReturnValue(true);
     (supabase.auth.refreshSession as jest.Mock).mockResolvedValue({
-      data: { session: { access_token: 'new-token' } },
+      data: { session: { access_token: refreshed,user:{id:'u1'} } },
       error: null,
     });
     mockFetch
@@ -184,10 +187,11 @@ describe('apiRequest', () => {
       expect.stringContaining('/auth/me'),
       expect.objectContaining({
         headers: expect.objectContaining({
-          Authorization: 'Bearer new-token',
+          Authorization: `Bearer ${refreshed}`,
         }),
       })
     );
+    strict.mockRestore();
   });
 });
 
@@ -210,7 +214,7 @@ describe('confirmed-action measurement consent',()=>{
 });
 
 describe('account-bound request replay', () => {
-  beforeEach(()=>{jest.clearAllMocks();resetRequestSession();observeRequestAccount('a');(isSupabaseConfigured as jest.Mock).mockReturnValue(true);(AsyncStorage.getItem as jest.Mock).mockResolvedValue('token-a');});
+  beforeEach(()=>{jest.clearAllMocks();resetRequestSession();observeRequestAccount('a');(isSupabaseConfigured as jest.Mock).mockReturnValue(true);(AsyncStorage.getItem as jest.Mock).mockResolvedValue(`header.${btoa(JSON.stringify({sub:'a'}))}.signature`);});
   it.each(['PUT','DELETE'])('does not replay %s after account switch during a lost response',async(method)=>{
     let reject!: (error:unknown)=>void;
     mockFetch.mockReturnValueOnce(new Promise((_,r)=>{reject=r;}));

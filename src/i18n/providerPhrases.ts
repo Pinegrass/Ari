@@ -1,5 +1,8 @@
 export const providerPhrases: Record<string, Record<string, string>> = {
   "hi": {
+    "Sign-out could not be saved. Tap Try again before closing Ari.": "साइन आउट सुरक्षित नहीं हो पाया। Ari बंद करने से पहले ‘फिर से कोशिश करें’ दबाएँ।",
+    "Sign-in changed. Please try again.": "साइन-इन बदल गया। फिर से कोशिश करें।",
+    "Google is finishing an earlier sign-in or sign-out. Try again, or use another sign-in method.": "Google पिछला साइन-इन या साइन-आउट पूरा कर रहा है। फिर से कोशिश करें या साइन-इन का दूसरा तरीका चुनें।",
     "Continue with Ari": "Ari के साथ जारी रखें",
     "Create your Ari account": "अपना Ari खाता बनाएँ",
     "Use Google or Apple to create an account or sign in.": "खाता बनाने या साइन इन करने के लिए Google या Apple इस्तेमाल करें।",
@@ -21,6 +24,9 @@ export const providerPhrases: Record<string, Record<string, string>> = {
     "Back to Ari": "Ari पर वापस जाएँ"
   },
   "es": {
+    "Sign-out could not be saved. Tap Try again before closing Ari.": "No se pudo guardar el cierre de sesión. Pulsa «Intentar de nuevo» antes de cerrar Ari.",
+    "Sign-in changed. Please try again.": "El inicio de sesión cambió. Inténtalo de nuevo.",
+    "Google is finishing an earlier sign-in or sign-out. Try again, or use another sign-in method.": "Google está terminando un inicio o cierre de sesión anterior. Inténtalo de nuevo o usa otro método de acceso.",
     "Continue with Ari": "Continúa con Ari",
     "Create your Ari account": "Crea tu cuenta de Ari",
     "Use Google or Apple to create an account or sign in.": "Usa Google o Apple para crear una cuenta o iniciar sesión.",
@@ -42,6 +48,9 @@ export const providerPhrases: Record<string, Record<string, string>> = {
     "Back to Ari": "Volver a Ari"
   },
   "fr": {
+    "Sign-out could not be saved. Tap Try again before closing Ari.": "La déconnexion n’a pas pu être enregistrée. Appuyez sur « Réessayer » avant de fermer Ari.",
+    "Sign-in changed. Please try again.": "La connexion a changé. Veuillez réessayer.",
+    "Google is finishing an earlier sign-in or sign-out. Try again, or use another sign-in method.": "Google termine une connexion ou déconnexion précédente. Réessayez ou utilisez un autre mode de connexion.",
     "Continue with Ari": "Continuer avec Ari",
     "Create your Ari account": "Créez votre compte Ari",
     "Use Google or Apple to create an account or sign in.": "Utilisez Google ou Apple pour créer un compte ou vous connecter.",
@@ -63,6 +72,9 @@ export const providerPhrases: Record<string, Record<string, string>> = {
     "Back to Ari": "Retour à Ari"
   },
   "pt-BR": {
+    "Sign-out could not be saved. Tap Try again before closing Ari.": "Não foi possível salvar a saída da conta. Toque em «Tentar novamente» antes de fechar o Ari.",
+    "Sign-in changed. Please try again.": "O acesso mudou. Tente novamente.",
+    "Google is finishing an earlier sign-in or sign-out. Try again, or use another sign-in method.": "O Google está concluindo um acesso ou uma saída anterior. Tente novamente ou use outro método de acesso.",
     "Continue with Ari": "Continue com a Ari",
     "Create your Ari account": "Crie sua conta da Ari",
     "Use Google or Apple to create an account or sign in.": "Use o Google ou a Apple para criar uma conta ou entrar.",
@@ -84,6 +96,9 @@ export const providerPhrases: Record<string, Record<string, string>> = {
     "Back to Ari": "Voltar para a Ari"
   },
   "ar": {
+    "Sign-out could not be saved. Tap Try again before closing Ari.": "تعذّر حفظ تسجيل الخروج. اضغط على «المحاولة مجددًا» قبل إغلاق Ari.",
+    "Sign-in changed. Please try again.": "تغيّرت عملية تسجيل الدخول. يُرجى المحاولة مجددًا.",
+    "Google is finishing an earlier sign-in or sign-out. Try again, or use another sign-in method.": "يُكمل Google عملية تسجيل دخول أو خروج سابقة. حاول مجددًا أو استخدم طريقة أخرى لتسجيل الدخول.",
     "Continue with Ari": "المتابعة مع Ari",
     "Create your Ari account": "إنشاء حساب Ari",
     "Use Google or Apple to create an account or sign in.": "استخدم Google أو Apple لإنشاء حساب أو تسجيل الدخول.",

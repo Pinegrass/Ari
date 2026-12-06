@@ -2,8 +2,8 @@ import * as Crypto from 'expo-crypto';
 import { browserProviderSignIn } from './providerBrowserAuth';
 import { Platform } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { isSupabaseConfigured, supabase, createTransientAuthClient } from './supabase';
-import { secureStorage } from './secureStorage';
+import { isSupabaseConfigured, supabase, createTransientAuthClient, retireSupabaseClient } from './supabase';
+import { beginAuthAttempt, assertAuthAttempt, persistAuthToken, AUTH_RECOVERY_MESSAGES, type AuthAttempt } from './authLifecycle';
 import { addBreadcrumb, captureError, Sentry } from '../config/sentry';
 import { trackAuthAttempt, trackAuthResult, type AuthStage } from './authTelemetry';
 
@@ -12,6 +12,7 @@ export interface AppleAuthResult {
   error?: string;
   cancelled?: boolean;
   reauthToken?: string;
+  attempt?: AuthAttempt;
 }
 
 function appleErrorCode(error: unknown): string | undefined {
@@ -52,6 +53,9 @@ export async function isAppleSignInAvailable(): Promise<boolean> {
 
 export async function signInWithApple(expectedUserId?: string): Promise<AppleAuthResult> {
   if (Platform.OS !== 'ios') return browserProviderSignIn('apple', expectedUserId);
+  let attempt: AuthAttempt | undefined;
+  try { attempt = expectedUserId ? undefined : await beginAuthAttempt(); if (attempt) retireSupabaseClient(); }
+  catch { return {ok:false,error:AUTH_RECOVERY_MESSAGES.logout_storage}; }
   trackAuthAttempt({ provider: 'apple', flow: 'native', stage: 'configuration' });
   if (!isSupabaseConfigured()) {
     appleResult('configuration', 'failed', 'not_configured');
@@ -98,9 +102,12 @@ export async function signInWithApple(expectedUserId?: string): Promise<AppleAut
   appleResult('provider_callback', 'success');
 
   trackAuthAttempt({ provider: 'apple', flow: 'native', stage: 'supabase_exchange' });
-  let session: { access_token: string };
+  let session: { access_token: string; user: { id: string } };
+  let adoptedAuth: typeof supabase.auth;
   try {
+    if (attempt) assertAuthAttempt(attempt);
     const authClient = expectedUserId ? createTransientAuthClient() : supabase;
+    adoptedAuth = authClient.auth;
     const { data, error } = await authClient.auth.signInWithIdToken({
       provider: 'apple',
       token: credential.identityToken,
@@ -130,7 +137,7 @@ export async function signInWithApple(expectedUserId?: string): Promise<AppleAut
   const parts = nameParts(credential.fullName);
   if (parts.length > 0) {
     try {
-      await supabase.auth.updateUser({
+      await adoptedAuth!.updateUser({
         data: {
           full_name: parts.join(' '),
           given_name: credential.fullName?.givenName,
@@ -148,10 +155,10 @@ export async function signInWithApple(expectedUserId?: string): Promise<AppleAut
 
   trackAuthAttempt({ provider: 'apple', flow: 'native', stage: 'session_persisted' });
   try {
-    await secureStorage.setItem('ari_token', session.access_token);
+    await persistAuthToken(attempt!, session.access_token, session.user.id);
     appleResult('session_persisted', 'success');
     addBreadcrumb('auth', 'apple: session adopted');
-    return { ok: true };
+    return { ok: true, attempt };
   } catch (error) {
     appleResult('session_persisted', 'failed', 'session_persist_failed');
     captureError(error instanceof Error ? error : new Error('apple_session_persist_failed'), {

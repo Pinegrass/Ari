@@ -1,9 +1,11 @@
+import {loadLogoutFence, authGeneration, persistAuthToken} from '../lib/authLifecycle';
 import { requestSessionRevision } from '../lib/requestSession';
 import { measurementEpoch } from '../lib/measurementSession';
 import { secureStorage } from '../lib/secureStorage';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { addBreadcrumb } from '../config/sentry';
 import {MONEY_CONTRACT} from '../utils/globalLocales';
+import {localTokenOwner} from '../lib/sessionIdentity';
 
 const BASE_URL =
   process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:5000/api';
@@ -23,8 +25,8 @@ export class ApiError extends Error {
   }
 }
 
-const getToken = (): Promise<string | null> =>
-  secureStorage.getItem('ari_token');
+const getToken = async (): Promise<string | null> =>
+  await loadLogoutFence() ? null : secureStorage.getItem('ari_token');
 
 // Single in-flight refresh, shared by every concurrent 401. Without this,
 // 12 parallel screen-mount fetches all 401 at once trigger 12 refreshes,
@@ -40,7 +42,8 @@ function shouldRefreshAfter401(path: string): boolean {
   return path !== '/auth/login' && path !== '/auth/register';
 }
 
-async function _refreshAccessToken(revision: number): Promise<string | null> {
+async function _refreshAccessToken(revision: number, expectedOwner: string | null): Promise<string | null> {
+  if (!expectedOwner) return null;
   if (!isSupabaseConfigured()) return null;
   if (revision !== requestSessionRevision()) return null;
   if (_refreshInFlight && refreshRevision === revision) return _refreshInFlight;
@@ -49,12 +52,14 @@ async function _refreshAccessToken(revision: number): Promise<string | null> {
   _refreshInFlight = (async () => {
     try {
       addBreadcrumb('auth', 'apiRequest: refreshing session after 401');
+      const generation = authGeneration();
       const { data, error } = await supabase.auth.refreshSession();
-      if (error || !data.session || revision !== requestSessionRevision()) return null;
+      if (error || !data.session || revision !== requestSessionRevision()
+          || data.session.user?.id !== expectedOwner || localTokenOwner(data.session.access_token) !== expectedOwner) return null;
       // AuthContext's onAuthStateChange hook also mirrors this, but we also
       // write it here so the immediate retry below sees the new token even
       // if the listener hasn't fired yet.
-      await secureStorage.setItem('ari_token', data.session.access_token);
+      await persistAuthToken({generation}, data.session.access_token, expectedOwner, {establishAccount:false});
       return data.session.access_token;
     } catch {
       return null;
@@ -112,7 +117,7 @@ export async function apiRequest<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const revision = requestSessionRevision();
-  const token = await getToken();
+  const token = path === '/auth/login' || path === '/auth/register' ? null : await getToken();
   const assertSession = () => {
     if (revision !== requestSessionRevision()) throw new ApiError(409, 'Session changed; retry from the current account.');
   };
@@ -142,7 +147,7 @@ export async function apiRequest<T>(
   // doesn't trigger a refresh storm against expired credentials.
   if (first.status === 401 && shouldRefreshAfter401(path)) {
     assertSession();
-    const newToken = await _refreshAccessToken(revision);
+    const newToken = await _refreshAccessToken(revision, localTokenOwner(token));
     assertSession();
     if (newToken) {
       const second = await _doRequest<T>(path, options, newToken);

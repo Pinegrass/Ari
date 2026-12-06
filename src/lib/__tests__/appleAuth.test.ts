@@ -13,6 +13,7 @@ jest.mock('expo-apple-authentication', () => ({
   AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
 }));
 jest.mock('../supabase', () => ({
+  retireSupabaseClient: jest.fn(),
   isSupabaseConfigured: jest.fn(() => true),
   createTransientAuthClient: jest.fn(),
   supabase: {
@@ -23,7 +24,7 @@ jest.mock('../supabase', () => ({
   },
 }));
 jest.mock('../secureStorage', () => ({
-  secureStorage: { setItem: jest.fn() },
+  secureStorage: { setItem: jest.fn(), getItemStrict: jest.fn(async () => `header.${btoa(JSON.stringify({sub:'owner'}))}.signature`) },
 }));
 jest.mock('../../config/sentry', () => ({
   addBreadcrumb: jest.fn(),
@@ -45,14 +46,14 @@ describe('Apple authentication telemetry', () => {
       fullName: null,
     });
     (supabase.auth.signInWithIdToken as jest.Mock).mockResolvedValue({
-      data: { session: { access_token: 'access-token' } },
+      data: { session: { access_token: `header.${btoa(JSON.stringify({sub:'owner'}))}.signature`, user: {id:'owner'} } },
       error: null,
     });
     (secureStorage.setItem as jest.Mock).mockResolvedValue(undefined);
   });
 
   it('records every successful provider stage', async () => {
-    await expect(signInWithApple()).resolves.toEqual({ ok: true });
+    await expect(signInWithApple()).resolves.toMatchObject({ ok: true, attempt: {generation:expect.any(Number)} });
 
     expect(trackAuthAttempt).toHaveBeenCalledWith(expect.objectContaining({
       provider: 'apple',

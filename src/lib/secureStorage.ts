@@ -126,6 +126,23 @@ async function migrateOnce(key: string): Promise<string | null> {
 }
 
 export const secureStorage = {
+  /** Confirm a newly written credential without treating driver errors as absence. */
+  async getItemStrict(key: string): Promise<string | null> {
+    const manifest = await SecureStore.getItemAsync(key + CHUNK_META_SUFFIX);
+    if (manifest === null) return SecureStore.getItemAsync(key);
+    const count = Number(manifest);
+    if (!Number.isInteger(count) || count < 1) throw new Error('Credential manifest is invalid');
+    const chunks = await Promise.all(Array.from({length:count}, (_, i) => SecureStore.getItemAsync(`${key}${CHUNK_KEY_SUFFIX}${i}`)));
+    if (chunks.some(value => value === null)) throw new Error('Credential write is incomplete');
+    return chunks.join('');
+  },
+  /** Logout must distinguish absence from a locked or failing storage driver. */
+  async assertItemAbsent(key: string): Promise<void> {
+    const [value, manifest, legacy] = await Promise.all([
+      SecureStore.getItemAsync(key), SecureStore.getItemAsync(key + CHUNK_META_SUFFIX), AsyncStorage.getItem(key),
+    ]);
+    if (value !== null || manifest !== null || legacy !== null) throw new Error('Credential removal was not confirmed');
+  },
   async getItem(key: string): Promise<string | null> {
     try {
       const v = await readSecureValue(key);

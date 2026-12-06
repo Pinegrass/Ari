@@ -30,8 +30,8 @@ import {
 } from '@react-native-google-signin/google-signin';
 import { Platform } from 'react-native';
 import { browserProviderSignIn } from './providerBrowserAuth';
-import { isSupabaseConfigured, supabase, createTransientAuthClient } from './supabase';
-import { secureStorage } from './secureStorage';
+import { isSupabaseConfigured, supabase, createTransientAuthClient, retireSupabaseClient } from './supabase';
+import { beginAuthAttempt, assertAuthAttempt, persistAuthToken, runGoogleOperation, queueGoogleCleanup, authRecoveryMessage, type AuthAttempt } from './authLifecycle';
 import { addBreadcrumb, captureError, Sentry } from '../config/sentry';
 import {
   sanitizeAuthErrorCode,
@@ -114,10 +114,19 @@ export interface GoogleAuthResult {
   error?: string;
   cancelled?: boolean;
   reauthToken?: string;
+  attempt?: AuthAttempt;
 }
 
 
 export async function signInWithGoogle(expectedUserId?: string): Promise<GoogleAuthResult> {
+  if (Platform.OS === 'ios') return browserProviderSignIn('google', expectedUserId);
+  try {
+    const attempt = expectedUserId ? undefined : await beginAuthAttempt();
+    if (attempt) retireSupabaseClient();
+    return await runGoogleOperation(() => nativeGoogleSignIn(expectedUserId, attempt));
+  } catch (error) { return {ok:false,error:authRecoveryMessage(error) ?? 'Google sign-in failed. Please try again.'}; }
+}
+async function nativeGoogleSignIn(expectedUserId?: string, attempt?: AuthAttempt): Promise<GoogleAuthResult> {
   if (Platform.OS === 'ios') return browserProviderSignIn('google', expectedUserId);
 
   trackAuthAttempt({ provider: 'google', flow: 'native', stage: 'configuration' });
@@ -211,6 +220,7 @@ export async function signInWithGoogle(expectedUserId?: string): Promise<GoogleA
   try {
     trackAuthAttempt({ provider: 'google', flow: 'native', stage: 'supabase_exchange' });
     addBreadcrumb('auth', 'google: exchanging id_token with Supabase');
+    if (attempt) assertAuthAttempt(attempt);
     const authClient = expectedUserId ? createTransientAuthClient() : supabase;
     const { data, error } = await authClient.auth.signInWithIdToken({
       provider: 'google',
@@ -229,7 +239,7 @@ export async function signInWithGoogle(expectedUserId?: string): Promise<GoogleA
       ? { ok: true, reauthToken: data.session.access_token }
       : { ok: false, error: 'Use the same account to confirm deletion.' };
     try {
-      await secureStorage.setItem('ari_token', data.session.access_token);
+      await persistAuthToken(attempt!, data.session.access_token, data.session.user.id);
     } catch {
       authResult('session_persisted', 'failed', 'session_persist_failed');
       const persistError = new Error('Session storage failed.');
@@ -238,7 +248,7 @@ export async function signInWithGoogle(expectedUserId?: string): Promise<GoogleA
     }
     authResult('session_persisted', 'success');
     addBreadcrumb('auth', 'google: session adopted');
-    return { ok: true };
+    return { ok: true, attempt };
   } catch (e) {
     captureError(e instanceof Error ? e : new Error('supabase_exchange_threw'), {
       where: 'socialAuth.signInWithIdToken',
@@ -270,11 +280,7 @@ export function useGoogleSignIn(): {
 /** Sign out of Google locally so the next signIn re-prompts the picker. */
 export async function signOutGoogle(): Promise<void> {
   if (!_configured) return;
-  try {
-    await GoogleSignin.signOut();
-  } catch {
-    /* noop */
-  }
+  await queueGoogleCleanup(async () => { await GoogleSignin.signOut(); });
 }
 
 
