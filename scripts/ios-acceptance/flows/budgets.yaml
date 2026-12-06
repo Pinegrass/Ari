@@ -1,0 +1,19 @@
+appId: com.pinegrass.ari
+name: Read fictional category budgets
+---
+- tapOn: "Accountant"
+- extendedWaitUntil:
+    visible: "Ari Accountant"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: "Budget Planner"
+    direction: DOWN
+- tapOn: "Budget Planner"
+- extendedWaitUntil:
+    visible: "Monthly targets & tracking"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*Food.*"
+    timeout: 30000
+- assertVisible: "Create Budget"

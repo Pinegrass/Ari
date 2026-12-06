@@ -1,0 +1,25 @@
+appId: com.pinegrass.ari
+name: Logout and signed-out cold restart
+---
+- tapOn: "Go back"
+- tapOn: "More"
+- scrollUntilVisible:
+    element:
+      text: "Sign Out"
+    direction: DOWN
+- tapOn: "Sign Out"
+- assertVisible: 'Are you sure you want to sign out\?'
+- tapOn:
+    text: "Sign Out"
+    below:
+      text: 'Are you sure you want to sign out\?'
+    enabled: true
+- extendedWaitUntil:
+    visible: "I already have an account"
+    timeout: 30000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "I already have an account"
+    timeout: 30000
+- assertNotVisible: "Recent entries"

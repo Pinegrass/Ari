@@ -1,0 +1,38 @@
+appId: com.pinegrass.ari
+name: Normal isolated existing-email login
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    text: "Skip"
+    optional: true
+- tapOn:
+    text: "I already have an account"
+    optional: true
+- extendedWaitUntil:
+    visible: "Continue with Ari"
+    timeout: 30000
+- tapOn: 'Existing email account\? Sign in'
+- tapOn: "you@example.com"
+- inputText: ${MAESTRO_EMAIL}
+- hideKeyboard
+- tapOn: "Your password"
+- inputText: ${MAESTRO_PASSWORD}
+- hideKeyboard
+- tapOn: "Sign In"
+- tapOn:
+    text: "Don.t Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "Recent entries"
+    timeout: 60000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: ${MAESTRO_EMAIL_REGEX}
+    timeout: 20000
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Recent entries"
+    timeout: 30000
+- assertVisible:
+    id: "txn-row-0"
