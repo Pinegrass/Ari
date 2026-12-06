@@ -10,7 +10,9 @@
         "gradleCommand": ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a"
       },
       "env": {
-        "ARI_ACCEPTANCE_DEVICE": "true"
+        "ARI_ACCEPTANCE_DEVICE": "true",
+        "ARI_ACCEPTANCE_FIREBASE": "true",
+        "ARI_ACCEPTANCE_GOOGLE_SERVICES_JSON": "./google-services.acceptance.json"
       }
     },
     "release-acceptance": {

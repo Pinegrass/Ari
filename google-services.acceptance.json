@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "884760562268",
+    "project_id": "ari-app-db12a",
+    "storage_bucket": "ari-app-db12a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:884760562268:android:8f2699863e3b1dc4dcb499",
+        "android_client_info": {
+          "package_name": "com.pinegrass.ari.acceptance"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBdkQ72gsmEkjC8S8N88n8dRx-L27KeqwU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
