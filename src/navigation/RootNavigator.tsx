@@ -7,9 +7,11 @@ import { useBiometric } from '../hooks/useBiometric';
 import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
 import OnboardingScreen from '../screens/OnboardingScreen';
+import AccountSetupScreen, { AccountServiceCheck } from '../screens/AccountSetupScreen';
 import Icon from '../components/ui/Icon';
 import { color, font } from '../theme/tokens';
 import type { RootStackParamList } from './navigationTypes';
+import {isMoneyProfileReady} from '../utils/moneyProfile';
 
 const Stack = createStackNavigator<RootStackParamList>();
 const ONBOARDING_KEY = 'ari_onboarding_done';
@@ -94,8 +96,12 @@ export default function RootNavigator() {
     return <BiometricLockScreen onRetry={authenticate} />;
   }
 
+  if (user && typeof user.countrySetupRequired !== 'boolean') return <AccountServiceCheck />;
+  if (user?.countrySetupRequired) return <AccountSetupScreen key={user.id} />;
+  if (user && !isMoneyProfileReady(user)) return <AccountServiceCheck />;
+
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false, animationEnabled: false }}>
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
       {user ? (
         <Stack.Screen navigationKey={user.id} name="Main" component={MainNavigator} />
       ) : (

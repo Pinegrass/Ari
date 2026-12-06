@@ -1,4 +1,9 @@
-/** Language is independent of country/currency. New languages extend this registry. */
+import type { Language } from './languages';
+import { phrase } from './phrases';
+
+export type { Language } from './languages';
+
+/** Language is independent of country and currency. */
 export const en = {
   dailyNudgeSchedule: 'Up to three useful nudges at 9 AM, 2 PM and 7 PM in your timezone. Quiet hours and your weekly limit apply.',
   homeTomoNoticed: 'Tomo noticed', homeDismissNudge: 'Hide this Tomo nudge for 24 hours', homeNotNow: 'Not now',
@@ -10,6 +15,8 @@ export const en = {
   homeHideAmounts: 'Hide amounts',
   homeSpentToday: 'Spent today',
   homeSpentMonth: 'Spent this month',
+  homeMonthTotalAbout: 'About this monthly total',
+  homeMonthTotalHelp: 'This total shows the latest entries saved to your account. Changes waiting to update may not appear yet.',
   homeRecent: 'Recent entries',
   homeViewAll: 'View all',
   homeAllTransactions: 'View all transactions',
@@ -19,7 +26,7 @@ export const en = {
   homeReviewHelp: 'Explore your spending and recorded cash flow.',
   homeLoading: 'Loading amounts…',
   homeRecordedNet: 'Recorded net',
-  planningAmountInvalid: 'Enter an amount from 0 to 999,999,999.99, with up to two decimal places.', planningPaydayInvalid: 'Choose a payday after today and within 90 days.', planningDueInvalid: 'Choose a due date from today through payday.', planningConfirmRequired: 'Confirm that your cash and obligations are complete.', selectDate: 'Choose date', planningRequestError: 'Could not complete the request. Your draft is kept. Try again when connected.',
+  planningAmountInvalid: 'Enter a valid amount using this currency’s decimal places.', planningPaydayInvalid: 'Choose a payday after today and within 90 days.', planningDueInvalid: 'Choose a due date from today through payday.', planningConfirmRequired: 'Confirm that your cash and obligations are complete.', selectDate: 'Choose date', planningRequestError: 'Could not complete the request. Your draft is kept. Try again when connected.',
   more: 'More',
   planning: 'Plan to payday', planningHelp: 'Estimate from cash and obligations you confirm. Expected income is excluded. This is not a bank balance or a guarantee.',
   cashNow: 'Available cash now', protectedReserve: 'Money to keep aside', nextPayday: 'Next payday', obligationAmount: 'Amount due', obligationDate: 'Due date',
@@ -36,6 +43,19 @@ export const en = {
   language: 'Language', english: 'English', hindi: 'हिन्दी',
   home: 'Home', accountant: 'Accountant', tomo: 'Tomo', settings: 'Settings',
   reports: 'Money reports', reportSubtitle: 'Review what happened. Decide what comes next.',
+  habitsTitle: 'Your next money habit',
+  habitsIntro: 'A few small steps based on this period’s recorded activity.',
+  recordedDays: 'Entries: {count} · Days with activity: {days}',
+  habitStart: 'Record a recent expense or income to start your personal review.',
+  habitIncome: 'You recorded spending but no income. Add any income you received to make this review more complete.',
+  habitCategory: '{category} makes up {share}% of recorded spending. Review these entries and choose a budget that works for you.',
+  habitChanges: 'Recorded spending is up {change}% against the comparable previous period. Check which entries changed before adjusting your plan.',
+  habitReview: 'Review your entries and choose one small change to try next.',
+  habitWeeklyReturn: 'Come back next week to compare what you recorded and review your chosen habit.',
+  habitMonthlyReturn: 'Come back next month to compare your recorded income, spending and habits.',
+  setBudget: 'Choose a budget', addIncome: 'Add income',
+  reportEnglishDetail: 'Some detailed report explanations are currently available in English.',
+  reportRefreshFailed: 'Could not refresh. Showing the last loaded report.',
   daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly',
   loading: 'Building your report…', unavailable: 'Report unavailable', retry: 'Try again',
   back: 'Go back', net: 'Recorded net cash flow', income: 'Income', spending: 'Spending',
@@ -75,6 +95,8 @@ export const hi: Record<MessageKey, string> = {
   homeHideAmounts: 'रकम छिपाएँ',
   homeSpentToday: 'आज का खर्च',
   homeSpentMonth: 'इस महीने का खर्च',
+  homeMonthTotalAbout: 'इस महीने की कुल रकम के बारे में',
+  homeMonthTotalHelp: 'इस कुल रकम में आपके खाते में सेव की गई ताज़ा एंट्री शामिल हैं। अपडेट होने का इंतज़ार कर रहे बदलाव अभी इसमें नहीं दिख सकते।',
   homeRecent: 'हाल की एंट्री',
   homeViewAll: 'सभी देखें',
   homeAllTransactions: 'सभी लेन-देन देखें',
@@ -84,7 +106,7 @@ export const hi: Record<MessageKey, string> = {
   homeReviewHelp: 'अपने खर्च और दर्ज आमदनी-खर्च का हिसाब देखें।',
   homeLoading: 'रकम लोड हो रही है…',
   homeRecordedNet: 'दर्ज शुद्ध रकम',
-  planningAmountInvalid: '0 से 999,999,999.99 तक रकम भरें, अधिकतम दो दशमलव अंकों के साथ।', planningPaydayInvalid: 'आज के बाद और 90 दिनों के भीतर वेतन की तारीख चुनें।', planningDueInvalid: 'आज से वेतन की तारीख तक की देय तारीख चुनें।', planningConfirmRequired: 'पुष्टि करें कि नकद और सभी देनदारियाँ शामिल हैं।', selectDate: 'तारीख चुनें', planningRequestError: 'अनुरोध पूरा नहीं हुआ। आपकी जानकारी सुरक्षित है। कनेक्शन मिलने पर फिर कोशिश करें।',
+  planningAmountInvalid: 'इस मुद्रा के दशमलव अंकों के अनुसार मान्य रकम भरें।', planningPaydayInvalid: 'आज के बाद और 90 दिनों के भीतर वेतन की तारीख चुनें।', planningDueInvalid: 'आज से वेतन की तारीख तक की देय तारीख चुनें।', planningConfirmRequired: 'पुष्टि करें कि नकद और सभी देनदारियाँ शामिल हैं।', selectDate: 'तारीख चुनें', planningRequestError: 'अनुरोध पूरा नहीं हुआ। आपकी जानकारी सुरक्षित है। कनेक्शन मिलने पर फिर कोशिश करें।',
   more: 'और',
   planning: 'अगली आमदनी तक की योजना', planningHelp: 'आपके बताए नकद और देनदारियों से बना अनुमान। आने वाली आमदनी इसमें नहीं जुड़ती। यह बैंक बैलेंस या गारंटी नहीं है।',
   cashNow: 'अभी उपलब्ध नकद', protectedReserve: 'अलग रखी जाने वाली रकम', nextPayday: 'अगली आमदनी की तारीख (YYYY-MM-DD)', obligationAmount: 'देय रकम', obligationDate: 'भुगतान की तारीख (YYYY-MM-DD)',
@@ -101,6 +123,19 @@ export const hi: Record<MessageKey, string> = {
   language: 'भाषा', english: 'English', hindi: 'हिन्दी',
   home: 'होम', accountant: 'हिसाब-किताब', tomo: 'टोमो', settings: 'सेटिंग्स',
   reports: 'पैसों की रिपोर्ट', reportSubtitle: 'हिसाब समझें। अगला कदम तय करें।',
+  habitsTitle: 'पैसों की अगली अच्छी आदत',
+  habitsIntro: 'इस अवधि की दर्ज जानकारी के आधार पर कुछ छोटे कदम।',
+  recordedDays: 'एंट्री: {count} · गतिविधि वाले दिन: {days}',
+  habitStart: 'अपनी रिपोर्ट शुरू करने के लिए हाल का कोई खर्च या आमदनी दर्ज करें।',
+  habitIncome: 'आपने खर्च दर्ज किया है, पर आमदनी नहीं। मिली हुई आमदनी जोड़ने से रिपोर्ट अधिक पूरी होगी।',
+  habitCategory: 'दर्ज खर्च का {share}% {category} में है। इन एंट्री की समीक्षा करें और अपने लिए बजट चुनें।',
+  habitChanges: 'पिछली तुलनीय अवधि के मुकाबले दर्ज खर्च {change}% बढ़ा है। योजना बदलने से पहले देखें कौन सी एंट्री बदली हैं।',
+  habitReview: 'अपनी एंट्री देखें और अगली बार आज़माने के लिए एक छोटा बदलाव चुनें।',
+  habitWeeklyReturn: 'अगले सप्ताह लौटकर दर्ज जानकारी और चुनी हुई आदत की समीक्षा करें।',
+  habitMonthlyReturn: 'अगले महीने लौटकर दर्ज आमदनी, खर्च और आदतों की तुलना करें।',
+  setBudget: 'बजट चुनें', addIncome: 'आमदनी जोड़ें',
+  reportEnglishDetail: 'रिपोर्ट की कुछ विस्तृत व्याख्याएँ अभी अंग्रेज़ी में उपलब्ध हैं।',
+  reportRefreshFailed: 'रिपोर्ट अपडेट नहीं हुई। पिछली लोड की हुई रिपोर्ट दिखाई जा रही है।',
   daily: 'रोज़ाना', weekly: 'साप्ताहिक', monthly: 'मासिक', quarterly: 'तिमाही', yearly: 'सालाना',
   loading: 'रिपोर्ट तैयार हो रही है…', unavailable: 'रिपोर्ट उपलब्ध नहीं है', retry: 'फिर कोशिश करें',
   back: 'वापस जाएँ', net: 'दर्ज आमदनी और खर्च का अंतर', income: 'आमदनी', spending: 'खर्च',
@@ -129,9 +164,8 @@ export const hi: Record<MessageKey, string> = {
 };
 
 export const catalogs = { en, hi };
-export type Language = keyof typeof catalogs;
 export function translate(language: Language, key: MessageKey, values: Record<string, string | number> = {}): string {
-  const message = catalogs[language]?.[key] ?? en[key] ?? String(key);
+  const message = language === 'hi' ? hi[key] ?? String(key) : phrase(language, en[key] ?? String(key));
   return message.replace(/\{(\w+)\}/g, (token, name) => values[name] === undefined ? token : String(values[name]));
 }
 export function entryCount(language: Language, count: number): string {

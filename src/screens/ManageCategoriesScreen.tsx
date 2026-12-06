@@ -260,7 +260,7 @@ export default function ManageCategoriesScreen({ onBack }: Props) {
       </ScrollView>
 
       {/* ── Add/Edit Modal ───────────────────────────────────────── */}
-      <Modal visible={modalVisible} transparent animationType="slide">
+      <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
@@ -270,7 +270,7 @@ export default function ManageCategoriesScreen({ onBack }: Props) {
               <Text style={styles.modalTitle}>
                 {editingCat ? localizeCopy("Edit Category") : localizeCopy("New Category")}
               </Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={localizeCopy("Close")} onPress={() => setModalVisible(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Icon name="x" size={22} color={color.inkSoft} />
               </TouchableOpacity>
             </View>

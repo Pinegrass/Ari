@@ -4,7 +4,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import PrivacyPolicyScreen from '../PrivacyPolicyScreen';
 import TermsScreen from '../TermsScreen';
 
-let mockLanguage: 'en' | 'hi' = 'hi';
+let mockLanguage: 'en' | 'hi' | 'ar' = 'hi';
 const mockSetLanguage = jest.fn();
 jest.mock('../../i18n/LanguageContext', () => ({ useLanguage: () => ({
   language: mockLanguage, phrase: (text: string) => text, setLanguage: mockSetLanguage,
@@ -32,12 +32,23 @@ it('shows Hindi privacy with correct speech language and an English switch', () 
   expect(view.getByText(/Event history expires after 90 days/).props.accessibilityLanguage).toBe('en');
   expect(view.queryByText(/घटनाओं का इतिहास 90 दिन बाद/)).toBeNull();
 });
-it('keeps all terms and the separate no-card trial checkout in both languages', () => {
+it('keeps all terms and free access without automatic paid enrollment in both languages', () => {
   const view = render(<TermsScreen onBack={jest.fn()} />);
   expect(view.getByText('12. संपर्क')).toBeTruthy();
-  expect(view.getByText(/14-दिन के Ari ट्रायल के लिए कार्ड नहीं चाहिए/).props.accessibilityLanguage).toBe('hi');
+  expect(view.getByText(/Ari का यह संस्करण मुफ़्त है/).props.accessibilityLanguage).toBe('hi');
   expect(view.getByText(/₹5,000/)).toBeTruthy();
+  expect(view.getByText(/कर अनुमान उपलब्ध नहीं हैं/)).toBeTruthy();
   mockLanguage = 'en'; view.rerender(<TermsScreen onBack={jest.fn()} />);
   expect(view.getByText('12. Contact')).toBeTruthy();
-  expect(view.getByText(/A purchase requires a separate checkout/).props.accessibilityLanguage).toBe('en');
+  expect(view.getByText(/Tax estimates are unavailable while regional rules are reviewed/)).toBeTruthy();
+  expect(view.getByText(/using this release does not enroll you in a paid plan/).props.accessibilityLanguage).toBe('en');
+});
+
+it('labels fallback English notices as English for Arabic screen readers', () => {
+  mockLanguage = 'ar';
+  const privacy = render(<PrivacyPolicyScreen onBack={jest.fn()} />);
+  expect(privacy.getByText(/Confirm deletion with your account password/).props.accessibilityLanguage).toBe('en');
+  privacy.unmount();
+  const terms = render(<TermsScreen onBack={jest.fn()} />);
+  expect(terms.getByText(/These Terms form a binding agreement/).props.accessibilityLanguage).toBe('en');
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { color, font } from '../theme/tokens';
-import { formatCurrency } from '../utils/formatCurrency';
+import { useLocale } from '../hooks/useLocale';
 
 const AMOUNTS = [100, 200, 500, 1000, 2000, 5000];
 
@@ -10,6 +10,7 @@ interface Props {
 }
 
 export default function QuickAmounts({ onSelect }: Props) {
+  const { formatCurrency } = useLocale();
   return (
     <ScrollView
       horizontal
@@ -19,6 +20,7 @@ export default function QuickAmounts({ onSelect }: Props) {
       {AMOUNTS.map((a) => (
         <TouchableOpacity
           key={a}
+          accessibilityRole="button"
           onPress={() => onSelect(a)}
           style={styles.pill}
           activeOpacity={0.7}

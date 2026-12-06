@@ -4,9 +4,12 @@ import React, {
   useState,
   useCallback,
   useEffect,
+  useRef,
 } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { ApiError } from '../api/client';
+import {isMoneyProfileReady} from '../utils/moneyProfile';
+import { AiPermissionError } from '../lib/aiPermission';
 import * as txnApi from '../api/transactions';
 import * as budgetApi from '../api/budgets';
 import * as tomoApi from '../api/tomo';
@@ -17,9 +20,14 @@ import type { UserCategoryData } from '../api/categories';
 import { getCurrentMonth } from '../utils/dateHelpers';
 import { useOfflineCache } from '../hooks/useOfflineCache';
 import { localStore } from '../lib/localStore';
+import { requestAccountId, requestSessionRevision } from '../lib/requestSession';
 import { flushPending as engineFlush, startAutoFlush } from '../lib/syncEngine';
 import { checkAndGenerateDue } from '../lib/recurringEngine';
 import { refreshAriWidget } from '../widgets/updateWidget';
+import { usePrivacy } from './PrivacyContext';
+import { useLanguage } from '../i18n/LanguageContext';
+import type {Language} from '../i18n/languages';
+import {getChatCopy,isChatIntroduction} from '../i18n/chatCopy';
 import { track, bucketAmount } from '../lib/analytics';
 import { addBreadcrumb } from '../config/sentry';
 import { useAuth } from './AuthContext';
@@ -89,11 +97,12 @@ interface DataContextValue {
       date?: string;
       recurrenceRule?: Transaction['recurrenceRule'];
       isPaused?: boolean;
+      isRecurring?: boolean;
     }
   ) => Promise<SaveOutcome>;
   saveBudget: (data: { category: string; limit: number; month: string }) => Promise<void>;
   deleteBudget: (id: string) => Promise<void>;
-  saveOverallBudget: (data: { month: string; limit: number | null }) => Promise<void>;
+  saveOverallBudget: (data: { month: string; limit: number | null }) => Promise<OverallBudget>;
   createSavingsGoal: (data: {
     name: string;
     targetAmount: number;
@@ -125,11 +134,7 @@ export type SaveOutcome =
 
 const DataContext = createContext<DataContextValue | null>(null);
 
-const INITIAL_TOMO_MESSAGE: ChatMessage = {
-  role: 'assistant',
-  content:
-    "Hey! 👋 I'm Tomo, your personal finance coach. How can I help you build better money habits today?",
-};
+const initialTomoMessage = (language:Language):ChatMessage => ({role:'assistant',content:getChatCopy(language).intro});
 
 function normalizeNudge(data: Nudge): Nudge {
   if (data.id && data.trigger && data.actionPrompt) return data;
@@ -145,23 +150,47 @@ function normalizeNudge(data: Nudge): Nudge {
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  if (!isMoneyProfileReady(user)) return <>{children}</>;
+  // Remount before rendering another owner's screens; an effect-based reset
+  // would allow one paint of the previous owner's financial state.
+  return <AccountDataProvider key={user?.id ?? '__signed_out__'}>{children}</AccountDataProvider>;
+}
+
+function AccountDataProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const reportTimezone = user?.reportTimezone;
+  const accountCurrency = user?.currency;
+  const { isPrivate } = usePrivacy();
+  const { language } = useLanguage();
   const { fetchWithCache } = useOfflineCache();
+  const pullBusy = useRef(false);
+  const continuationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fetchTransactionsRef = useRef<() => Promise<void>>(async () => {});
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [hasConfirmedTransactionSnapshot, setHasConfirmedTransactionSnapshot] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [overallBudget, setOverallBudget] = useState<OverallBudget | null>(null);
-  const [nudge, setNudge] = useState<Nudge | null>(null);
-  const [insights, setInsights] = useState<Insight[]>([]);
+  const [nudgeState, setNudgeState] = useState<{language:Language;value:Nudge|null}|null>(null);
+  const [insightState, setInsightState] = useState<{language:Language;value:Insight[]}|null>(null);
+  const nudge = nudgeState?.language === language ? nudgeState.value : null;
+  const insights = insightState?.language === language ? insightState.value : [];
+  const nudgeRequest = useRef(0), insightRequest = useRef(0);
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
   const [userCategories, setUserCategories] = useState<UserCategoryData[]>([]);
   const [dailyData, setDailyData] = useState<reportsApi.DailyAnalytics | null>(null);
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([
-    INITIAL_TOMO_MESSAGE,
+    initialTomoMessage(language),
   ]);
   const [loadingData, setLoadingData] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [tomoLoading, setTomoLoading] = useState(false);
+
+  useEffect(()=>{
+    setChatHistory(previous => previous.length===1 && previous[0].role==='assistant' && isChatIntroduction(previous[0].content)
+      ? [initialTomoMessage(language)] : previous);
+  },[language]);
 
   const handleError = useCallback(
     (err: unknown) => {
@@ -192,7 +221,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const runRecurringCheck = useCallback(async () => {
     try {
       const current = await localStore.getAll();
-      const newInstances = await checkAndGenerateDue(current);
+      const newInstances = await checkAndGenerateDue(current, reportTimezone);
       if (newInstances.length > 0) {
         setTransactions(await localStore.getAll());
       }
@@ -200,16 +229,33 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       // Recurring generation is best-effort — never block the load path.
       addBreadcrumb('recurring', `checkAndGenerateDue failed: ${err}`, 'warning');
     }
-  }, []);
+  }, [reportTimezone]);
 
   const fetchTransactions = useCallback(async () => {
+    if (pullBusy.current) return;
+    pullBusy.current = true;
     try {
       // Render cached data first, then pull changes made on other devices.
       await refreshFromLocal();
-      const startedAt = await localStore.beginRefresh();
+      const accountId = requestAccountId();
+      const sessionRevision = requestSessionRevision();
+      let hasMore = false;
       try {
-        const server = await txnApi.getTransactions();
-        await localStore.reconcile(server, startedAt);
+        if (accountId) {
+          // Each page is durable before its cursor advances. A bounded pass
+          // avoids an unbounded foreground request on very large histories.
+          for (let pageNumber = 0; pageNumber < 20; pageNumber++) {
+            const startedAt = await localStore.beginRefresh();
+            const cursor = await localStore.getChangeCursor();
+            const page = await txnApi.getTransactionChanges(cursor);
+            const applied = await localStore.applyChanges(
+              page.changes, page.nextCursor, accountId, sessionRevision, startedAt);
+            if (!applied) break;
+            if (!page.hasMore) setHasConfirmedTransactionSnapshot(true);
+            hasMore = page.hasMore;
+            if (!hasMore) break;
+          }
+        }
       } catch (err) {
         handleError(err);
       }
@@ -217,10 +263,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       // Generate any due recurring instances (idempotent — safe to call often).
       void runRecurringCheck();
       void syncTransactions();
+      if (hasMore && accountId === requestAccountId()
+          && sessionRevision === requestSessionRevision()
+          && continuationTimer.current === null) {
+        continuationTimer.current = setTimeout(() => {
+          continuationTimer.current = null;
+          void fetchTransactionsRef.current();
+        }, 1_000);
+      }
     } catch (err) {
       handleError(err);
+    } finally {
+      pullBusy.current = false;
     }
   }, [handleError, refreshFromLocal, syncTransactions, runRecurringCheck]);
+
+  useEffect(() => {
+    fetchTransactionsRef.current = fetchTransactions;
+  }, [fetchTransactions]);
 
   // Start the recurring background flush once for the provider's lifetime.
   useEffect(
@@ -234,18 +294,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (state === 'active') void fetchTransactions();
     };
     const sub = AppState.addEventListener('change', onAppState);
-    return () => sub.remove();
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') void fetchTransactions();
+    }, 60_000);
+    return () => {
+      sub.remove();
+      clearInterval(interval);
+      if (continuationTimer.current) clearTimeout(continuationTimer.current);
+      continuationTimer.current = null;
+    };
   }, [fetchTransactions]);
 
   // Keep the Android home-screen widget (D6) in sync with every change to
   // spend/budget. Guarded + no-op off Android, so this is safe everywhere.
   useEffect(() => {
-    void refreshAriWidget(transactions, budgets);
-  }, [transactions, budgets]);
+    void refreshAriWidget(transactions, budgets, {
+      ownerId: user?.id ?? null, country: user?.country ?? null,
+      currency: user?.currency ?? null, language, isPrivate, overallBudget,
+      reportTimezone: user?.reportTimezone,
+      ready: transactions.length > 0 || hasConfirmedTransactionSnapshot,
+    });
+  }, [transactions, budgets, overallBudget, user?.id, user?.country, user?.currency, user?.reportTimezone, language, isPrivate, hasConfirmedTransactionSnapshot]);
 
   const fetchSummary = useCallback(async () => {
     try {
-      const month = getCurrentMonth();
+      const month = getCurrentMonth(reportTimezone);
       const data = await fetchWithCache(`summary_${month}`, () =>
         txnApi.getSummary(month)
       );
@@ -253,25 +326,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       handleError(err);
     }
-  }, [handleError, fetchWithCache]);
+  }, [handleError, fetchWithCache, reportTimezone]);
 
   const fetchDailyData = useCallback(
-    async (month = getCurrentMonth()) => {
+    async (month = getCurrentMonth(reportTimezone)) => {
       try {
         const data = await fetchWithCache(`daily_${month}`, () =>
-          reportsApi.getDailyAnalytics(month)
+          reportsApi.getDailyAnalytics(month, accountCurrency)
         );
         setDailyData(data);
       } catch (err) {
         handleError(err);
       }
     },
-    [handleError, fetchWithCache]
+    [handleError, fetchWithCache, reportTimezone, accountCurrency]
   );
 
   const fetchBudgets = useCallback(async () => {
     try {
-      const month = getCurrentMonth();
+      const month = getCurrentMonth(reportTimezone);
       const data = await fetchWithCache(`budgets_${month}`, () =>
         budgetApi.getBudgets(month)
       );
@@ -283,40 +356,43 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       handleError(err);
     }
-  }, [handleError, fetchWithCache]);
+  }, [handleError, fetchWithCache, reportTimezone]);
 
   const fetchNudge = useCallback(async () => {
+    const request = ++nudgeRequest.current;
     try {
       const cacheOwner = user?.id ?? 'anonymous';
-      const raw = await fetchWithCache(`nudge_${cacheOwner}`, () => tomoApi.getNudge());
-      if (!raw) { setNudge(null); return; }
+      const raw = await fetchWithCache(`nudge_${cacheOwner}_${language}`, () => tomoApi.getNudge(language));
+      if(request!==nudgeRequest.current)return;
+      if (!raw) { setNudgeState({language,value:null}); return; }
       const data = normalizeNudge(raw);
       const dismissed = user
         ? await isNudgeRecentlyDismissed(user.id, data.id)
         : false;
-      setNudge(dismissed ? null : data);
+      if(request===nudgeRequest.current)setNudgeState({language,value:dismissed ? null : data});
     } catch (err) {
       handleError(err);
     }
-  }, [handleError, fetchWithCache, user]);
+  }, [handleError, fetchWithCache, user, language]);
 
   const dismissNudge = useCallback(async (item: Nudge) => {
     if (!user) return;
     // Server acknowledgement is required so scheduled pushes share dismissal.
     await tomoApi.dismissNudge(item.id);
     await dismissNudgeForUser(user.id, item.id).catch(() => {});
-    setNudge((current) => current?.id === item.id ? null : current);
+    setNudgeState(current => current?.value?.id === item.id ? {...current,value:null} : current);
     await fetchNudge();
   }, [user, fetchNudge]);
 
   const fetchInsights = useCallback(async () => {
+    const request=++insightRequest.current;
     try {
-      const data = await fetchWithCache('insights', () => tomoApi.getInsights());
-      setInsights(data.insights ?? []);
+      const data = await fetchWithCache(`insights_${language}`, () => tomoApi.getInsights(language));
+      if(request===insightRequest.current)setInsightState({language,value:data.insights ?? []});
     } catch (err) {
       handleError(err);
     }
-  }, [handleError, fetchWithCache]);
+  }, [handleError, fetchWithCache, language]);
 
   const refreshDerivedFinancialData = useCallback(async () => {
     await Promise.all([
@@ -350,6 +426,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         fetchSummary(),
         fetchDailyData(),
         fetchUserCategories(),
+        fetchBudgets(),
       ]);
       results.forEach((r) => {
         if (r.status === 'rejected') {
@@ -359,7 +436,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoadingData(false);
     }
-  }, [fetchTransactions, fetchSummary, fetchDailyData, fetchUserCategories]);
+  }, [fetchTransactions, fetchSummary, fetchDailyData, fetchUserCategories, fetchBudgets]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -370,6 +447,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         fetchDailyData(),
         fetchNudge(),
         fetchInsights(),
+        fetchBudgets(),
       ]);
       results.forEach((r) => {
         if (r.status === 'rejected') {
@@ -379,7 +457,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setRefreshing(false);
     }
-  }, [fetchTransactions, fetchSummary, fetchDailyData, fetchNudge, fetchInsights]);
+  }, [fetchTransactions, fetchSummary, fetchDailyData, fetchNudge, fetchInsights, fetchBudgets]);
 
   const addTransaction = useCallback(
     async (data: {
@@ -446,61 +524,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         has_note: !!data.note?.trim(),
       });
 
-      // Opportunistic flush of this one live create (alerts ON — it's a
-      // foreground spend). Offline: it stays pending and the engine flushes it
-      // later. The backend upserts on the client id, so a retry never dupes.
-      try {
-        const server = await txnApi.addTransaction({ ...data, id: record.id });
-        await localStore.markSynced(record.id, {
-          updatedAt: (server as { updatedAt?: string }).updatedAt,
-          userId: server.userId,
-        });
-        setTransactions(await localStore.getAll());
-        await refreshDerivedFinancialData();
-        return { ok: true, queued: false };
-      } catch (err) {
-        handleError(err);
-        // A 4xx (other than 401 session-expiry) is a permanent rejection — the
-        // server will never accept this row, so the engine won't retry it.
-        // Mark it failed AND tell the caller so the user sees it didn't save
-        // instead of a false success toast (B1 — the silent-swallow bug).
-        if (
-          err instanceof ApiError &&
-          err.status !== 401 &&
-          err.status >= 400 &&
-          err.status < 500
-        ) {
-          await localStore.markFailed(
-            record.id,
-            err.message ?? 'Validation error — tap to retry'
-          );
-          setTransactions(await localStore.getAll());
-          track('transaction_save_failed', {
-            reason: 'rejected',
-            queued: false,
-            status: err.status,
-            type: data.type,
-            category: data.category,
-          });
-          return {
-            ok: false,
-            message:
-              err.message || "That entry was rejected. Please check it and try again.",
-          };
-        }
-        // Network / 5xx / 401 → the row stays pending and the sync engine will
-        // retry it. The entry is durably queued, so the caller may confirm the
-        // save — that's the offline-first contract. Flag it for observability.
-        track('transaction_save_failed', {
-          reason: 'queued_retry',
-          queued: true,
-          status: err instanceof ApiError ? err.status : null,
-          type: data.type,
-        });
-        return { ok: true, queued: true };
+      await engineFlush();
+      setTransactions(await localStore.getAll());
+      const pending = (await localStore.getPending()).find((r) => r.id === record.id);
+      if (pending?.syncStatus === 'failed' && !pending.retryableFailure) {
+        return { ok: false, message: pending.lastError || 'That entry needs review.' };
       }
+      if (!pending) await refreshDerivedFinancialData();
+      return { ok: true, queued: !!pending };
     },
-    [refreshDerivedFinancialData, handleError]
+    [refreshDerivedFinancialData]
   );
 
   const deleteTransaction = useCallback(
@@ -511,18 +544,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       await localStore.softDelete(id);
       setTransactions(await localStore.getAll());
 
-      // Opportunistic flush. DELETE is idempotent server-side (G3), so a row
-      // we never synced or a retried delete both just return 200. Offline: the
-      // tombstone stays pending and the engine retries; the UI never blocks.
-      try {
-        await txnApi.deleteTransaction(id);
-        await localStore.removeRow(id);
-        await refreshDerivedFinancialData();
-      } catch (err) {
-        handleError(err);
-      }
+      await engineFlush();
+      await refreshDerivedFinancialData();
     },
-    [refreshDerivedFinancialData, handleError]
+    [refreshDerivedFinancialData]
   );
 
   const updateTransaction = useCallback(
@@ -537,24 +562,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         date?: string;
         recurrenceRule?: Transaction['recurrenceRule'];
         isPaused?: boolean;
+        isRecurring?: boolean;
         resumeFrom?: string | null;
       }
     ): Promise<SaveOutcome> => {
-      // Read the current updatedAt BEFORE patching — it's the LWW baseline we
-      // send to the server. After localStore.update() the field is nowISO().
-      const existing = transactions.find((t) => t.id === id);
-      const lwwBaseline = existing?.updatedAt;
-
       // Optimistic local update — instant UI, survives app kill.
       const updated = await localStore.update(id, {
         type: patch.type as Transaction['type'] | undefined,
         amount: patch.amount,
-        category: patch.category ?? null,
+        category: patch.category,
         description: patch.description,
         note: patch.note,
         date: patch.date,
         recurrenceRule: patch.recurrenceRule,
         isPaused: patch.isPaused,
+        isRecurring: patch.isRecurring,
         resumeFrom: patch.resumeFrom,
       });
       // Row disappeared (e.g. deleted concurrently) — nothing to edit. Not a
@@ -567,68 +589,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         category: patch.category,
       });
 
-      // Inline flush: PUT with the pre-edit updatedAt as the LWW baseline.
-      try {
-        const server = await txnApi.updateTransaction(id, {
-          ...patch,
-          updatedAt: lwwBaseline,
-        });
-        await localStore.markSynced(id, {
-          updatedAt: (server as Transaction & { updatedAt?: string }).updatedAt,
-          userId: server.userId,
-        });
-        setTransactions(await localStore.getAll());
-        await refreshDerivedFinancialData();
-        return { ok: true, queued: false };
-      } catch (err) {
-        handleError(err);
-        const status = err instanceof ApiError ? err.status : null;
-        // 409 = stale LWW baseline: the sync engine's conflict pass reconciles
-        // it, so flag the row for that pass but keep the UI calm (not a
-        // user-facing failure).
-        if (status === 409) {
-          await localStore.markFailed(id, err instanceof ApiError ? err.message : 'Update conflict');
-          setTransactions(await localStore.getAll());
-          track('transaction_save_failed', { reason: 'conflict', path: 'edit', queued: true, status });
-          return { ok: true, queued: true };
-        }
-        // Any other 4xx (non-401) is a permanent rejection — the server will
-        // never accept this edit, so surface it instead of a false toast (B1,
-        // symmetric with addTransaction).
-        if (
-          err instanceof ApiError &&
-          status !== 401 &&
-          status !== null &&
-          status >= 400 &&
-          status < 500
-        ) {
-          await localStore.markFailed(id, err.message ?? 'Update failed');
-          setTransactions(await localStore.getAll());
-          track('transaction_save_failed', {
-            reason: 'rejected',
-            path: 'edit',
-            queued: false,
-            status,
-            type: patch.type,
-          });
-          return {
-            ok: false,
-            message: err.message || 'That change was rejected. Please check it and try again.',
-          };
-        }
-        // Network / 5xx / 401 → the row stays pending and the sync engine will
-        // retry it. The local edit is durable — the caller may confirm.
-        track('transaction_save_failed', {
-          reason: 'queued_retry',
-          path: 'edit',
-          queued: true,
-          status,
-          type: patch.type,
-        });
-        return { ok: true, queued: true };
+      await engineFlush();
+      setTransactions(await localStore.getAll());
+      const pending = (await localStore.getPending()).find((r) => r.id === id);
+      if (pending?.syncStatus === 'failed' && !pending.retryableFailure) {
+        return { ok: false, message: pending.lastError || 'That edit needs review.' };
       }
+      if (!pending) await refreshDerivedFinancialData();
+      return { ok: true, queued: !!pending };
     },
-    [refreshDerivedFinancialData, handleError, transactions]
+    [refreshDerivedFinancialData]
   );
 
   const saveBudget = useCallback(
@@ -656,6 +626,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (data: { month: string; limit: number | null }) => {
       const overall = await budgetApi.saveOverallBudget(data);
       setOverallBudget(overall);
+      return overall;
     },
     []
   );
@@ -718,6 +689,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const askTomo = useCallback(
     async (message: string) => {
+      const revision = requestSessionRevision();
+      const current = () => revision === requestSessionRevision();
       const userMsg: ChatMessage = { role: 'user', content: message };
       const updatedHistory = [...chatHistory, userMsg];
       setChatHistory(updatedHistory);
@@ -734,6 +707,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const { response } = await tomoApi.chatWithTomo(message, updatedHistory);
+        if (!current()) return false;
         track('tomo_response_received', {
           latency_ms: Date.now() - startedAt,
           response_length: response.length,
@@ -745,6 +719,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         ]);
         return true;
       } catch (err) {
+        if (!current()) return false;
+        if (err instanceof AiPermissionError) {
+          setChatHistory(chatHistory);
+          throw err;
+        }
         // Free-tier quota exhausted — let the screen route to the paywall
         // instead of showing a generic connectivity error.
         if (
@@ -768,21 +747,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           {
             role: 'assistant',
-            content:
-              "Sorry, I'm having trouble connecting right now. Please try again in a moment.",
+            content: getChatCopy(language).connectionError,
           },
         ]);
         return false;
       } finally {
-        setTomoLoading(false);
+        if (current()) setTomoLoading(false);
       }
     },
-    [chatHistory, handleError]
+    [chatHistory, handleError, language]
   );
 
   const clearChat = useCallback(() => {
-    setChatHistory([INITIAL_TOMO_MESSAGE]);
-  }, []);
+    setChatHistory([initialTomoMessage(language)]);
+  }, [language]);
 
   return (
     <DataContext.Provider

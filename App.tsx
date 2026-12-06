@@ -1,6 +1,6 @@
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, I18nManager, type AppStateStatus } from 'react-native';
 import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -24,7 +24,11 @@ import { initSslPinning } from './src/lib/sslPinning';
 import * as Notifications from 'expo-notifications';
 import { initAnalytics, track, trackNotificationOpen } from './src/lib/analytics';
 import { checkAndApplyUpdate, registerOtaReloadHandler } from './src/lib/otaUpdates';
-import { reconcileBillReminders, resolveStartupBillNotification, isBillAccount, setBillAccount, type BillNotificationData } from './src/lib/bills';
+import { reconcileBillReminders, resolveStartupBillNotification, isBillAccount, setBillAccount, verifiedBillCurrency, type BillNotificationData } from './src/lib/bills';
+import { readCachedUser } from './src/lib/accountProfileCache';
+import { secureStorage } from './src/lib/secureStorage';
+import { isMoneyProfileReady } from './src/utils/moneyProfile';
+import { requestSessionRevision } from './src/lib/requestSession';
 import {
   routeForNotificationData,
   notificationTypeOf,
@@ -61,13 +65,18 @@ async function navigateToBillEntry(data: BillNotificationData, active: () => boo
   }
   const bill = await resolveStartupBillNotification(data, active);
   if (!active() || !bill || !isBillAccount(data.ownerId)) return;
+  const revision = requestSessionRevision();
+  const token = await secureStorage.getItem('ari_token');
+  const profile = token ? await readCachedUser(token) : null;
+  if (!active() || revision !== requestSessionRevision() || !isBillAccount(data.ownerId)) return;
+  const canPrefill = profile?.id === data.ownerId && isMoneyProfileReady(profile) && verifiedBillCurrency(bill) === profile.currency;
   try {
     (navigationRef as any).navigate('Main', {
-      screen: 'AddTransaction',
-      params: {
+      screen: canPrefill ? 'AddTransaction' : 'Bills',
+      params: canPrefill ? {
         type: 'expense',
         prefill: { amount: bill.amount, description: bill.name, category: bill.category },
-      },
+      } : undefined,
     });
     track('bill_reminder_opened', {});
   } catch {
@@ -166,7 +175,7 @@ function navigateToInvite(code: string) {
     _pendingInviteCode = code;
     return;
   }
-  const rootRoutes = navigationRef.getRootState().routeNames;
+  const rootRoutes = navigationRef.getRootState()?.routeNames ?? [];
   if (rootRoutes.includes('Main')) {
     (navigationRef as any).navigate('Main', { screen: 'InviteFriends', params: { code } });
   } else if (rootRoutes.includes('Auth')) {
@@ -399,6 +408,7 @@ function App() {
         <SafeAreaProvider>
           <NavigationContainer
             ref={navigationRef}
+            direction={I18nManager.isRTL ? 'rtl' : 'ltr'}
             onReady={() => {
               if (_pendingShareText) {
                 navigateToShare(_pendingShareText);
@@ -425,13 +435,13 @@ function App() {
           >
             <LanguageProvider><ThemeProvider>
               <AuthProvider>
-                <DataProvider>
-                  <PrivacyProvider>
+                <PrivacyProvider>
+                  <DataProvider>
                     <StatusBar style="dark" />
                     <RootNavigator />
                     <UpdateToast />
-                  </PrivacyProvider>
-                </DataProvider>
+                  </DataProvider>
+                </PrivacyProvider>
               </AuthProvider>
             </ThemeProvider></LanguageProvider>
           </NavigationContainer>

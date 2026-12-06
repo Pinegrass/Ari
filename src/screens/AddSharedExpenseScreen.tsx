@@ -19,6 +19,9 @@ import { useAuth } from '../context/AuthContext';
 import { getGroupDetail, logSharedExpense, type GroupDetail } from '../api/groups';
 import { todayISO } from '../utils/dateHelpers';
 import type { MainStackParamList } from '../navigation/navigationTypes';
+import {currencyMinorUnit,getCurrencyMetadata} from '../utils/globalLocales';
+import {parseLocalizedMoneyInput,splitMoneyEqually} from '../utils/moneyUnits';
+import {assertGroupCurrency,formatGroupAmount,groupCurrencyUpdateCopy,isGroupCurrencyUnavailable} from '../utils/groupCurrency';
 
 type Nav = StackNavigationProp<MainStackParamList>;
 type Rt = RouteProp<MainStackParamList, 'AddSharedExpense'>;
@@ -42,6 +45,7 @@ export default function AddSharedExpenseScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState(false);
+  const [currencyError,setCurrencyError]=useState(false);
   const [locked, setLocked] = useState(false);
   const busy = useRef(false);
   const scope = user?.id ? `${user.id}:${params.groupId}` : undefined;
@@ -60,6 +64,7 @@ export default function AddSharedExpenseScreen() {
     const uid = scope;
     const requestRevision = ++revision.current;
     setLoadError(false);
+    setCurrencyError(false);
     if (owner.current !== uid) {
       setGroup(null); setAmount(''); setDescription(''); setIncluded(new Set());
       pending.current = null; setLocked(false); setError('');
@@ -67,9 +72,10 @@ export default function AddSharedExpenseScreen() {
     try {
       const g = await getGroupDetail(params.groupId);
       if (account.current !== uid || requestRevision !== revision.current) return;
+      assertGroupCurrency(g.currency);
       owner.current = uid; setGroup(g);
       if (!pending.current) setIncluded(new Set(g.members.map((m) => m.id)));
-    } catch { if (account.current === uid && requestRevision === revision.current) setLoadError(true); }
+    } catch (error) { if (account.current === uid && requestRevision === revision.current) {setCurrencyError(isGroupCurrencyUnavailable(error));setLoadError(true);} }
   }, [params.groupId, scope]);
 
   useEffect(() => { void load(); }, [load]);
@@ -84,11 +90,12 @@ export default function AddSharedExpenseScreen() {
   };
 
   const handleSave = async () => {
-    if (!user || !group?.currency || busy.current) return;
+    if (!user || !group?.currency || !getCurrencyMetadata(group.currency) || busy.current) return;
     const uid = account.current;
     setError('');
-    const amt = Number(amount);
-    if (!/^\d+(\.\d{1,2})?$/.test(amount) || !Number.isFinite(amt) || amt <= 0 || amt > 10_000_000) {
+    const exponent=currencyMinorUnit(group.currency);
+    const amt = parseLocalizedMoneyInput(amount,exponent,language);
+    if (amt===null || amt > 10_000_000) {
       setError(c('Enter a valid amount'));
       return;
     }
@@ -101,14 +108,12 @@ export default function AddSharedExpenseScreen() {
       return;
     }
 
-    // Equal split with paisa-correct rounding so the splits sum exactly.
+    // The recorded group unit controls every split, not the viewer's account.
     const ids = [...included];
-    const each = Math.floor((amt / ids.length) * 100) / 100;
-    const remainder = Math.round((amt - each * ids.length) * 100); // in paise
+    const portions=splitMoneyEqually(amt,ids.length,exponent);
     const splits = ids.map((id, idx) => ({
       userId: id,
-      // Distribute the residual paise to the first `remainder` users
-      amount: (each + (idx < remainder ? 0.01 : 0)).toFixed(2),
+      amount: portions[idx],
     }));
 
     busy.current = true; setSaving(true);
@@ -119,13 +124,13 @@ export default function AddSharedExpenseScreen() {
         amount: amt,
         description: description.trim(),
         category: 'other',
-        date: todayISO(),
+        date: todayISO(user?.reportTimezone),
         splits,
       };
       setLocked(true);
       const result = await logSharedExpense(params.groupId, pending.current);
       if (account.current !== uid) return;
-      if (result.id !== pending.current.id) throw new Error('Unconfirmed');
+      if (result.id !== pending.current.id || result.currency!==pending.current.currency) throw new Error('Unconfirmed');
       haptics.success();
       navigation.goBack();
     } catch {
@@ -137,16 +142,22 @@ export default function AddSharedExpenseScreen() {
     }
   };
 
-  if (loadError) return <ScreenShell edges={['top']}><Text>{c('Could not load group')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => { void load(); }}><Text>{c('Retry')}</Text></TouchableOpacity><TouchableOpacity onPress={() => navigation.goBack()}><Text>{c('Back')}</Text></TouchableOpacity></ScreenShell>;
+  const backButton = <Button variant="ghost" accessibilityLabel={c('Back')} onPress={() => navigation.goBack()} style={{ alignSelf: 'flex-start' }}>{c('Back')}</Button>;
+  if (loadError) return <ScreenShell edges={['top']}>{backButton}<Text>{currencyError?groupCurrencyUpdateCopy(language):c('Could not load group')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => { void load(); }}><Text>{c('Retry')}</Text></TouchableOpacity></ScreenShell>;
   if (!group || owner.current !== scope) {
     return (
       <ScreenShell edges={['top']}>
+        {backButton}
         <ActivityIndicator color={color.forest} style={{ marginTop: 40 }} />
       </ScreenShell>
     );
   }
 
-  if (!group.currency) return <ScreenShell edges={['top']}><Text>{c('Recorded currency unknown')}</Text><Text>{c('The group creator must confirm the original currency before adding expenses or recording payments.')}</Text><TouchableOpacity onPress={() => navigation.goBack()}><Text>{c('Back')}</Text></TouchableOpacity></ScreenShell>;
+  if (!group.currency) return <ScreenShell edges={['top']}>{backButton}<Text>{c('Recorded currency unknown')}</Text><Text>{c('The group creator must confirm the original currency before adding expenses or recording payments.')}</Text></ScreenShell>;
+  if(!getCurrencyMetadata(group.currency))return <ScreenShell edges={['top']}>{backButton}<Text>{groupCurrencyUpdateCopy(language)}</Text></ScreenShell>;
+  const previewAmount=parseLocalizedMoneyInput(amount,currencyMinorUnit(group.currency),language);
+  const previewIds=[...included];
+  const preview=previewAmount!==null&&previewAmount<=10_000_000&&included.size>0?splitMoneyEqually(previewAmount,included.size,currencyMinorUnit(group.currency)):[];
   return (
     <ScreenShell edges={['top', 'bottom']}>
       <KeyboardAvoidingView
@@ -154,7 +165,7 @@ export default function AddSharedExpenseScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={c('Cancel')} onPress={() => navigation.goBack()} style={{ minHeight: 48, minWidth: 48, justifyContent: 'center' }}>
             <Text style={styles.cancel}>{c("Cancel")}</Text>
           </TouchableOpacity>
           <Text style={styles.title}>{c('Add to {name}', {name: group.name})}</Text>
@@ -174,7 +185,7 @@ export default function AddSharedExpenseScreen() {
               onChangeText={setAmount}
               placeholder="0"
               placeholderTextColor={color.inkFaint}
-              keyboardType="numeric"
+              keyboardType={currencyMinorUnit(group.currency)===0?'number-pad':'decimal-pad'}
               returnKeyType="next"
             />
           </View>
@@ -211,9 +222,9 @@ export default function AddSharedExpenseScreen() {
                 <Text style={styles.memberName}>
                   {m.name}{isYou ? c(' (you)') : ''}
                 </Text>
-                {checked && amount && parseFloat(amount) > 0 && (
+                {checked && preview.length>0 && (
                   <Text style={styles.share}>
-                    {group.currency} {((Math.floor(Math.round(Number(amount) * 100) / included.size) + ([...included].indexOf(m.id) < Math.round(Number(amount) * 100) % included.size ? 1 : 0)) / 100).toFixed(2)}
+                    {formatGroupAmount(preview[previewIds.indexOf(m.id)],group.currency,language)}
                   </Text>
                 )}
               </TouchableOpacity>

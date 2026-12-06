@@ -12,6 +12,8 @@ import { color, font, type as typeScale } from '../../theme/tokens';
 import { getBills } from '../../lib/bills';
 import { selectUpcomingCharges, type UpcomingCharge } from '../../lib/upcomingCharges';
 import { useData } from '../../context/DataContext';
+import { useLocale } from '../../hooks/useLocale';
+import { todayISO } from '../../utils/dateHelpers';
 import type { TabParamList, MainStackParamList } from '../../navigation/navigationTypes';
 
 type Nav = CompositeNavigationProp<
@@ -32,18 +34,19 @@ export default function UpcomingBillsCard() {
   const { formatAmount } = usePrivacy();
   const navigation = useNavigation<Nav>();
   const { transactions } = useData();
+  const { locale } = useLocale();
   const [charges, setCharges] = useState<UpcomingCharge[] | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
       getBills().then((all) => {
-        if (active) setCharges(selectUpcomingCharges(all, transactions, new Date(), 30));
-      });
+        if (active) setCharges(selectUpcomingCharges(all, transactions, new Date(todayISO(locale.timezone) + 'T12:00:00'), 30, locale.currency));
+      }).catch(() => { if(active) setCharges(null); });
       return () => {
         active = false;
       };
-    }, [transactions])
+    }, [transactions, locale.currency, locale.timezone])
   );
 
   if (!charges || charges.length === 0) return null;

@@ -1,7 +1,36 @@
 import * as Sentry from '@sentry/react-native';
 import Constants from 'expo-constants';
+import * as Crypto from 'expo-crypto';
 
 const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN ?? '';
+let userContextRevision = 0;
+
+// Retain stack locations and a few fixed diagnostic tags, but never attach
+// request bodies, URLs, breadcrumbs or exception text containing user input.
+export function scrubSentryEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
+  const safeTags = Object.fromEntries(
+    Object.entries(event.tags ?? {}).filter(([key]) =>
+      ['area', 'op', 'status'].includes(key))
+  );
+  const safeValues = event.exception?.values?.map((value) => ({
+    ...value,
+    value: value.type ?? 'Application error',
+  }));
+  return {
+    ...event,
+    message: safeValues?.[0]?.type ?? 'Application error',
+    request: undefined,
+    extra: undefined,
+    contexts: undefined,
+    breadcrumbs: undefined,
+    fingerprint: undefined,
+    transaction: undefined,
+    logentry: undefined,
+    user: event.user?.id ? { id: event.user.id } : undefined,
+    tags: safeTags,
+    exception: event.exception ? { ...event.exception, values: safeValues } : undefined,
+  };
+}
 
 // Resolve release + dist + environment from Expo config so Sentry events
 // are correctly grouped per build. release is `${slug}@${version}+${build}`
@@ -29,6 +58,7 @@ function resolveEnvironment(): string {
 }
 
 export function initSentry() {
+  if (process.env.EXPO_PUBLIC_SENTRY_DISABLED === 'true') return;
   if (!SENTRY_DSN) {
     console.log('[Sentry] No DSN configured, skipping initialization');
     return;
@@ -40,8 +70,8 @@ export function initSentry() {
     dsn: SENTRY_DSN,
     release,
     dist,
-    tracesSampleRate: 0.2,
-    profilesSampleRate: 0.1,
+    tracesSampleRate: 0,
+    profilesSampleRate: 0,
     enableAutoSessionTracking: true,
     sessionTrackingIntervalMillis: 30000,
     attachScreenshot: false,
@@ -49,10 +79,12 @@ export function initSentry() {
     beforeSend(event) {
       // Don't send events in dev mode
       if (__DEV__) {
-        console.log('[Sentry] Event captured (dev):', event.message);
         return null;
       }
-      return event;
+      return scrubSentryEvent(event);
+    },
+    beforeBreadcrumb(breadcrumb) {
+      return { category: breadcrumb.category, level: breadcrumb.level };
     },
   });
 }
@@ -71,10 +103,16 @@ export function captureError(error: Error, context?: Record<string, string>) {
 }
 
 export function setUserContext(user: { id: string; email: string; name: string }) {
-  Sentry.setUser({ id: user.id, email: user.email, username: user.name });
+  const current = ++userContextRevision;
+  void Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256, `ari-support:${user.id}`
+  ).then((id) => {
+    if (current === userContextRevision) Sentry.setUser({ id });
+  }).catch(() => { /* Diagnostics must never block sign-in. */ });
 }
 
 export function clearUserContext() {
+  userContextRevision += 1;
   Sentry.setUser(null);
 }
 

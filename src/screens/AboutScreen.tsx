@@ -15,6 +15,7 @@ import AnimatedEntry from '../components/ui/AnimatedEntry';
 import Icon from '../components/ui/Icon';
 import type { IconName } from '../components/ui/Icon';
 import { useOTAUpdates } from '../hooks/useOTAUpdates';
+import {getAccountDescription} from '../i18n/worldwideCopy';
 
 interface Props {
   onBack: () => void;
@@ -35,7 +36,7 @@ function statusColor(status: ReturnType<typeof useOTAUpdates>['status']) {
 }
 
 export default function AboutScreen({ onBack }: Props) {
- const {phrase:localizeCopy}=useCopyLanguage();
+ const {phrase:localizeCopy,language}=useCopyLanguage();
   const { status, message, runtimeVersion, updateId, isEmbeddedLaunch, channel, checkManually } = useOTAUpdates();
   const isBusy = status === 'checking' || status === 'downloading';
 
@@ -93,7 +94,7 @@ export default function AboutScreen({ onBack }: Props) {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{localizeCopy("What is Ari?")}</Text>
             <Text style={styles.cardText}>
-              {localizeCopy("Ari helps you record spending, review budgets and understand your recorded financial activity. Choose your supported country and currency in Settings.")}</Text>
+              {getAccountDescription(language)}</Text>
           </View>
         </AnimatedEntry>
 

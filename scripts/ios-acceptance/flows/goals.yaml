@@ -1,0 +1,14 @@
+appId: com.pinegrass.ari
+name: Read fictional recorded goals
+---
+- tapOn: "Go back"
+- scrollUntilVisible:
+    element:
+      text: "Savings Goals"
+    direction: DOWN
+- tapOn: "Savings Goals"
+- extendedWaitUntil:
+    visible: "Emergency fund"
+    timeout: 30000
+- assertVisible: "Holiday"
+- assertVisible: "Create Goal"

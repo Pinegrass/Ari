@@ -1,0 +1,17 @@
+appId: com.pinegrass.ari
+name: Read personalized recorded-data reports
+---
+- tapOn: "Go back"
+- scrollUntilVisible:
+    element:
+      text: "Daily to yearly reviews"
+    direction: DOWN
+- tapOn: "Daily to yearly reviews"
+- extendedWaitUntil:
+    visible: "Money reports"
+    timeout: 30000
+- tapOn: "Monthly"
+- extendedWaitUntil:
+    visible: "Recorded net cash flow"
+    timeout: 30000
+- assertVisible: "Monthly"

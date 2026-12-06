@@ -46,6 +46,13 @@ const MODULES: ModuleItem[] = [
     subtitle: 'Recurring entries, tags & multi-source income',
   },
   {
+    key: 'SyncReview',
+    icon: 'refresh-cw',
+    iconColor: color.forest2,
+    title: 'Sync review',
+    subtitle: 'Review saved changes that need your decision',
+  },
+  {
     key: 'BudgetPlanner',
     icon: 'target',
     iconColor: color.clay,
@@ -65,16 +72,6 @@ const MODULES: ModuleItem[] = [
     iconColor: color.forest,
     title: 'Savings Goals',
     subtitle: 'Track goals & contributions',
-  },
-  {
-    key: 'TaxEstimator',
-    icon: 'briefcase',
-    iconColor: color.moss,
-    title: 'Tax Estimator',
-    subtitle: 'Old vs New regime, 80C/80D, HRA, GST',
-    // Indian tax law (FY slabs, 80C/80D, HRA, GST) — meaningless elsewhere.
-    // Other markets get their own estimator when tax rules are modelled.
-    countries: ['IN'],
   },
   {
     key: 'PeriodicReports',
@@ -165,7 +162,7 @@ export default function AccountantScreen({ embedded = false }: AccountantScreenP
             onPress={() => {
               haptics.light();
               if (mod.key === 'Transactions') {
-                navigation.navigate('Tabs', { screen: 'Transactions' });
+                navigation.navigate('Tabs', { screen: 'Transactions' }, { pop: true });
               } else {
                 navigation.navigate(mod.key as any);
               }

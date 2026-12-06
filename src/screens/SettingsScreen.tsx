@@ -1,6 +1,6 @@
 
 import { useLanguage } from '../i18n/LanguageContext';
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import {
   TextInput,
   ActivityIndicator,
   KeyboardAvoidingView,
+  BackHandler,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
@@ -27,7 +28,7 @@ import { useNotifications } from '../hooks/useNotifications';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useColors, useThemePreference } from '../context/ThemeContext';
 import type { ThemePreference } from '../theme/palettes';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { MainStackParamList } from '../navigation/navigationTypes';
 import UpiVpaEditor from '../components/UpiVpaEditor';
@@ -43,6 +44,9 @@ import TermsScreen from './TermsScreen';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { submitFeedback } from '../api/feedback';
 import { deleteAccount } from '../api/account';
+import { supabase } from '../lib/supabase';
+import { signInWithGoogle } from '../lib/socialAuth';
+import { signInWithApple } from '../lib/appleAuth';
 import { requestSessionRevision } from '../lib/requestSession';
 import { track } from '../lib/analytics';
 
@@ -50,7 +54,7 @@ import CountryPicker from '../components/CountryPicker';
 import LanguageControl from '../components/LanguageControl';
 import NotificationPreferences from '../components/NotificationPreferences';
 import MeasurementConsent from '../components/MeasurementConsent';
-import TrialCard from '../components/TrialCard';
+import AiReportConsent from '../components/AiReportConsent';
 import { getLocale } from '../utils/locale';
 
 const AGE_LABELS: Record<string, string> = {
@@ -115,6 +119,14 @@ export default function SettingsScreen() {
   const c = useColors();
   const navigation = useNavigation<StackNavigationProp<MainStackParamList>>();
   const [subScreen, setSubScreen] = useState<SubScreen>('main');
+  useFocusEffect(useCallback(() => {
+    if (subScreen === 'main') return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSubScreen('main');
+      return true;
+    });
+    return () => listener.remove();
+  }, [subScreen]));
 
   // Profile editor — the backend already supports PATCH /auth/me; expose it
   // here so every account can correct its display name without re-registering.
@@ -127,6 +139,7 @@ export default function SettingsScreen() {
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackRating, setFeedbackRating] = useState(0);
   const [feedbackLoading, setFeedbackLoading] = useState(false);
+  const feedbackBusy = useRef(false);
 
   // Reminder time picker state — Android shows a one-shot dialog, iOS keeps
   // the picker mounted and edits in-place, so we drive both with one flag.
@@ -265,10 +278,12 @@ export default function SettingsScreen() {
   };
 
   const handleSubmitFeedback = async () => {
+    if (feedbackBusy.current) return;
     if (!feedbackMessage.trim()) {
       Alert.alert(phrase("Oops"), phrase("Please write your feedback before submitting."));
       return;
     }
+    feedbackBusy.current = true;
     setFeedbackLoading(true);
     try {
       await submitFeedback({
@@ -281,9 +296,27 @@ export default function SettingsScreen() {
     } catch {
       Alert.alert(phrase("Error"), phrase("Could not submit feedback. Please try again."));
     } finally {
+      feedbackBusy.current = false;
       setFeedbackLoading(false);
     }
   };
+
+  const deleteBusy = useRef(false);
+  const [deleteProviders, setDeleteProviders] = useState<string[]>([]);
+  const [providerLoadError, setProviderLoadError] = useState(false);
+  const [providerLoadAttempt, setProviderLoadAttempt] = useState(0);
+  useEffect(() => {
+    if (!deleteVisible || !user?.id) return;
+    let active = true;
+    setDeleteProviders([]);
+    setProviderLoadError(false);
+    void supabase.auth.getUser().then(({ data, error }) => {
+      if (!active) return;
+      if (error || data.user?.id !== user.id) { setProviderLoadError(true); return; }
+      setDeleteProviders((data.user.identities ?? []).map(identity => identity.provider));
+    }).catch(() => { if (active) setProviderLoadError(true); });
+    return () => { active = false; };
+  }, [deleteVisible, user?.id, providerLoadAttempt]);
 
   // ── Delete Account ────────────────────────────────────────────────
 
@@ -307,15 +340,26 @@ export default function SettingsScreen() {
     );
   };
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = async (provider?: 'google' | 'apple') => {
     const revision = requestSessionRevision();
-    if (!deletePassword.trim()) {
+    if (!provider && !deletePassword.trim()) {
       Alert.alert(language === 'hi' ? 'पासवर्ड आवश्यक है' : 'Password required', language === 'hi' ? 'पुष्टि के लिए अपना पासवर्ड दर्ज करें।' : 'Please enter your password to confirm.');
       return;
     }
+    if (deleteBusy.current || !user?.id) return;
+    deleteBusy.current = true;
     setDeleteLoading(true);
     try {
-      const deletion = await deleteAccount(deletePassword);
+      let confirmation: string | { reauthToken: string } = deletePassword;
+      if (provider) {
+        if (!deleteProviders.includes(provider)) throw new Error('Provider is not linked');
+        const result = provider === 'google' ? await signInWithGoogle(user.id) : await signInWithApple(user.id);
+        if (result.cancelled) return;
+        if (!result.ok || !result.reauthToken) throw new Error('Reauthentication failed');
+        if (requestSessionRevision() !== revision) return;
+        confirmation = { reauthToken: result.reauthToken };
+      }
+      const deletion = await deleteAccount(confirmation);
       if (requestSessionRevision() !== revision) return;
       // DPDPA audit-trail event — fires after server confirms delete but
       // BEFORE logout() so the user_id is still in the analytics context.
@@ -324,15 +368,25 @@ export default function SettingsScreen() {
       track('account_deleted', { source: 'settings' });
       haptics.medium();
       setDeleteVisible(false);
-      Alert.alert(phrase('Account Deleted'), deletion.localBillCleanupComplete
+      const deletedMessage = deletion.localDataCleanupComplete
         ? phrase('Your account has been permanently deleted. We are sorry to see you go.')
-        : language === 'hi' ? 'आपका सर्वर खाता हट गया है, लेकिन इस डिवाइस पर बिल की स्थानीय कॉपी मिटने की पुष्टि नहीं हुई। स्थानीय सफ़ाई के लिए सहायता लें। दूसरे खातों के बिल नहीं मिटाए गए हैं।'
-          : 'Your server account was deleted, but local bill cleanup could not be verified. Please contact support for local cleanup. Bills belonging to other accounts were preserved.');
-      await logout();
+        : phrase('Your server account was deleted, but some local financial data could not be cleared. Please contact support. Data belonging to other accounts was preserved.');
+      // Logout invalidates the local session synchronously; storage cleanup is
+      // bounded separately. A cleanup problem cannot undo confirmed deletion.
+      await logout().catch(() => {});
+      Alert.alert(phrase('Account Deleted'), `${deletedMessage}\n\n${phrase('If you used Sign in with Apple for Ari, remove Ari from Sign in with Apple in your Apple Account settings. Your Ari account is already deleted.')}`, [
+        { text: phrase('Done'), style: 'cancel' },
+        { text: phrase('Open Apple guide'), onPress: () => {
+          void Linking.openURL('https://support.apple.com/102571').catch(() => {
+            Alert.alert(phrase('Open Apple guide'), 'https://support.apple.com/102571');
+          });
+        } },
+      ]);
     } catch {
       if (requestSessionRevision() !== revision) return;
       Alert.alert(language === 'hi' ? 'हटाने की पुष्टि नहीं हुई' : 'Deletion not confirmed', language === 'hi' ? 'खाता हटने की पुष्टि नहीं हो सकी। दोबारा कोशिश करने से पहले अपना कनेक्शन और खाते की स्थिति जाँचें।' : 'Account deletion could not be confirmed. Check your connection and account status before trying again.');
     } finally {
+      deleteBusy.current = false;
       setDeleteLoading(false);
     }
   };
@@ -365,9 +419,6 @@ export default function SettingsScreen() {
     return <TermsScreen onBack={() => setSubScreen('main')} />;
   }
 
-  const tier = user?.tier ?? 'free';
-  const isSubscribed = tier !== 'free';
-
   const menuItems: MenuItem[] = [
     {
       icon: 'gift',
@@ -382,32 +433,17 @@ export default function SettingsScreen() {
       onPress: () => { haptics.light(); navigation.navigate('RecurringPayments'); },
     },
     {
-      icon: 'sparkles',
-      label: isSubscribed ? `Ari ${tier[0].toUpperCase() + tier.slice(1)}` : 'Upgrade to Ari Pro',
-      subtitle: isSubscribed
-        ? 'Manage your subscription'
-        : 'Review current plans and store terms',
-      onPress: () => { haptics.light(); navigation.navigate('Paywall', { source: 'settings' }); },
-    },
-    {
       icon: 'send',
       label: user?.upiVpa ? `UPI: ${user.upiVpa}` : 'Set UPI VPA',
       subtitle: 'Receive shared-expense settlements via UPI',
       onPress: () => { haptics.light(); setSubScreen('upi'); },
     },
-    {
+    ...(user?.country === 'IN' && (user.tier ?? 'free') !== 'free' ? [{
       icon: 'wallet',
       label: 'Link bank account',
       subtitle: 'Auto-import bank transactions via Setu',
-      onPress: () => {
-        haptics.light();
-        if (isSubscribed) {
-          navigation.navigate('LinkBank');
-        } else {
-          navigation.navigate('Paywall', { source: 'aa_gate' });
-        }
-      },
-    },
+      onPress: () => { haptics.light(); navigation.navigate('LinkBank'); },
+    } as MenuItem] : []),
     {
       icon: 'user',
       label: 'Shared expenses',
@@ -434,7 +470,7 @@ export default function SettingsScreen() {
         <LanguageControl />
         <NotificationPreferences />
         <MeasurementConsent />
-        <TrialCard />
+        <AiReportConsent />
 
         {/* Profile Card */}
         <AnimatedEntry delay={0}>
@@ -474,7 +510,7 @@ export default function SettingsScreen() {
                   <Text style={styles.detailEmoji}>{item.emoji}</Text>
                   <View style={styles.detailText}>
                     <Text style={styles.detailLabel}>{phrase(item.label)}</Text>
-                    <Text style={styles.detailValue}>{item.value ?? '—'}</Text>
+                    <Text style={styles.detailValue}>{item.value === 'not_set' ? '—' : item.value ?? '—'}</Text>
                   </View>
                 </View>
                 {i < arr.length - 1 && <View style={styles.separator} />}
@@ -795,7 +831,7 @@ export default function SettingsScreen() {
       </Modal>
 
       {/* ── Feedback Modal ─────────────────────────────────────────── */}
-      <Modal visible={feedbackVisible} transparent animationType="slide">
+      <Modal visible={feedbackVisible} transparent animationType="slide" onRequestClose={() => { if (!feedbackBusy.current) setFeedbackVisible(false); }}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
@@ -803,7 +839,7 @@ export default function SettingsScreen() {
           <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 24) + 16 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{phrase("Send Feedback")}</Text>
-              <TouchableOpacity onPress={() => setFeedbackVisible(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <TouchableOpacity disabled={feedbackLoading} accessibilityRole="button" accessibilityLabel={phrase("Close")} onPress={() => { if (!feedbackBusy.current) setFeedbackVisible(false); }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Icon name="x" size={22} color={color.inkSoft} />
               </TouchableOpacity>
             </View>
@@ -818,6 +854,10 @@ export default function SettingsScreen() {
                 {[1, 2, 3, 4, 5].map((s) => (
                   <TouchableOpacity
                     key={s}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${phrase("How's your experience?")} ${s} / 5`}
+                    accessibilityState={{ selected: feedbackRating === s }}
+                    disabled={feedbackLoading}
                     onPress={() => { haptics.light(); setFeedbackRating(s); }}
                     hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                   >
@@ -860,7 +900,9 @@ export default function SettingsScreen() {
       </Modal>
 
       {/* ── Delete Account Modal ───────────────────────────────────── */}
-      <Modal visible={deleteVisible} transparent animationType="slide">
+      <Modal visible={deleteVisible} transparent animationType="slide" onRequestClose={() => {
+        if (!deleteBusy.current) { setDeleteVisible(false); setDeletePassword(''); setShowDeletePassword(false); }
+      }}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
@@ -868,7 +910,9 @@ export default function SettingsScreen() {
           <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 24) + 16 }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: color.clay }]}>{phrase("Delete Account")}</Text>
-              <TouchableOpacity onPress={() => setDeleteVisible(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <TouchableOpacity disabled={deleteLoading} accessibilityRole="button" accessibilityLabel={phrase("Close")} onPress={() => {
+                if (!deleteBusy.current) { setDeleteVisible(false); setDeletePassword(''); setShowDeletePassword(false); }
+              }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Icon name="x" size={22} color={color.inkSoft} />
               </TouchableOpacity>
             </View>
@@ -879,6 +923,15 @@ export default function SettingsScreen() {
                 {phrase("This will permanently delete your account, all transactions, budgets, savings goals, and financial data. This cannot be undone.")}</Text>
             </View>
 
+            <Text style={styles.warningText}>{phrase('Confirm with your password or sign in again with your linked provider.')}</Text>
+            {providerLoadError && <TouchableOpacity onPress={() => setProviderLoadAttempt(value => value + 1)} disabled={deleteLoading} accessibilityRole="button">
+              <Text style={styles.fieldLabel}>{phrase('Retry sign-in options')}</Text>
+            </TouchableOpacity>}
+            {(['google', 'apple'] as const).filter(provider => deleteProviders.includes(provider)).map(provider =>
+              <TouchableOpacity key={provider} disabled={deleteLoading} accessibilityRole="button" style={styles.deleteBtnConfirm}
+                onPress={() => void handleConfirmDelete(provider)}>
+                <Text style={styles.deleteBtnConfirmText}>{phrase(provider === 'google' ? 'Confirm deletion with Google' : 'Confirm deletion with Apple')}</Text>
+              </TouchableOpacity>)}
             <Text style={styles.fieldLabel}>{phrase("Enter your password to confirm")}</Text>
             <View style={styles.passwordRow}>
               <TextInput
@@ -886,6 +939,7 @@ export default function SettingsScreen() {
                 placeholder={phrase("Password")}
                 placeholderTextColor={color.inkFaint}
                 value={deletePassword}
+                editable={!deleteLoading}
                 onChangeText={setDeletePassword}
                 secureTextEntry={!showDeletePassword}
                 autoCapitalize="none"
@@ -901,7 +955,7 @@ export default function SettingsScreen() {
 
             <TouchableOpacity
               style={[styles.deleteBtnConfirm, (!deletePassword.trim() || deleteLoading) && styles.submitBtnDisabled]}
-              onPress={handleConfirmDelete}
+              onPress={() => void handleConfirmDelete()}
               disabled={!deletePassword.trim() || deleteLoading}
               activeOpacity={0.8}
             >

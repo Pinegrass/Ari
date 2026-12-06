@@ -41,6 +41,11 @@ jest.mock('../../api/billing', () => ({
 
 const mockedReconcile = reconcileEntitlement as jest.Mock;
 
+beforeEach(() => {
+  // Existing purchase-contract cases exercise the explicitly enabled paid mode.
+  process.env.EXPO_PUBLIC_PAYWALL_ENABLED = 'true';
+});
+
 describe('isRevenueCatAvailable', () => {
   beforeEach(() => {
     mockPlatformOS = 'ios';
@@ -52,6 +57,21 @@ describe('isRevenueCatAvailable', () => {
   it('is unavailable on web', () => {
     mockPlatformOS = 'web';
     process.env.EXPO_PUBLIC_REVENUECAT_API_KEY = 'test_key';
+    expect(isRevenueCatAvailable()).toBe(false);
+  });
+
+  it('does not initialize purchases in the free release even with a store key', async () => {
+    process.env.EXPO_PUBLIC_PAYWALL_ENABLED = 'false';
+    process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY = 'appl_ios_key';
+    mockedPurchases.configure.mockClear();
+    expect(isRevenueCatAvailable()).toBe(false);
+    await expect(syncRevenueCatUser('free-user')).resolves.toBe(false);
+    expect(mockedPurchases.configure).not.toHaveBeenCalled();
+  });
+
+  it('defaults to free when paid mode is not explicitly enabled', () => {
+    delete process.env.EXPO_PUBLIC_PAYWALL_ENABLED;
+    process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY = 'appl_ios_key';
     expect(isRevenueCatAvailable()).toBe(false);
   });
 

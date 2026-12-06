@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { assertAccountStorageActive, isAccountDeleted, withAccountStorage } from './accountStorage';
 
 const LEGACY_NUDGE_DISMISSAL_KEY = 'ari_nudge_dismissal_v1';
 const NUDGE_DISMISSAL_PREFIX = 'ari_nudge_dismissals_v2:';
@@ -28,6 +29,7 @@ function activeDismissals(value: unknown, now: number): StoredNudgeDismissals {
 
 async function readDismissals(userId: string, now: number): Promise<StoredNudgeDismissals> {
   try {
+    if (await isAccountDeleted(userId)) return {};
     const raw = await AsyncStorage.getItem(nudgeDismissalStorageKey(userId));
     return activeDismissals(raw ? JSON.parse(raw) : null, now);
   } catch {
@@ -49,14 +51,25 @@ export async function dismissNudgeForUser(
   nudgeId: string,
   now: number = Date.now(),
 ): Promise<void> {
-  const dismissals = await readDismissals(userId, now);
-  dismissals[nudgeId] = now;
-  const bounded = activeDismissals(dismissals, now);
-  await AsyncStorage.setItem(
-    nudgeDismissalStorageKey(userId),
-    JSON.stringify(bounded),
-  );
-  // The v1 key was global and could suppress another account's nudge. Remove
-  // it only after the account-scoped write succeeds.
-  await AsyncStorage.removeItem(LEGACY_NUDGE_DISMISSAL_KEY).catch(() => {});
+  return withAccountStorage(userId, async () => {
+    await assertAccountStorageActive(userId);
+    const dismissals = await readDismissals(userId, now);
+    dismissals[nudgeId] = now;
+    const bounded = activeDismissals(dismissals, now);
+    await AsyncStorage.setItem(
+      nudgeDismissalStorageKey(userId),
+      JSON.stringify(bounded),
+    );
+    // The v1 key was global and could suppress another account's nudge. Remove
+    // it only after the account-scoped write succeeds.
+    await AsyncStorage.removeItem(LEGACY_NUDGE_DISMISSAL_KEY).catch(() => {});
+  });
+}
+
+export function eraseDeletedAccountDismissals(userId: string): Promise<void> {
+  return withAccountStorage(userId, async () => {
+    await AsyncStorage.removeItem(nudgeDismissalStorageKey(userId));
+    if (await AsyncStorage.getItem(nudgeDismissalStorageKey(userId))) throw new Error('Dismissal cleanup was not confirmed');
+    await AsyncStorage.removeItem(LEGACY_NUDGE_DISMISSAL_KEY);
+  });
 }

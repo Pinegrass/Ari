@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ViewStyle,
   TextStyle,
+  type AccessibilityState,
 } from 'react-native';
 import { color, font } from '../../theme/tokens';
 import { Layout } from '../../constants/layout';
@@ -23,6 +24,7 @@ interface ButtonProps {
   fullWidth?: boolean;
   accessibilityLabel?: string;
   accessibilityRole?: 'button' | 'link';
+  accessibilityState?: AccessibilityState;
 }
 
 const variantStyles: Record<Variant, { container: ViewStyle; text: TextStyle }> = {
@@ -59,6 +61,7 @@ export default function Button({
   fullWidth = false,
   accessibilityLabel,
   accessibilityRole = 'button',
+  accessibilityState,
 }: ButtonProps) {
   const vStyle = variantStyles[variant];
   const isDisabled = disabled || loading;
@@ -70,6 +73,7 @@ export default function Button({
       activeOpacity={0.75}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole={accessibilityRole}
+      accessibilityState={{...accessibilityState,disabled:isDisabled,busy:loading}}
       style={[
         styles.base,
         vStyle.container,

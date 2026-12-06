@@ -2279,7 +2279,7 @@
       "file": "src/screens/PrivacyPolicyScreen.tsx",
       "line": 88,
       "kind": "jsx",
-      "text": "To request data export or deletion, contact us at privacy@pinegrass.in."
+      "text": "To request data export or deletion, contact us at support@pinegrass.in."
     },
     {
       "file": "src/screens/PrivacyPolicyScreen.tsx",
@@ -2351,13 +2351,13 @@
       "file": "src/screens/PrivacyPolicyScreen.tsx",
       "line": 109,
       "kind": "jsx",
-      "text": "Email: privacy@pinegrass.in"
+      "text": "Email: support@pinegrass.in"
     },
     {
       "file": "src/screens/PrivacyPolicyScreen.tsx",
       "line": 110,
       "kind": "jsx",
-      "text": "Grievance Officer: privacy@pinegrass.in"
+      "text": "Grievance Officer: support@pinegrass.in"
     },
     {
       "file": "src/screens/PrivacyPolicyScreen.tsx",
@@ -2927,7 +2927,7 @@
       "file": "src/screens/TermsScreen.tsx",
       "line": 89,
       "kind": "jsx",
-      "text": "These Terms are governed by the laws of India. Any dispute arising from these Terms shall be subject to the exclusive jurisdiction of courts in Manipur, India. Before initiating formal proceedings, you agree to attempt resolution through our Grievance Officer at privacy@pinegrass.in."
+      "text": "These Terms are governed by the laws of India. Any dispute arising from these Terms shall be subject to the exclusive jurisdiction of courts in Manipur, India. Before initiating formal proceedings, you agree to attempt resolution through our Grievance Officer at support@pinegrass.in."
     },
     {
       "file": "src/screens/TermsScreen.tsx",
@@ -2957,7 +2957,7 @@
       "file": "src/screens/TermsScreen.tsx",
       "line": 100,
       "kind": "jsx",
-      "text": "Email: privacy@pinegrass.in"
+      "text": "Email: support@pinegrass.in"
     },
     {
       "file": "src/screens/TermsScreen.tsx",
@@ -3233,7 +3233,7 @@
       "file": "aritomo-web/app/account-deletion/page.tsx",
       "line": 28,
       "kind": "jsx",
-      "text": "Email us at privacy@pinegrass.in from the email address associated with your account. We will verify your identity and process your deletion request within 30 days."
+      "text": "Email us at support@pinegrass.in from the email address associated with your account. We will verify your identity and process your deletion request within 30 days."
     },
     {
       "file": "aritomo-web/app/account-deletion/page.tsx",
@@ -3293,7 +3293,7 @@
       "file": "aritomo-web/app/account-deletion/page.tsx",
       "line": 61,
       "kind": "jsx",
-      "text": "privacy@pinegrass.in"
+      "text": "support@pinegrass.in"
     },
     {
       "file": "aritomo-web/app/app/page.tsx",
@@ -3695,7 +3695,7 @@
       "file": "aritomo-web/app/privacy/page.tsx",
       "line": 154,
       "kind": "jsx",
-      "text": "Email: privacy@pinegrass.in"
+      "text": "Email: support@pinegrass.in"
     },
     {
       "file": "aritomo-web/app/privacy/page.tsx",

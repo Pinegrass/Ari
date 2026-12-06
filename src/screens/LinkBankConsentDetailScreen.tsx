@@ -65,9 +65,12 @@ export default function LinkBankConsentDetailScreen() {
     }
   };
 
+  const backButton = <Button variant="ghost" accessibilityLabel={localizeCopy('Go back')} onPress={() => navigation.goBack()} style={{ alignSelf: 'flex-start' }}>{localizeCopy('Go back')}</Button>;
+
   if (loading) {
     return (
       <ScreenShell edges={['top', 'bottom']} backgroundColor={c.cream}>
+        {backButton}
         <LoadingSpinner message={localizeCopy("Loading bank link…")} fullScreen />
       </ScreenShell>
     );
@@ -76,6 +79,7 @@ export default function LinkBankConsentDetailScreen() {
   if (error || !detail) {
     return (
       <ScreenShell edges={['top', 'bottom']} backgroundColor={c.cream}>
+        {backButton}
         <EmptyState
           emoji="📡"
           title={localizeCopy("Couldn't load this bank link")}

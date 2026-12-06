@@ -10,8 +10,15 @@ import {
   computeWidgetSnapshot,
   saveWidgetSnapshot,
   loadWidgetSnapshot,
+  loadWidgetLanguage,
+  clearWidgetSnapshot,
+  currentWidgetRevision,
+  widgetSnapshotIsFresh,
+  type WidgetScope,
 } from '../lib/widgetData';
 import type { Transaction } from '../types';
+import { getCurrentMonth } from '../utils/dateHelpers';
+import { requestSessionRevision } from '../lib/requestSession';
 
 /** Push the current snapshot to the OS widget host. Best-effort. */
 export async function pushWidgetUpdate(): Promise<void> {
@@ -22,10 +29,12 @@ export async function pushWidgetUpdate(): Promise<void> {
       import('react-native-android-widget'),
       import('./AriWidget'),
     ]);
-    const snapshot = await loadWidgetSnapshot();
+    const revision = currentWidgetRevision();
+    const session = requestSessionRevision();
+    const [snapshot, language] = await Promise.all([loadWidgetSnapshot(), loadWidgetLanguage()]);
     await requestWidgetUpdate({
       widgetName: ARI_WIDGET_NAME,
-      renderWidget: () => renderAriWidget(snapshot),
+      renderWidget: () => renderAriWidget(revision === currentWidgetRevision() && session === requestSessionRevision() && widgetSnapshotIsFresh(snapshot) ? snapshot : null, language),
       widgetNotFound: () => {
         /* widget not on the home screen — nothing to update */
       },
@@ -41,13 +50,27 @@ export async function pushWidgetUpdate(): Promise<void> {
  */
 export async function refreshAriWidget(
   transactions: Transaction[],
-  budgets: { limit: number }[],
+  budgets: { limit: number; userId?: string; month?: string }[],
+  scope: WidgetScope,
   now: Date = new Date(),
 ): Promise<void> {
+  const session = requestSessionRevision();
   try {
-    await saveWidgetSnapshot(computeWidgetSnapshot(transactions, budgets, now));
+    const month = getCurrentMonth(scope.reportTimezone,now);
+    const overall = scope.overallBudget;
+    const overallLimit = overall?.userId === scope.ownerId && overall.month === month ? overall.limit : null;
+    await saveWidgetSnapshot(computeWidgetSnapshot(
+      transactions.filter(row => row.userId === scope.ownerId || row.userId === ''),
+      budgets.filter(row => row.userId === scope.ownerId && row.month === month), now, overallLimit,
+      {currency:scope.currency ?? undefined,reportTimezone:scope.reportTimezone}), scope);
     await pushWidgetUpdate();
   } catch {
+    if (session === requestSessionRevision()) await clearAriWidget();
     /* a widget refresh must never affect the write that triggered it */
   }
+}
+
+export async function clearAriWidget(): Promise<void> {
+  await clearWidgetSnapshot();
+  await pushWidgetUpdate();
 }

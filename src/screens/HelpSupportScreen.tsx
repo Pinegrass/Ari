@@ -72,7 +72,7 @@ const FAQS: Faq[] = [
   }
 ];
 
-const SUPPORT_EMAIL = 'support@aritomo.in';
+const SUPPORT_EMAIL = 'dev@pinegrass.in';
 
 export default function HelpSupportScreen({ onBack }: Props) {
  const {phrase:localizeCopy}=useCopyLanguage();

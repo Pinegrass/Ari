@@ -1,27 +1,30 @@
-import { observeRequestAccount, resetRequestSession } from '../lib/requestSession';
+import { observeRequestAccount, resetRequestSession, requestSessionRevision, requestAccountId } from '../lib/requestSession';
 import React, {
   createContext,
   useContext,
   useState,
   useEffect,
   useCallback,
+  useRef,
 } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import * as authApi from '../api/auth';
 import { ApiError } from '../api/client';
-import { registerPushToken, clearPushToken } from '../api/push';
-import { getExpoPushToken } from '../lib/push';
+import { restorePushRegistration } from '../lib/pushRegistration';
 import { identifyUser, identifyRestoredUser, resetAnalytics, track } from '../lib/analytics';
 import { signOutGoogle } from '../lib/socialAuth';
 import { secureStorage } from '../lib/secureStorage';
 import { localStore } from '../lib/localStore';
 import { setBillAccount, isBillAccount, observeInitialBillSession } from '../lib/bills';
 import { cancelTomoCheckins, refreshTomoCheckins } from '../hooks/useNotifications';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { supabase, isSupabaseConfigured, retireSupabaseClient, subscribeAuthState } from '../lib/supabase';
+import { beginAuthAttempt, beginLocalLogout, persistLocalLogout, persistAuthToken, commitAuthAttempt, loadLogoutFence, restoredAuthIsActive, authGeneration, authPhase, assertAuthAttempt, boundedCleanup, AUTH_RECOVERY_MESSAGES, type AuthAttempt } from '../lib/authLifecycle';
 import { addBreadcrumb, captureError, setUserContext, clearUserContext } from '../config/sentry';
-import type { User, RegisterPayload } from '../types';
+import type { User } from '../types';
 import { refreshEntitlements, syncRevenueCatUser } from '../lib/revenuecat';
+import { clearAriWidget } from '../widgets/updateWidget';
+import { cacheUser, readCachedUser, isProfileSessionCurrent } from '../lib/accountProfileCache';
+import { localTokenOwner } from '../lib/sessionIdentity';
 import {
   authApiErrorCode,
   trackAuthAttempt,
@@ -32,89 +35,16 @@ import {
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
+  authIssue: string | null;
   login: (email: string, password: string) => Promise<void>;
-  register: (payload: RegisterFormData) => Promise<void>;
   logout: () => Promise<void>;
   /** PATCH profile fields (name, country, monthlyIncome, upiVpa) and keep
    * context + cache in sync with the server-returned user. */
+  completeOnboarding: (name: string, country: string, currency: string, timezone: string) => Promise<void>;
   updateProfile: (patch: authApi.PatchMePayload) => Promise<void>;
   /** Hydrate the context from an already-persisted session (e.g. after
    * Google OAuth or phone-OTP stash the access_token themselves). */
-  refreshFromSession: (user: User, provider?: Exclude<AuthMethodProvider, 'email'>) => Promise<void>;
-}
-
-export interface RegisterFormData {
-  name: string;
-  email: string;
-  password: string;
-  phone?: string;
-  age_group?: string;
-  ageGroup?: string;
-  income_range?: string;
-  incomeBracket?: string;
-  primary_goal?: string;
-  mainGoal?: string;
-  country?: string;
-}
-
-const AGE_GROUP_TO_API: Record<string, string> = {
-  teen: 'under-18',
-  young: '25-35',
-  adult: '36-50',
-  senior: '50+',
-};
-
-const MAIN_GOAL_TO_API: Record<string, string> = {
-  save: 'save_more',
-  debt: 'pay_debt',
-  invest: 'invest',
-  budget: 'save_more',
-  emergency: 'build_emergency',
-  home: 'buy_home',
-};
-
-// AsyncStorage key for the cached User row. We hydrate this on cold start so
-// the user lands on Dashboard immediately instead of bouncing through
-// Login → Loading on every transient network hiccup. Validated in background
-// against /auth/me; on a real 401 we wipe everything.
-const USER_CACHE_KEY = 'ari_user';
-
-function buildRegisterPayload(data: RegisterFormData): RegisterPayload {
-  return {
-    name: (data.name || '').trim(),
-    email: (data.email || '').trim().toLowerCase(),
-    password: data.password,
-    phone: data.phone?.trim(),
-    ageGroup:
-      data.ageGroup ||
-      AGE_GROUP_TO_API[data.age_group ?? ''] ||
-      '25-35',
-    incomeBracket: data.incomeBracket || data.income_range || '15k-30k',
-    mainGoal:
-      data.mainGoal ||
-      MAIN_GOAL_TO_API[data.primary_goal ?? ''] ||
-      'save_more',
-    country: data.country || 'IN',
-  };
-}
-
-async function cacheUser(u: User | null): Promise<void> {
-  try {
-    if (u) await AsyncStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
-    else await AsyncStorage.removeItem(USER_CACHE_KEY);
-  } catch {
-    /* noop — best-effort cache */
-  }
-}
-
-async function readCachedUser(): Promise<User | null> {
-  try {
-    const raw = await AsyncStorage.getItem(USER_CACHE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as User;
-  } catch {
-    return null;
-  }
+  refreshFromSession: (user: User, provider?: Exclude<AuthMethodProvider, 'email'>, attempt?: AuthAttempt) => Promise<void>;
 }
 
 /**
@@ -127,14 +57,17 @@ async function readCachedUser(): Promise<User | null> {
 async function adoptSessionIntoSupabase(
   accessToken: string,
   refreshToken: string | undefined,
+  attempt: AuthAttempt,
 ): Promise<void> {
   if (!refreshToken) return;
   if (!isSupabaseConfigured()) return;
+  assertAuthAttempt(attempt);
+  const auth = supabase.auth;
   try {
-    await supabase.auth.setSession({
+    await boundedCleanup(auth.setSession({
       access_token: accessToken,
       refresh_token: refreshToken,
-    });
+    }), 'Session refresh setup timed out');
   } catch (err) {
     // Non-fatal. Login still succeeded; auto-refresh is now off, which is
     // exactly the pre-fix behavior. Capture for visibility but don't bubble.
@@ -149,13 +82,16 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const authEpoch = useRef(0);
+  const [authIssue, setAuthIssue] = useState<string | null>(null);
+  const logoutInFlight = useRef<Promise<void> | null>(null);
 
   // Wrap the React setter so anywhere we update `user`, the AsyncStorage
   // cache stays in lockstep. Avoids subtle drift between cache + state.
   const setUserAndCache = useCallback((u: User | null) => {
     observeRequestAccount(u?.id ?? null);
     void setBillAccount(u?.id ?? null).catch(() => {});
-    void cancelTomoCheckins().then(() => { if (u) return refreshTomoCheckins(); }).catch(() => {});
+    void cancelTomoCheckins().then(() => { if (u && !u.countrySetupRequired) return refreshTomoCheckins(); }).catch(() => {});
     setUser(u);
     void cacheUser(u);
   }, []);
@@ -163,9 +99,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!user?.trialEndsAt) return;
     let active = true;
+    const epoch = authEpoch.current;
     const refresh = () => {
-      void authApi.getMe().then(me => {
-        if (active) setUserAndCache(me);
+      void authApi.getMe().then(async me => {
+        if (active && me.id === user.id && await isProfileSessionCurrent(me.id)
+            && epoch === authEpoch.current) setUserAndCache(me);
       }).catch(() => { /* Backend still enforces trial expiry while offline. */ });
     };
     const remaining = Date.parse(user.trialEndsAt) - Date.now();
@@ -177,6 +115,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id, user?.trialEndsAt, setUserAndCache]);
 
   useEffect(() => {
+    let active = true;
+    const epoch = authEpoch.current;
     if (!user) {
       void syncRevenueCatUser(null).catch((error) => {
         if (__DEV__) console.warn('[RevenueCat] identity sync failed', error);
@@ -186,14 +126,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Login-time entitlement refresh: SDK-side Pro + server-side free means a
     // webhook was missed — the backend verifies with RevenueCat and repairs.
     void refreshEntitlements(String(user.id), user.tier)
-      .then((pro) => {
-        if (pro && user.tier !== 'pro') {
+      .then(async (pro) => {
+        if (active && pro && user.tier !== 'pro' && await isProfileSessionCurrent(user.id)
+            && epoch === authEpoch.current) {
           setUserAndCache({ ...user, tier: 'pro' });
         }
       })
       .catch((error) => {
         if (__DEV__) console.warn('[RevenueCat] entitlement refresh failed', error);
       });
+    return () => { active = false; };
   }, [setUserAndCache, user]);
 
   // Cold-start hydration. The order matters:
@@ -204,36 +146,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   //      keep what we have and the user stays signed in.
   useEffect(() => {
     let cancelled = false;
+    const epoch = authEpoch.current;
     (async () => {
       try {
+        if (await loadLogoutFence()) {
+          resetRequestSession(); setUser(null); setLoading(false);
+          void cacheUser(null);
+          return;
+        }
         const token = await secureStorage.getItem('ari_token');
+        if (cancelled || epoch !== authEpoch.current) return;
         if (!token) {
-          await cacheUser(null);
+          resetRequestSession();
+          void cacheUser(null);
           if (!cancelled) setLoading(false);
           return;
         }
 
-        const cached = await readCachedUser();
-        if (cached && !cancelled) {
+        const cached = await readCachedUser(token);
+        if (cached && !cancelled && epoch === authEpoch.current) {
           observeRequestAccount(cached.id);
-          setUser(cached);
+          restoredAuthIsActive(); setUser(cached);
           // Cached data is usable offline; server validation must not block navigation.
           setLoading(false);
         }
 
         addBreadcrumb('auth', 'startup: validating cached session');
+        if (cancelled || epoch !== authEpoch.current) return;
         try {
           const me = await authApi.getMe();
-          if (!cancelled) { setUserAndCache(me); identifyRestoredUser(me.id); }
+          if (!cancelled && await isProfileSessionCurrent(me.id) && epoch === authEpoch.current) {
+            restoredAuthIsActive(); setUserAndCache(me); identifyRestoredUser(me.id);
+          }
         } catch (err) {
-          if (err instanceof ApiError && err.status === 401) {
+          const owner = localTokenOwner(token);
+          if (err instanceof ApiError && err.status === 401 && owner
+              && await isProfileSessionCurrent(owner) && epoch === authEpoch.current) {
             // Real auth failure — token is invalid or expired beyond refresh.
             addBreadcrumb('auth', 'startup: 401 from /me, clearing session', 'warning');
-            resetRequestSession();
-            resetAnalytics();
-            await secureStorage.removeItem('ari_token');
-            await cacheUser(null);
-            if (!cancelled) { void setBillAccount(null).catch(() => {}); void cancelTomoCheckins(); setUser(null); }
+            authEpoch.current += 1;
+            const attempt = beginLocalLogout(); retireSupabaseClient();
+            resetAnalytics(); clearUserContext(); setUser(null); setLoading(false);
+            void cacheUser(null); void setBillAccount(null).catch(() => {}); void cancelTomoCheckins();
+            void boundedCleanup(clearAriWidget(), 'Widget cleanup timed out').catch(() => {});
+            await boundedCleanup(persistLocalLogout(attempt), 'Local sign-out timed out').catch(() => {
+              if (attempt.generation === authGeneration()) setAuthIssue(AUTH_RECOVERY_MESSAGES.logout_storage);
+            });
           } else {
             // Transient (network, 5xx, server cold start). Keep the cached
             // user logged in — the navigator already showed them Main.
@@ -244,6 +202,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             );
           }
         }
+      } catch {
+        if (!cancelled && epoch === authEpoch.current) { setUser(null); setAuthIssue(AUTH_RECOVERY_MESSAGES.logout_storage); }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -259,13 +219,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!isSupabaseConfigured()) return;
     let sub: { unsubscribe: () => void } | null = null;
     try {
-      const { data } = supabase.auth.onAuthStateChange((event, session) => {
-        if(event === 'SIGNED_OUT') { resetRequestSession(); resetAnalytics(); void setBillAccount(null).catch(() => {}); void cancelTomoCheckins(); setUser(null); void cacheUser(null); }
-        if(session?.user?.id) {
+      const unsubscribe = subscribeAuthState((event, session) => {
+        if (event === 'SIGNED_OUT' && authPhase() === 'active') {
+          authEpoch.current += 1;
+          const attempt = beginLocalLogout();
+          retireSupabaseClient(); resetAnalytics(); clearUserContext();
+          setUser(null); setLoading(false);
+          void cacheUser(null);
+          void persistLocalLogout(attempt).catch(() => setAuthIssue(AUTH_RECOVERY_MESSAGES.logout_storage));
+          void clearAriWidget().catch(() => {});
+          void setBillAccount(null).catch(() => {}); void cancelTomoCheckins();
+          return;
+        }
+        if (authPhase() === 'signedout' || authPhase() === 'authenticating') return;
+        if (session?.user?.id) {
+          if (requestAccountId() && requestAccountId() !== session.user.id) return;
           observeRequestAccount(session.user.id);
           if (!isBillAccount(session.user.id)) {
-            // INITIAL_SESSION precedes backend /me validation; it must not
-            // discard a matching cold-start tap or authorize bill access.
             if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
               void observeInitialBillSession(session.user.id).catch(() => {});
             } else { void setBillAccount(null).catch(() => {}); }
@@ -273,11 +243,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
         if (event === 'TOKEN_REFRESHED' && session?.access_token) {
-          addBreadcrumb('auth', 'TOKEN_REFRESHED — mirroring to ari_token');
-          void secureStorage.setItem('ari_token', session.access_token);
+          void persistAuthToken({generation:authGeneration()}, session.access_token, session.user.id).catch(() => {});
         }
       });
-      sub = data.subscription;
+      sub = { unsubscribe };
     } catch (err) {
       captureError(err instanceof Error ? err : new Error('onAuthStateChange wiring failed'), {
         where: 'AuthContext.subscribeAuthState',
@@ -290,35 +259,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Register the device's Expo push token with the backend. Silent
   // failure is fine — push notifications are an opportunistic channel.
-  const attemptPushRegister = async () => {
+  const attemptPushRegister = async (profile: User) => {
     try {
-      const token = await getExpoPushToken();
-      if (token) await registerPushToken(token);
+      await restorePushRegistration(profile.id, profile.pushNotificationsEnabled === true);
     } catch {
       /* noop */
     }
   };
 
   const login = useCallback(async (email: string, password: string) => {
+    authEpoch.current += 1;
+    const attempt = await beginAuthAttempt();
+    retireSupabaseClient(); setAuthIssue(null);
     addBreadcrumb('auth', 'login: attempt');
     trackAuthAttempt({ provider: 'email', flow: 'password', stage: 'credential_exchange' });
     try {
       const { token, refresh_token, user: u } = await authApi.login(email, password);
+      if (typeof u.countrySetupRequired !== 'boolean') throw new ApiError(426, 'Updated account service required');
       trackAuthResult({
         provider: 'email',
         flow: 'password',
         stage: 'credential_exchange',
         outcome: 'success',
       });
-      observeRequestAccount(u.id);
-      await secureStorage.setItem('ari_token', token);
-      await adoptSessionIntoSupabase(token, refresh_token);
+      assertAuthAttempt(attempt);
+      await persistAuthToken(attempt, token, u.id);
+      await adoptSessionIntoSupabase(token, refresh_token, attempt);
+      await commitAuthAttempt(attempt, u.id);
+      assertAuthAttempt(attempt);
       setUserAndCache(u);
       setUserContext({ id: u.id, email: u.email, name: u.name });
       identifyUser(u.id, { tier: u.tier ?? 'free', age_group: u.ageGroup });
       track('login_success', { provider: 'email' });
       addBreadcrumb('auth', 'login: success');
-      attemptPushRegister();
+      if (!u.countrySetupRequired) attemptPushRegister(u);
     } catch (error) {
       trackAuthResult({
         provider: 'email',
@@ -331,74 +305,80 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [setUserAndCache]);
 
-  const register = useCallback(async (formData: RegisterFormData) => {
-    addBreadcrumb('auth', 'register: attempt');
-    const payload = buildRegisterPayload(formData);
-    const { token, refresh_token, user: u } = await authApi.register(payload);
-    observeRequestAccount(u.id);
-    await secureStorage.setItem('ari_token', token);
-    await adoptSessionIntoSupabase(token, refresh_token);
-    setUserAndCache(u);
-    setUserContext({ id: u.id, email: u.email, name: u.name });
-    identifyUser(u.id, { tier: u.tier ?? 'free', age_group: u.ageGroup });
-    track('register_success');
-    addBreadcrumb('auth', 'register: success');
-    attemptPushRegister();
-  }, [setUserAndCache]);
-
-  const logout = useCallback(async () => {
-    void setBillAccount(null).catch(() => {});
-    void cancelTomoCheckins();
-    resetRequestSession();
-    resetAnalytics();
-    addBreadcrumb('auth', 'logout: starting');
-    // Best-effort detach the token so the backend stops pushing to this
-    // device. If the network is offline we just wipe local state.
-    try {
-      await clearPushToken();
-    } catch {
-      /* noop */
-    }
-    // Tear down the Supabase session so onAuthStateChange stops firing
-    // refreshes for a user who is no longer signed in.
-    if (isSupabaseConfigured()) {
-      try { await supabase.auth.signOut(); } catch { /* noop */ }
-    }
-    // Clear local Google session so next signIn re-prompts the account picker.
-    await signOutGoogle();
-    await secureStorage.removeItem('ari_token');
-    await cacheUser(null);
-    // Wipe the offline transaction store so the next account that signs in on
-    // this device starts clean instead of inheriting these rows.
-    try {
-      await localStore.clear();
-    } catch {
-      /* noop */
-    }
-    setUser(null);
-    clearUserContext();
-    resetAnalytics();
-    addBreadcrumb('auth', 'logout: complete');
+  const logout = useCallback((): Promise<void> => {
+    if (logoutInFlight.current) return logoutInFlight.current;
+    authEpoch.current += 1;
+    // Capture before invalidation. Cleanup never reads a future owner's token.
+    const oldOwner = requestAccountId();
+    const oldToken = secureStorage.getItem('ari_token');
+    const attempt = beginLocalLogout();
+    const retired = retireSupabaseClient();
+    setUser(null); setLoading(false); setAuthIssue(null);
+    resetAnalytics(); clearUserContext();
+    void cacheUser(null);
+    void setBillAccount(null).catch(() => {}); void cancelTomoCheckins();
+    void localStore.detach().catch(() => {});
+    void boundedCleanup(clearAriWidget(), 'Widget cleanup timed out').catch(() => {});
+    // A timed-out retired SDK is harmless: its storage + events are fenced.
+    void oldToken.then(token => {
+      if (!token || attempt.generation !== authGeneration() || authPhase() !== 'signedout'
+          || localTokenOwner(token) !== oldOwner) return;
+      if (retired) void boundedCleanup(retired.auth.admin.signOut(token, 'local'), 'Remote sign-out timed out').catch(() => {});
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
+      void fetch(`${process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:5000/api'}/auth/push-token`, {
+        method: 'DELETE', headers: {Authorization: `Bearer ${token}`}, signal: controller.signal,
+      }).catch(() => {}).finally(() => clearTimeout(timer));
+    }).catch(() => {});
+    void signOutGoogle().catch(() => {});
+    const cleanup = boundedCleanup(persistLocalLogout(attempt), 'Sign-out storage is still finishing.').catch(() => {
+      if (attempt.generation === authGeneration()) setAuthIssue(AUTH_RECOVERY_MESSAGES.logout_storage);
+    }).finally(() => { if (logoutInFlight.current === cleanup) logoutInFlight.current = null; });
+    logoutInFlight.current = cleanup;
+    return cleanup;
   }, []);
 
   const refreshFromSession = useCallback(async (
     u: User,
     provider?: Exclude<AuthMethodProvider, 'email'>,
+    attempt?: AuthAttempt,
   ) => {
-    setUserAndCache(u);
+    if (typeof u.countrySetupRequired !== 'boolean') throw new ApiError(426, 'Updated account service required');
+    if (attempt) {
+      await commitAuthAttempt(attempt, u.id);
+      assertAuthAttempt(attempt);
+    } else {
+      // Existing profile/setup/trial refreshes are not new sign-ins and may not
+      // clear a logout fence or adopt another owner's session.
+      const revision = requestSessionRevision(), generation = authGeneration();
+      if (authPhase() !== 'active' || requestAccountId() !== u.id || !await isProfileSessionCurrent(u.id)
+          || revision !== requestSessionRevision() || generation !== authGeneration()) throw new Error('Account changed');
+    }
+    authEpoch.current += 1;
+    setAuthIssue(null); setUserAndCache(u);
     setUserContext({ id: u.id, email: u.email, name: u.name });
     identifyUser(u.id, { tier: u.tier ?? 'free', age_group: u.ageGroup });
     if (provider) track('login_success', { provider });
-    attemptPushRegister();
+    if (!u.countrySetupRequired) attemptPushRegister(u);
+  }, [setUserAndCache]);
+
+  const completeOnboarding = useCallback(async (name: string, country: string, currency: string, timezone: string) => {
+    const revision = requestSessionRevision();
+    const updated = await authApi.completeOnboarding(name, country, currency, timezone);
+    if (revision !== requestSessionRevision() || requestAccountId() !== updated.id) throw new Error('Account changed');
+    setUserAndCache(updated);
+    attemptPushRegister(updated);
   }, [setUserAndCache]);
 
   const updateProfile = useCallback(async (patch: authApi.PatchMePayload) => {
+    const revision = requestSessionRevision();
     const updated = await authApi.patchMe(patch);
+    if (revision !== requestSessionRevision() || requestAccountId() !== updated.id) throw new Error('Account changed');
     setUserAndCache(updated);
   }, [setUserAndCache]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshFromSession, updateProfile }}>
+    <AuthContext.Provider value={{ user, loading, authIssue, login, logout, refreshFromSession, updateProfile, completeOnboarding }}>
       {children}
     </AuthContext.Provider>
   );

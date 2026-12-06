@@ -1,0 +1,21 @@
+appId: com.pinegrass.ari
+name: Read fictional transactions
+---
+- scrollUntilVisible:
+    element:
+      text: "View all transactions"
+    direction: DOWN
+- tapOn: "View all transactions"
+- extendedWaitUntil:
+    visible: "Transactions"
+    timeout: 30000
+- assertVisible: "Show trends"
+- scrollUntilVisible:
+    element:
+      text: ".*Weekly groceries.*"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      text: "Show trends"
+    direction: UP
+- assertVisible: "Transactions"

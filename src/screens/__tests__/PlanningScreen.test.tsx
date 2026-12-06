@@ -25,7 +25,7 @@ it('requires confirmation and shows the server estimate in the account currency'
   fireEvent.press(screen.getByText('Confirm and calculate'));
   expect(savePlanning).not.toHaveBeenCalled();
   fireEvent.press(screen.getByRole('checkbox'));
-  (savePlanning as jest.Mock).mockResolvedValue({inputs:null,status:'ready',estimate:{remaining:'900',perDay:'90',days:10,obligations:'0'}});
+  (savePlanning as jest.Mock).mockResolvedValue({inputs:{currency:'USD',cash:'1000',reserve:'100',payday:'2027-01-01',complete:true,obligations:[]},status:'ready',estimate:{remaining:'900',perDay:'90',days:10,obligations:'0'}});
   await fireEventAsync.press(screen.getByText('Confirm and calculate'));
   expect(savePlanning).toHaveBeenCalledWith(expect.objectContaining({currency:'USD',cash:'1000',complete:true}));
   expect(screen.getByText('Estimated remainder: $900.00')).toBeTruthy();
@@ -43,6 +43,6 @@ it('validates missing inputs before calling the server',async()=>{
  fireEvent.press(screen.getByRole('checkbox'));
  fireEvent.press(screen.getByText('Confirm and calculate'));
  expect(savePlanning).not.toHaveBeenCalled();
- expect(screen.getAllByText(/Enter an amount from/)).toHaveLength(2);
+ expect(screen.getAllByText('Enter a valid amount using this currency’s decimal places.')).toHaveLength(2);
  expect(screen.getByText('Choose a payday after today and within 90 days.')).toBeTruthy();
 });

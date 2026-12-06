@@ -2,7 +2,15 @@ import {randomUUID} from 'expo-crypto';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {getPlanning,savePlanning,deletePlanning,type PlanningInputs,type PlanningResult} from '../api/product';
 import {track} from '../lib/analytics';
-export function usePlanning(currency:string, revision='', accountKey=''){
+import {canonicalPlanningInputs,localizePlanningInputs} from '../utils/planningValidation';
+import {assertMoneyValues} from '../utils/reportMoney';
+import {currencyMinorUnit} from '../utils/globalLocales';
+function validateResult(value:PlanningResult,currency:string){
+  currencyMinorUnit(currency);
+  if(value.inputs){if(value.inputs.currency!==currency)throw new Error('Different planning currency');assertMoneyValues([value.inputs.cash,value.inputs.reserve,...value.inputs.obligations.map(row=>row.amount)],currency);}
+  if(value.estimate){if(!value.inputs)throw new Error('Missing planning currency');assertMoneyValues([value.estimate.remaining,value.estimate.obligations,value.estimate.perDay],currency);}
+}
+export function usePlanning(currency:string, revision='', accountKey='',localeTag?:string){
   const empty=():PlanningInputs=>({cash:'',reserve:'',payday:'',currency,complete:false,obligations:[]});
   const [form,setForm]=useState<PlanningInputs>(empty),[result,setResult]=useState<PlanningResult|null>(null);
   const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(false),[attempt,setAttempt]=useState(0);
@@ -29,14 +37,15 @@ export function usePlanning(currency:string, revision='', accountKey=''){
     setLoading(true);setResult(null);
     getPlanning().then(value=>{
       if(current!==generation.current)return;
+      validateResult(value,currency);
       baseRevision.current=value.revision??null;
       setResult(dirty.current?null:value);
-      if(!dirty.current)setForm(value.inputs?.currency===currency?{...value.inputs,complete:false}:{cash:'',reserve:'',payday:'',currency,complete:false,obligations:[]});
+      if(!dirty.current)setForm(value.inputs?.currency===currency?{...localizePlanningInputs(value.inputs,localeTag),complete:false}:{cash:'',reserve:'',payday:'',currency,complete:false,obligations:[]});
       setError(false);
     }).catch(()=>{if(current===generation.current){setErrorOperation('load');setError(true);}})
       .finally(()=>{if(current===generation.current)setLoading(false);});
     return cancelRequests;
-  },[currency,attempt,revision,accountKey,cancelRequests]);
+  },[currency,attempt,revision,accountKey,cancelRequests,localeTag]);
   useEffect(()=>{
     if(!result?.estimate||!result.confirmedAt)return;
     const expires=Date.parse(result.expiresAt??'') || Date.parse(result.confirmedAt)+24*60*60*1000;
@@ -49,7 +58,7 @@ export function usePlanning(currency:string, revision='', accountKey=''){
   const save=async()=>{
     if(busy)return;
     const current=++generation.current;setBusy(true);setError(false);
-    try{const attempt=confirmation.current??{id:randomUUID(),base:baseRevision.current};confirmation.current=attempt;const value=await savePlanning({...form,currency,confirmationId:attempt.id,baseRevision:attempt.base});track('planning_saved');if(current===generation.current){confirmation.current=null;deletion.current=null;baseRevision.current=value.revision??null;dirty.current=false;setResult(value);}}
+    try{const canonical=canonicalPlanningInputs({...form,currency},localeTag);const attempt=confirmation.current??{id:randomUUID(),base:baseRevision.current};confirmation.current=attempt;const value=await savePlanning({...canonical,confirmationId:attempt.id,baseRevision:attempt.base});validateResult(value,currency);track('planning_saved');if(current===generation.current){confirmation.current=null;deletion.current=null;baseRevision.current=value.revision??null;dirty.current=false;setResult(value);}}
     catch(error){if(current===generation.current){const conflict=typeof error==='object'&&error!==null&&'status' in error&&error.status===409;if(conflict)confirmation.current=null;setErrorOperation(conflict?'load':'save');setError(true);}}finally{setBusy(false);}
   };
   const clear=async()=>{

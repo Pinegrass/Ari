@@ -1,0 +1,40 @@
+appId: com.pinegrass.ari
+name: Normal isolated existing-email login
+---
+# The owned simulator is freshly installed and normally launched by the
+# helper; the pre-auth image proves real onboarding before this flow.
+- extendedWaitUntil:
+    visible: "Skip"
+    timeout: 30000
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "I already have an account"
+    timeout: 30000
+- tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Continue with Ari"
+    timeout: 30000
+- tapOn: 'Existing email account\? Sign in'
+- tapOn: "you@example.com"
+- inputText: ${MAESTRO_EMAIL}
+- hideKeyboard
+- tapOn: "Your password"
+- inputText: ${MAESTRO_PASSWORD}
+- hideKeyboard
+- tapOn: "Sign In"
+- tapOn:
+    text: "Don.t Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "Recent entries"
+    timeout: 60000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: ${MAESTRO_EMAIL_REGEX}
+    timeout: 20000
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Recent entries"
+    timeout: 30000
+- assertVisible:
+    id: "txn-row-0"

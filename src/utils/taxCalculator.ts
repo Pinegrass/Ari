@@ -12,6 +12,7 @@
  */
 
 import type { TaxEstimate, TaxComparison } from '../types';
+import { isTaxEstimatorAvailable, requireTaxEstimatorAvailable } from './taxCapability';
 
 // ─── Shared types ───────────────────────────────────────────────────────────
 
@@ -351,17 +352,21 @@ const ENGINES: Record<string, TaxEngine> = {
 
 export function getTaxEngine(country: string | null | undefined): TaxEngine {
   const code = (country || '').toUpperCase();
-  return ENGINES[code] ?? globalEngine;
+  const engine = ENGINES[code] ?? globalEngine;
+  return { ...engine,
+    calculate(input) { requireTaxEstimatorAvailable(code); return engine.calculate(input); },
+    compare: engine.compare ? (input) => { requireTaxEstimatorAvailable(code); return engine.compare!(input); } : undefined,
+  };
 }
 
 export function getSupportedTaxCountries(): string[] {
-  return Object.keys(ENGINES);
+  return Object.keys(ENGINES).filter(isTaxEstimatorAvailable);
 }
 
 /** Quick check: does this country have a dedicated tax engine (vs generic)? */
 export function hasDedicatedTaxEngine(country: string | null | undefined): boolean {
   const code = (country || '').toUpperCase();
-  return code in ENGINES;
+  return code in ENGINES && isTaxEstimatorAvailable(code);
 }
 
 // ─── Backward-compat exports (existing callers) ─────────────────────────────

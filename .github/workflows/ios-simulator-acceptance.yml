@@ -1,0 +1,46 @@
+name: iOS existing-artifact acceptance and screenshots
+
+on:
+  push:
+    branches: [codex/ari-ios-worldwide-ui]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ari-ios-existing-artifact-acceptance
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    if: github.repository == 'Pinegrass/Ari' && github.ref == 'refs/heads/codex/ari-ios-worldwide-ui'
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Prepare pinned tools and verify existing simulator app
+        timeout-minutes: 12
+        run: python3 scripts/ios-acceptance/run_capture.py prepare
+      - name: Normal UI acceptance and genuine iPhone screenshots
+        timeout-minutes: 20
+        env:
+          MAESTRO_EMAIL: ${{ secrets.ARI_IOS_ACCEPTANCE_EMAIL }}
+          MAESTRO_PASSWORD: ${{ secrets.ARI_IOS_ACCEPTANCE_PASSWORD }}
+        run: python3 scripts/ios-acceptance/run_capture.py capture
+      - name: Stop only this job's simulator
+        if: always()
+        timeout-minutes: 2
+        run: python3 scripts/ios-acceptance/run_capture.py cleanup
+      - name: Upload only post-assertion captures and sanitized provenance
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ari-ios-66-authentic-captures-${{ github.run_id }}
+          path: ${{ runner.temp }}/ari-ios-66/public/
+          if-no-files-found: warn
+          retention-days: 7
+          include-hidden-files: false

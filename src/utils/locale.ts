@@ -8,6 +8,9 @@
  *   formatCurrency(125000, loc); // "$1,250.00" or "₹1,25,000"
  */
 
+import {COUNTRIES, getCountryMetadata, getCurrencyMetadata} from './globalLocales';
+import {parseLocalizedMoneyInput} from './moneyUnits';
+
 export interface LocaleInfo {
   code: string;          // ISO 3166-1 alpha-2, e.g. "IN", "US"
   name: string;          // Display name, e.g. "India"
@@ -17,6 +20,8 @@ export interface LocaleInfo {
   numberingSystem: 'indian' | 'western';
   /** Whether entry and display support minor currency units, including paise. */
   usesDecimalAmounts: boolean;
+  minorUnit?: number;
+  timezone?: string;
   incomeBrackets: IncomeBracket[];
 }
 
@@ -109,11 +114,21 @@ const GLOBAL_LOCALE: Omit<LocaleInfo, 'code' | 'incomeBrackets'> & { incomeBrack
   ],
 };
 
-function buildLocale(code: string): LocaleInfo {
-  const data = LOCALE_DATA[code] ?? GLOBAL_LOCALE;
+function buildLocale(code: string, selectedCurrency?: string | null, language?: string): LocaleInfo {
+  const country = getCountryMetadata(code);
+  const currency = selectedCurrency ?? country?.currency ?? (country ? 'XXX' : GLOBAL_LOCALE.currency);
+  const metadata = getCurrencyMetadata(currency);
+  const localeTag = language ? `${language === 'pt-BR' ? 'pt' : language}-${code === 'GLOBAL' ? 'US' : code}` : country?.localeTag ?? GLOBAL_LOCALE.localeTag;
+  let symbol = currency;
+  try { symbol = new Intl.NumberFormat(localeTag, {style:'currency',currency,currencyDisplay:'narrowSymbol'}).formatToParts(0).find(part=>part.type==='currency')?.value ?? currency; } catch { /* ISO label remains explicit. */ }
+  const data = LOCALE_DATA[code] ?? (country ? {
+    ...GLOBAL_LOCALE, name:country.name, currency, symbol, localeTag,
+    usesDecimalAmounts:(metadata?.minorUnit ?? 2)>0, incomeBrackets:[],
+  } : GLOBAL_LOCALE);
   return {
     code,
     ...data,
+    currency, symbol, localeTag, minorUnit:metadata?.minorUnit ?? 2,
     incomeBrackets: data.incomeBrackets.map((b, i) => ({
       ...b,
       value: `bracket_${i}`,
@@ -123,11 +138,11 @@ function buildLocale(code: string): LocaleInfo {
 
 // ── Public API ──────────────────────────────────────────────────────────────
 
-export const SUPPORTED_COUNTRIES: string[] = Object.keys(LOCALE_DATA);
+export const SUPPORTED_COUNTRIES: string[] = Object.keys(COUNTRIES);
 
-export function getLocale(countryCode: string | null | undefined): LocaleInfo {
+export function getLocale(countryCode: string | null | undefined, currency?: string | null, language?: string): LocaleInfo {
   const code = (countryCode || '').toUpperCase();
-  return buildLocale(code in LOCALE_DATA ? code : 'GLOBAL');
+  return buildLocale(code in COUNTRIES ? code : 'GLOBAL', currency, language);
 }
 
 export function formatCurrency(amount: number, locale?: LocaleInfo | string | null): string {
@@ -136,57 +151,33 @@ export function formatCurrency(amount: number, locale?: LocaleInfo | string | nu
     : locale;
 
   const a = Math.abs(amount);  // formatCurrency always shows absolute value
-  return loc.symbol + formatMagnitude(a, loc);
+  return formatLocalizedMagnitude(a, loc);
 }
 
-/** Split into whole units + cents, carrying 4.999 → 5 across the boundary. */
-function splitCents(a: number): { whole: number; cents: number } {
-  let whole = Math.floor(a);
-  let cents = Math.round((a - whole) * 100);
-  if (cents === 100) { whole += 1; cents = 0; }
-  return { whole, cents };
-}
-
-function formatMagnitude(a: number, loc: LocaleInfo): string {
-  const { whole, cents } = splitCents(a);
-  const grouped = loc.numberingSystem === 'indian' && whole >= 100000
-    ? formatIndian(whole)
-    : formatWestern(whole);
-  const frac = cents > 0 && loc.usesDecimalAmounts
-    ? '.' + String(cents).padStart(2, '0')
-    : '';
-  return grouped + frac;
-}
-
-/**
- * Standard Western numbering: 1,250,000
- */
-function formatWestern(whole: number): string {
-  return whole.toLocaleString('en-US', {
-    maximumFractionDigits: 0,
-    minimumFractionDigits: 0,
-  });
-}
-
-/**
- * Indian numbering: 12,50,000 (lakhs, crores)
- * 125000 → "1,25,000"
- * 1500000 → "15,00,000"
- */
-function formatIndian(whole: number): string {
-  const s = String(whole);
-  if (s.length <= 3) return s;
-
-  const last3 = s.slice(-3);
-  let rest = s.slice(0, -3);
-  const groups: string[] = [last3];
-
-  while (rest.length > 0) {
-    groups.unshift(rest.slice(-2));
-    rest = rest.slice(0, -2);
+function formatLocalizedMagnitude(amount: number, loc: LocaleInfo): string {
+  const digits = loc.minorUnit ?? 2;
+  // Hermes on iOS supports format(), but may omit formatToParts(). Keep the
+  // selected denomination and scale on every path; never replace them with INR/USD.
+  for (const currencyDisplay of ['narrowSymbol', 'symbol'] as const) {
+    try {
+      const formatter = new Intl.NumberFormat(loc.localeTag, {style:'currency',currency:loc.currency,currencyDisplay,
+        maximumFractionDigits:digits,minimumFractionDigits:digits});
+      try {
+        if (typeof formatter.formatToParts === 'function') {
+          const parts = formatter.formatToParts(amount);
+          const whole = parts.some(part=>part.type==='fraction' && /^[0\u0660\u06f0\u0966]+$/.test(part.value));
+          const formatted = parts.filter(part=>!whole || (part.type!=='decimal' && part.type!=='fraction')).map(part=>part.value).join('');
+          if (formatted) return formatted;
+        }
+      } catch { /* Fall through to this same formatter's supported format API. */ }
+      const formatted = formatter.format(amount);
+      if (formatted) return formatted;
+    } catch { /* Older runtimes may reject narrowSymbol; retry standard symbol. */ }
   }
-
-  return groups.join(',');
+  // If Intl itself fails, label the exact currency and scale explicitly.
+  const iso = /^[A-Z]{3}$/.test(loc.currency) ? loc.currency : 'Currency unavailable';
+  return Number.isFinite(amount) && Number.isInteger(digits) && digits >= 0 && digits <= 4
+    ? `${iso} ${amount.toFixed(digits)}` : `${iso} —`;
 }
 
 /**
@@ -197,27 +188,19 @@ export function formatCurrencyFull(amount: number, locale?: LocaleInfo | string 
     ? getLocale(typeof locale === 'string' ? locale : null)
     : locale;
 
-  const sign = amount < 0 ? '-' : '';
-  return sign + loc.symbol + formatMagnitude(Math.abs(amount), loc);
+  return formatLocalizedMagnitude(amount, loc);
 }
 
 /**
  * Validate a raw amount-input string for the locale.
- * All supported currencies allow up to 2 decimal places, including INR paise. Returns the numeric amount, or null when invalid.
+ * Precision comes from the selected currency, never from a guessed two-digit scale.
  */
 export function parseAmountInput(text: string, locale?: LocaleInfo | string | null): number | null {
   const loc = typeof locale === 'string' || !locale
     ? getLocale(typeof locale === 'string' ? locale : null)
     : locale;
 
-  const t = text.trim();
-  if (t === '' || t === '.') return null;
-  if (!/^\d*\.?\d*$/.test(t)) return null;
-  if (!loc.usesDecimalAmounts && t.includes('.')) return null;
-  const frac = t.split('.')[1];
-  if (frac && frac.length > 2) return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  return parseLocalizedMoneyInput(text, loc.minorUnit ?? (loc.usesDecimalAmounts ? 2 : 0), loc.localeTag);
 }
 
 /**

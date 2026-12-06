@@ -63,9 +63,12 @@ export default function LinkBankScreen() {
     }, [load]),
   );
 
+  const backButton = <Button variant="ghost" accessibilityLabel={localizeCopy('Go back')} onPress={() => navigation.goBack()} style={{ alignSelf: 'flex-start' }}>{localizeCopy('Go back')}</Button>;
+
   if (loading) {
     return (
       <ScreenShell edges={['top', 'bottom']} backgroundColor={c.cream}>
+        {backButton}
         <LoadingSpinner message={localizeCopy("Checking bank linking…")} fullScreen />
       </ScreenShell>
     );
@@ -74,6 +77,7 @@ export default function LinkBankScreen() {
   if (error || !status) {
     return (
       <ScreenShell edges={['top', 'bottom']} backgroundColor={c.cream}>
+        {backButton}
         <EmptyState
           emoji="📡"
           title={localizeCopy("Couldn't reach Ari")}
@@ -91,6 +95,7 @@ export default function LinkBankScreen() {
   if (!status.enabled) {
     return (
       <ScreenShell edges={['top', 'bottom']} backgroundColor={c.cream}>
+        {backButton}
         <EmptyState
           emoji="🏦"
           title={localizeCopy("Bank linking isn't available yet")}

@@ -1,34 +1,42 @@
 /**
- * localStore — offline-first transaction store (Sprint 2, Commit 2).
+ * localStore — account-scoped offline transaction store.
  *
  * The on-device source of truth for transactions. The UI reads from here, not
  * the network; writes commit here first and return immediately, then a flush
  * reconciles to the server. See docs/sprint-2-offline-sync-design.md.
  *
- * Decision D7: backed by AsyncStorage (already a dependency), not expo-sqlite.
- * For this app's data profile (single-user, ~1MB over years) a load-all +
- * filter-in-JS model is fast and keeps the feature OTA-able with no native
- * module. This file is the ONLY place that knows the backing store, so the
- * sync engine (Commit 4) and DataContext never see through it — swapping to
- * SQLite later is a change confined to this file.
+ * Encrypted account snapshots commit through alternating manifests. Legacy
+ * plaintext is migrated only after owner verification and encrypted readback.
  *
  * Records carry server-invisible sync-control fields (syncStatus/op/deleted/
  * retryCount). `tags`, recurring, incomeSource, accountId and merchantId are
  * intentionally NOT persisted offline this sprint (online-only paths set them).
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import type { Transaction, TransactionType, Category } from '../types';
+import type { TransactionChange } from '../api/transactions';
+import { requestAccountId, requestSessionRevision } from './requestSession';
+import { ledgerStorage, type LedgerMeta } from './ledgerStorage';
+import { isAccountDeleted } from './accountStorage';
 
-const STORE_KEY = 'ari_txn_store_v1';
-const META_KEY = 'ari_txn_store_meta_v1';
+const EMPTY_META: LedgerMeta = { seeded: false, changeCursor: 0 };
 
 export type SyncStatus = 'synced' | 'pending' | 'failed';
 export type SyncOp = 'create' | 'update' | 'delete';
 
+export interface PendingOperation {
+  operationId: string;
+  localRevision: number;
+  baseServerRevision: number | null;
+  op: SyncOp;
+  payload: Record<string, unknown>;
+  accountId?: string | null;
+  sessionRevision?: number;
+}
+
 export interface LocalTxn {
   id: string; // client UUID v4 (canonical id — ID model A)
-  amount: number; // whole rupees
+  amount: number; // major units in the record's account currency
   type: TransactionType;
   category: string | null; // 'uncategorized' until AI/user sets it (D4)
   description: string;
@@ -50,6 +58,10 @@ export interface LocalTxn {
   deleted: boolean;
   retryCount: number;
   lastError: string | null;
+  localRevision?: number;
+  serverRevision?: number | null;
+  inFlight?: PendingOperation;
+  conflict?: Transaction;
   retryableFailure?: boolean;
   isRecurring?: boolean;
   recurrenceRule?: 'monthly' | 'weekly' | 'biweekly' | 'quarterly' | 'yearly';
@@ -83,6 +95,7 @@ export interface UpdateInput {
   note?: string;
   date?: string;
   recurrenceRule?: 'monthly' | 'weekly' | 'biweekly' | 'quarterly' | 'yearly';
+  isRecurring?: boolean;
   isPaused?: boolean;
   resumeFrom?: string | null;
 }
@@ -90,15 +103,28 @@ export interface UpdateInput {
 // In-memory cache of the full row set. Loaded once, kept in sync with every
 // persist so reads never touch disk after the first.
 let cache: LocalTxn[] | null = null;
+let cacheKey: string | null = null;
+let cacheMeta: LedgerMeta | null = null;
 // Invalidates a server snapshot if a local write or logout happens in flight.
 let revision = 0;
 
-// Serialize all mutations: AsyncStorage holds the rows as one JSON blob, so two
-// concurrent read-modify-write cycles would clobber each other. Every mutation
+// Serialize all mutations so concurrent read-modify-write cycles cannot
+// clobber each other. Every mutation
 // runs through this chain; reads do not need it.
 let writeChain: Promise<unknown> = Promise.resolve();
-function withLock<T>(fn: () => Promise<T>): Promise<T> {
-  const run = writeChain.then(fn, fn);
+let mutationScope: { account: string | null; session: number } | null = null;
+function withLock<T>(fn: () => Promise<T>, requireCurrentSession = true): Promise<T> {
+  const account = requestAccountId();
+  const session = requestSessionRevision();
+  const guarded = async () => {
+    if (requireCurrentSession && (account !== requestAccountId() || session !== requestSessionRevision())) {
+      throw new Error('Account changed before the local write');
+    }
+    mutationScope = { account, session };
+    try { return await fn(); }
+    finally { mutationScope = null; }
+  };
+  const run = writeChain.then(guarded, guarded);
   writeChain = run.then(
     () => undefined,
     () => undefined
@@ -107,24 +133,59 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 async function load(): Promise<LocalTxn[]> {
-  if (cache) return cache;
-  try {
-    const raw = await AsyncStorage.getItem(STORE_KEY);
-    cache = raw ? (JSON.parse(raw) as LocalTxn[]) : [];
-  } catch {
-    cache = [];
+  const accountId = requestAccountId();
+  const key = accountId ?? '__anonymous__';
+  const deleted = await isAccountDeleted(accountId);
+  if (key !== storeKey()) throw new Error('Account changed during transaction load');
+  if (deleted) {
+    cache = []; cacheMeta = { ...EMPTY_META }; cacheKey = key;
+    return cache;
   }
+  if (cacheKey !== key) { cache = null; cacheMeta = null; cacheKey = key; revision += 1; }
+  if (cache) return cache;
+  const snapshot = await ledgerStorage.read<LocalTxn>(accountId);
+  if (key !== storeKey()) throw new Error('Account changed during transaction load');
+  if (snapshot.rows.some((r) => !r || typeof r.id !== 'string' || typeof r.amount !== 'number'
+      || (accountId && r.userId && r.userId !== accountId))) {
+    throw new Error('Transaction storage is damaged; restore or export it before continuing');
+  }
+  cache = snapshot.rows;
+  cacheMeta = snapshot.meta;
   return cache;
 }
 
-async function persist(rows: LocalTxn[]): Promise<void> {
-  revision += 1;
+async function persist(rows: LocalTxn[], meta?: LedgerMeta): Promise<void> {
+  const accountId = requestAccountId();
+  if (!mutationScope || mutationScope.account !== accountId || mutationScope.session !== requestSessionRevision()) {
+    throw new Error('Account changed before transaction persistence');
+  }
+  const key = accountId ?? '__anonymous__';
+  const nextMeta = meta ?? cacheMeta ?? EMPTY_META;
+  await ledgerStorage.write(accountId, { rows, meta: nextMeta });
+  if (key !== storeKey()) return;
   cache = rows;
-  await AsyncStorage.setItem(STORE_KEY, JSON.stringify(rows));
+  cacheMeta = nextMeta;
+  cacheKey = key;
+  revision += 1;
+}
+
+function storeKey(): string {
+  return requestAccountId() ?? '__anonymous__';
+}
+
+async function mutableRows(): Promise<LocalTxn[]> {
+  return (await load()).map((row) => ({
+    ...row,
+    ...(row.inFlight && { inFlight: { ...row.inFlight, payload: { ...row.inFlight.payload } } }),
+  }));
 }
 
 function nowISO(): string {
   return new Date().toISOString();
+}
+
+function copyOperation(operation: PendingOperation): PendingOperation {
+  return JSON.parse(JSON.stringify(operation)) as PendingOperation;
 }
 
 /** LocalTxn -> the Transaction shape the UI consumes. */
@@ -141,6 +202,7 @@ function toTxn(r: LocalTxn): Transaction {
     month: r.date.slice(0, 7),
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
+    serverRevision: r.serverRevision ?? null,
     syncStatus: r.syncStatus,
     ...(r.isRecurring !== undefined && { isRecurring: r.isRecurring }),
     ...(r.recurrenceRule !== undefined && { recurrenceRule: r.recurrenceRule }),
@@ -175,6 +237,8 @@ function fromServer(t: Transaction): LocalTxn {
     confidence: anyT.confidence ?? null,
     createdAt: t.createdAt,
     updatedAt: anyT.updatedAt ?? t.createdAt,
+    serverRevision: t.serverRevision ?? null,
+    localRevision: 0,
     userId: t.userId ?? '',
     syncStatus: 'synced',
     op: 'create',
@@ -199,6 +263,71 @@ function sortRows(rows: LocalTxn[]): LocalTxn[] {
 }
 
 export const localStore = {
+  async recoverOwnedLegacy(accountId: string): Promise<number> {
+    return withLock(async () => {
+      if (accountId !== requestAccountId()) throw new Error('Recovery account changed');
+      const count = await ledgerStorage.recoverOwnedLegacy<LocalTxn>(accountId);
+      if (accountId !== requestAccountId()) throw new Error('Recovery account changed');
+      cache = null;
+      cacheMeta = null;
+      cacheKey = null;
+      revision += 1;
+      return count;
+    });
+  },
+
+  async getChangeCursor(): Promise<number> {
+    await load();
+    return cacheMeta?.changeCursor ?? 0;
+  },
+
+  /** Apply one ordered server page, then advance the per-account cursor.
+   * A crash between the row write and cursor write only replays events.
+   * Pending edits/deletes are never replaced by a remote page. */
+  async applyChanges(changes: TransactionChange[], nextCursor: number,
+                     accountId: string, sessionRevision: number,
+                     startedAt?: number): Promise<boolean> {
+    return withLock(async () => {
+      if (accountId !== requestAccountId() || sessionRevision !== requestSessionRevision()
+          || (startedAt !== undefined && startedAt !== revision)) return false;
+      const oldCursor = await localStore.getChangeCursor();
+      if (!Number.isSafeInteger(nextCursor) || nextCursor < oldCursor) throw new Error('Invalid transaction change cursor');
+      const rows = await mutableRows();
+      let last = oldCursor;
+      for (const change of changes) {
+        if (!Number.isSafeInteger(change.cursor) || change.cursor <= last || change.cursor > nextCursor) {
+          throw new Error('Out-of-order transaction changes');
+        }
+        last = change.cursor;
+        const index = rows.findIndex((row) => row.id === change.id);
+        const local = rows[index];
+        if (local?.syncStatus !== undefined && local.syncStatus !== 'synced') {
+          if (change.deleted) {
+            local.syncStatus = 'failed';
+            local.retryableFailure = false;
+            local.lastError = 'This transaction was deleted on another device';
+          }
+          continue;
+        }
+        if (change.deleted) {
+          if (index >= 0) rows.splice(index, 1);
+        } else {
+          if (!change.record || change.record.id !== change.id || change.record.userId !== accountId) {
+            throw new Error('Invalid transaction change owner or record');
+          }
+          if (index >= 0) rows[index] = fromServer(change.record);
+          else rows.push(fromServer(change.record));
+        }
+      }
+      if (changes.length && last !== nextCursor) throw new Error('Transaction change cursor mismatch');
+      if (!changes.length && nextCursor !== oldCursor) throw new Error('Empty transaction page advanced cursor');
+      if (accountId !== requestAccountId() || sessionRevision !== requestSessionRevision()) return false;
+      await persist(rows, { ...(cacheMeta ?? EMPTY_META), seeded: true,
+        changeCursor: nextCursor, lastSyncAt: nowISO() });
+      return true;
+    });
+  },
+
   async beginRefresh(): Promise<number> {
     return withLock(async () => revision);
   },
@@ -210,14 +339,13 @@ export const localStore = {
   async reconcile(serverTxns: Transaction[], startedAt: number): Promise<boolean> {
     return withLock(async () => {
       if (revision !== startedAt) return false;
-      const rows = await load();
+      const rows = await mutableRows();
       const unsent = rows.filter((r) => r.syncStatus !== 'synced');
       const protectedIds = new Set(unsent.map((r) => r.id));
       await persist([
         ...unsent,
         ...serverTxns.filter((t) => !protectedIds.has(t.id)).map(fromServer),
-      ]);
-      await AsyncStorage.setItem(META_KEY, JSON.stringify({ seeded: true, lastSyncAt: nowISO() }));
+      ], { ...(cacheMeta ?? EMPTY_META), seeded: true, lastSyncAt: nowISO() });
       return true;
     });
   },
@@ -229,12 +357,8 @@ export const localStore = {
   },
 
   async isSeeded(): Promise<boolean> {
-    try {
-      const raw = await AsyncStorage.getItem(META_KEY);
-      return !!raw && JSON.parse(raw).seeded === true;
-    } catch {
-      return false;
-    }
+    await load();
+    return cacheMeta?.seeded === true;
   },
 
   /**
@@ -244,23 +368,19 @@ export const localStore = {
    */
   async seed(serverTxns: Transaction[]): Promise<void> {
     return withLock(async () => {
-      const rows = await load();
+      const rows = await mutableRows();
       const byId = new Set(rows.map((r) => r.id));
       for (const t of serverTxns) {
         if (!byId.has(t.id)) rows.push(fromServer(t));
       }
-      await persist(rows);
-      await AsyncStorage.setItem(
-        META_KEY,
-        JSON.stringify({ seeded: true, lastSyncAt: nowISO() })
-      );
+      await persist(rows, { ...(cacheMeta ?? EMPTY_META), seeded: true, lastSyncAt: nowISO() });
     });
   },
 
   /** Write a new pending create with a client-generated id. Returns the row. */
   async create(input: CreateInput): Promise<LocalTxn> {
     return withLock(async () => {
-      const rows = await load();
+      const rows = await mutableRows();
       const ts = nowISO();
       const record: LocalTxn = {
         id: Crypto.randomUUID(),
@@ -277,12 +397,14 @@ export const localStore = {
         confidence: input.confidence ?? null,
         createdAt: ts,
         updatedAt: ts,
-        userId: '',
+        userId: requestAccountId() ?? '',
         syncStatus: 'pending',
         op: 'create',
         deleted: false,
         retryCount: 0,
         lastError: null,
+        localRevision: 1,
+        serverRevision: null,
         ...(input.isRecurring !== undefined && { isRecurring: input.isRecurring }),
         ...(input.recurrenceRule !== undefined && { recurrenceRule: input.recurrenceRule }),
         ...(input.parentRecurringId !== undefined && { parentRecurringId: input.parentRecurringId }),
@@ -302,7 +424,7 @@ export const localStore = {
    */
   async update(id: string, patch: UpdateInput): Promise<Transaction | null> {
     return withLock(async () => {
-      const rows = await load();
+      const rows = await mutableRows();
       const r = rows.find((x) => x.id === id && !x.deleted);
       if (!r) return null;
       if (patch.type !== undefined) r.type = patch.type;
@@ -312,14 +434,17 @@ export const localStore = {
       if (patch.note !== undefined) r.note = patch.note;
       if (patch.date !== undefined) r.date = patch.date;
       if (patch.recurrenceRule !== undefined) r.recurrenceRule = patch.recurrenceRule;
+      if (patch.isRecurring !== undefined) r.isRecurring = patch.isRecurring;
       if (patch.isPaused !== undefined) r.isPaused = patch.isPaused;
       if (patch.resumeFrom !== undefined) r.resumeFrom = patch.resumeFrom;
       r.updatedAt = nowISO();
+      r.localRevision = (r.localRevision ?? 0) + 1;
       // A never-synced create just gets re-queued as the same create op with
       // the new fields — the server will see the final state on first flush.
-      if (r.syncStatus === 'synced') {
+      if (r.syncStatus === 'synced' || (r.syncStatus === 'failed' && !r.conflict && r.retryableFailure === false)) {
         r.syncStatus = 'pending';
-        r.op = 'update';
+        r.op = r.serverRevision == null ? 'create' : 'update';
+        r.inFlight = undefined;
       }
       r.retryCount = 0;
       r.lastError = null;
@@ -335,10 +460,10 @@ export const localStore = {
    */
   async softDelete(id: string): Promise<void> {
     return withLock(async () => {
-      const rows = await load();
+      const rows = await mutableRows();
       const r = rows.find((x) => x.id === id);
       if (!r) return;
-      if (r.syncStatus !== 'synced' && r.op === 'create') {
+      if (r.syncStatus !== 'synced' && r.op === 'create' && !r.inFlight) {
         await persist(rows.filter((x) => x.id !== id));
         return;
       }
@@ -346,6 +471,7 @@ export const localStore = {
       r.deleted = true;
       r.syncStatus = 'pending';
       r.updatedAt = nowISO();
+      r.localRevision = (r.localRevision ?? 0) + 1;
       await persist(rows);
     });
   },
@@ -353,10 +479,10 @@ export const localStore = {
   /** Mark a create/update row synced, merging server-authoritative fields. */
   async markSynced(
     id: string,
-    server?: { updatedAt?: string; userId?: string }
+    server?: { updatedAt?: string; userId?: string; serverRevision?: number }
   ): Promise<void> {
     return withLock(async () => {
-      const rows = await load();
+      const rows = await mutableRows();
       const r = rows.find((x) => x.id === id);
       if (!r) return;
       r.syncStatus = 'synced';
@@ -364,6 +490,124 @@ export const localStore = {
       r.lastError = null;
       if (server?.updatedAt) r.updatedAt = server.updatedAt;
       if (server?.userId) r.userId = server.userId;
+      if (server?.serverRevision !== undefined) r.serverRevision = server.serverRevision;
+      await persist(rows);
+    });
+  },
+
+  /** Freeze one logical mutation before any network call. Its ID and payload
+   * survive retries, edits, process death and lost replies. */
+  async prepareOperation(id: string): Promise<PendingOperation | null> {
+    return withLock(async () => {
+      const rows = await mutableRows();
+      const r = rows.find((x) => x.id === id && x.syncStatus !== 'synced');
+      if (!r) return null;
+      if (r.inFlight) {
+        r.inFlight.sessionRevision = requestSessionRevision();
+        r.inFlight.accountId = requestAccountId();
+        await persist(rows);
+        return copyOperation(r.inFlight);
+      }
+      if (r.op !== 'create' && typeof r.serverRevision !== 'number') {
+        r.syncStatus = 'failed';
+        r.lastError = 'This older edit needs server reconciliation before sending';
+        r.retryableFailure = false;
+        await persist(rows);
+        return null;
+      }
+      const payload: Record<string, unknown> = r.op === 'delete' ? {} : {
+        type: r.type, amount: r.amount, category: r.category ?? 'uncategorized',
+        description: r.description, note: r.note, date: r.date,
+        ...(r.op === 'create' && {
+          id: r.id, parseSource: r.parseSource === 'aa' ? 'local' : r.parseSource,
+          confidence: r.confidence, merchant: r.merchant, rawInput: r.rawInput,
+          entryType: r.entryType,
+          parentRecurringId: r.parentRecurringId, suppressAlerts: true,
+        }),
+        ...(r.recurrenceRule !== undefined && { recurrenceRule: r.recurrenceRule }),
+        ...(r.isRecurring !== undefined && { isRecurring: r.isRecurring }),
+        ...(r.isPaused !== undefined && { isPaused: r.isPaused }),
+        ...(r.resumeFrom !== undefined && { resumeFrom: r.resumeFrom }),
+      };
+      const operation: PendingOperation = {
+        operationId: Crypto.randomUUID(), localRevision: r.localRevision ?? 1,
+        baseServerRevision: r.serverRevision ?? null, op: r.op, payload,
+        accountId: requestAccountId(), sessionRevision: requestSessionRevision(),
+      };
+      r.inFlight = operation;
+      await persist(rows);
+      return copyOperation(operation);
+    });
+  },
+
+  async acknowledgeOperation(id: string, operationId: string, server: {
+    serverRevision?: number | null; updatedAt?: string; userId?: string;
+  }, sessionRevision?: number): Promise<boolean> {
+    return withLock(async () => {
+      if (sessionRevision !== requestSessionRevision()) return false;
+      const rows = await mutableRows();
+      const r = rows.find((x) => x.id === id);
+      const sent = r?.inFlight;
+      if (!r || !sent || sent.operationId !== operationId) return false;
+      if (typeof server.serverRevision !== 'number') {
+        throw new Error('Server did not acknowledge a revision');
+      }
+      if (sent.op === 'delete' && (r.localRevision ?? 0) === sent.localRevision) {
+        await persist(rows.filter((x) => x.id !== id));
+        return true;
+      }
+      r.serverRevision = server.serverRevision;
+      r.userId = server.userId ?? r.userId;
+      r.inFlight = undefined;
+      r.retryCount = 0;
+      r.lastError = null;
+      if ((r.localRevision ?? 0) === sent.localRevision) {
+        r.syncStatus = 'synced';
+        if (server.updatedAt) r.updatedAt = server.updatedAt;
+      } else {
+        r.syncStatus = 'pending';
+        r.op = r.deleted ? 'delete' : 'update';
+      }
+      await persist(rows);
+      return true;
+    });
+  },
+
+  async failOperation(id: string, operationId: string, error: string, retryable: boolean, current?: Transaction, sessionRevision?: number): Promise<void> {
+    return withLock(async () => {
+      if (sessionRevision !== requestSessionRevision()) return;
+      const rows = await mutableRows();
+      const r = rows.find((x) => x.id === id);
+      if (!r || r.inFlight?.operationId !== operationId) return;
+      r.syncStatus = 'failed';
+      r.retryCount += 1;
+      r.lastError = error;
+      r.retryableFailure = retryable;
+      if (current) r.conflict = current;
+      await persist(rows);
+    });
+  },
+
+  async resolveConflict(id: string, choice: 'reapply' | 'discard'): Promise<void> {
+    return withLock(async () => {
+      const rows = await mutableRows();
+      const index = rows.findIndex((r) => r.id === id);
+      const row = rows[index];
+      if (!row?.conflict || typeof row.conflict.serverRevision !== 'number') {
+        throw new Error('No reviewed server version is available');
+      }
+      if (choice === 'discard') {
+        rows[index] = fromServer(row.conflict);
+      } else {
+        row.serverRevision = row.conflict.serverRevision;
+        row.inFlight = undefined;
+        row.conflict = undefined;
+        row.syncStatus = 'pending';
+        row.op = row.deleted ? 'delete' : 'update';
+        row.retryCount = 0;
+        row.lastError = null;
+        row.localRevision = (row.localRevision ?? 0) + 1;
+      }
       await persist(rows);
     });
   },
@@ -371,7 +615,7 @@ export const localStore = {
   /** Mark a row failed (network/5xx — still retryable; 4xx surfaces it). */
   async markFailed(id: string, error: string, retryable = false): Promise<void> {
     return withLock(async () => {
-      const rows = await load();
+      const rows = await mutableRows();
       const r = rows.find((x) => x.id === id);
       if (!r) return;
       r.syncStatus = 'failed';
@@ -385,7 +629,7 @@ export const localStore = {
   /** Physically remove a row (after a delete is confirmed on the server). */
   async removeRow(id: string): Promise<void> {
     return withLock(async () => {
-      const rows = await load();
+      const rows = await mutableRows();
       await persist(rows.filter((x) => x.id !== id));
     });
   },
@@ -398,12 +642,36 @@ export const localStore = {
       .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
   },
 
-  /** Wipe everything (called on logout so the next user starts clean). */
+  /** Explicit destructive reset for tests/account deletion; logout detaches. */
   async clear(): Promise<void> {
     return withLock(async () => {
+      const account = requestAccountId();
+      await ledgerStorage.clear(account);
+      if (account !== requestAccountId()) return;
       revision += 1;
       cache = [];
-      await AsyncStorage.multiRemove([STORE_KEY, META_KEY]);
+      cacheMeta = { ...EMPTY_META };
+      cacheKey = storeKey();
+    });
+  },
+
+  /** Confirmed deletion uses its captured owner, never the current session. */
+  async eraseDeletedAccount(account: string): Promise<void> {
+    return withLock(async () => {
+      try { await ledgerStorage.eraseDeletedAccount(account); }
+      finally {
+        if (cacheKey === account) { cache = null; cacheMeta = null; cacheKey = null; revision += 1; }
+      }
+    }, false);
+  },
+
+  /** Logout fences memory but preserves pending work under its owner's key. */
+  async detach(): Promise<void> {
+    return withLock(async () => {
+      cache = null;
+      cacheMeta = null;
+      cacheKey = null;
+      revision += 1;
     });
   },
 };

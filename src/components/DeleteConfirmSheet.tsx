@@ -18,6 +18,7 @@ interface Props {
   message?: string;
   /** Confirm button label — e.g. "Stop series" for recurring templates. */
   confirmLabel?: string;
+  confirmAccessibilityLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   loading?: boolean;
@@ -28,6 +29,7 @@ export default function DeleteConfirmSheet({
   title = 'Delete?',
   message = 'This action cannot be undone.',
   confirmLabel = 'Delete',
+  confirmAccessibilityLabel = 'Confirm deletion',
   onConfirm,
   onCancel,
   loading,
@@ -66,7 +68,7 @@ export default function DeleteConfirmSheet({
               onPress={onConfirm}
               style={styles.btn}
               loading={loading}
-              accessibilityLabel={localizeCopy("Confirm deletion")}
+              accessibilityLabel={localizeCopy(confirmAccessibilityLabel)}
             >
               {localizeCopy(confirmLabel)}
             </Button>

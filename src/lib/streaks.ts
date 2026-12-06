@@ -16,6 +16,8 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { toLocalISODate } from '../utils/dateHelpers';
+import { cacheScope, isCacheScopeCurrent, type CacheScope } from './offlineCache';
+import { assertAccountStorageActive, isAccountDeleted, withAccountStorage } from './accountStorage';
 
 export interface LoggedDay {
   date: string; // "YYYY-MM-DD" (local)
@@ -30,11 +32,13 @@ export interface StreakInfo {
 
 /** AsyncStorage key for the streak snapshot consumed by reminder copy. */
 export const STREAK_CACHE_KEY = 'ari_streak_cache';
+const ownedKey = (owner: string) => `ari_streak_cache_v2:${encodeURIComponent(owner)}`;
 
 /** Minimum streak length that triggers streak-save reminder copy. */
 export const STREAK_REMINDER_MIN = 3;
 
 export interface StreakCache extends StreakInfo {
+  ownerId: string;
   date: string; // local date the numbers describe
   computedAt: number; // epoch ms
 }
@@ -92,14 +96,18 @@ export function computeStreaks(days: LoggedDay[], today: string): StreakInfo {
  * Best-effort — a failed write just means the reminder falls back to the
  * normal rotation.
  */
-export async function writeStreakCache(info: StreakInfo): Promise<void> {
+export async function writeStreakCache(info: StreakInfo, scope: CacheScope = cacheScope()): Promise<void> {
   try {
-    const payload: StreakCache = {
-      ...info,
-      date: toLocalISODate(new Date()),
-      computedAt: Date.now(),
-    };
-    await AsyncStorage.setItem(STREAK_CACHE_KEY, JSON.stringify(payload));
+    if (!isCacheScopeCurrent(scope)) return;
+    await withAccountStorage(scope.ownerId, async () => {
+      if (!isCacheScopeCurrent(scope)) return;
+      await assertAccountStorageActive(scope.ownerId);
+      const payload: StreakCache = { ...info, ownerId: scope.ownerId!,
+        date: toLocalISODate(new Date()), computedAt: Date.now() };
+      const key = ownedKey(scope.ownerId!);
+      await AsyncStorage.setItem(key, JSON.stringify(payload));
+      if (!isCacheScopeCurrent(scope)) await AsyncStorage.removeItem(key);
+    });
   } catch {
     // cache write failed silently
   }
@@ -112,10 +120,16 @@ export async function writeStreakCache(info: StreakInfo): Promise<void> {
  */
 export async function readStreakCache(): Promise<StreakCache | null> {
   try {
-    const raw = await AsyncStorage.getItem(STREAK_CACHE_KEY);
+    const scope = cacheScope();
+    if (!isCacheScopeCurrent(scope)) return null;
+    const raw = await AsyncStorage.getItem(ownedKey(scope.ownerId!));
+    if (!isCacheScopeCurrent(scope) || await isAccountDeleted(scope.ownerId)) return null;
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StreakCache>;
-    if (typeof parsed.current !== 'number' || typeof parsed.date !== 'string') {
+    if (parsed.ownerId !== scope.ownerId || !Number.isSafeInteger(parsed.current) || parsed.current! < 0
+        || !Number.isSafeInteger(parsed.longest) || parsed.longest! < parsed.current!
+        || typeof parsed.loggedToday !== 'boolean' || !Number.isFinite(parsed.computedAt)
+        || typeof parsed.date !== 'string') {
       return null;
     }
     if (parsed.date !== toLocalISODate(new Date())) return null;
@@ -123,4 +137,13 @@ export async function readStreakCache(): Promise<StreakCache | null> {
   } catch {
     return null;
   }
+}
+
+export async function eraseDeletedAccountStreak(owner: string): Promise<void> {
+  await withAccountStorage(owner, async () => {
+    await AsyncStorage.removeItem(ownedKey(owner));
+    if (await AsyncStorage.getItem(ownedKey(owner))) throw new Error('Streak cleanup was not confirmed');
+    // This old snapshot has no owner proof and is never shown again.
+    await AsyncStorage.removeItem(STREAK_CACHE_KEY);
+  });
 }

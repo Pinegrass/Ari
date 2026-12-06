@@ -1,4 +1,36 @@
 # Durable Decisions
+
+## 3 December 2026 — Explicit interactive AI sharing
+
+Typing/transcription must not silently contact a provider. Optional provider parsing
+uses a distinct action and explicit disclosure/permission for each request, as do
+Tomo/shared-text parsing. Six-language prompts name Google Gemini/DeepSeek and the
+data. Decline preserves manual entry/reports. Approval is bound to account/session
+and current input; not stored, not inferred from measurement, not a background grant.
+Backend validates the versioned interactive header before quota/context/provider;
+this is a first-party permission protocol, not authentication. Coordinate updated
+clients before enforcement. Separate durable scheduled-AI consent remains a gate.
+
+## 1 December 2026 — Provider signup with legacy access preserved
+
+Owner explicitly selected Google/Apple for new accounts and preservation of existing
+email/password accounts. No new SMTP subscription or disabled email confirmation.
+Provider-only users must explicitly choose their financial country before money
+screens; provider proof for account deletion must belong to the same account and
+reflect a recent OAuth authentication. Existing currency/data are never relabelled.
+Six display languages do not imply financial support beyond the four supported
+countries. Stage additive policy/schema and clients before coordinated production;
+account configuration and exact native/provider acceptance are independent gates.
+Browser access changes retain action-time approval and private credential takeover.
+
+## 21 November 2026 — Free personal report reviews
+
+Ari remains free for this release. Weekly and monthly reviews use recorded
+ledger activity to offer a small number of actionable habits. Display
+language and ledger currency are independent. New report UI can use OTA
+after compatibility with the installed native runtime is verified. Native
+localization and Arabic configuration need a Play build.
+
 ## DEC-001 — Independent mobile, web and backend repositories
 Status: ACCEPTED
 Date: unknown
@@ -164,3 +196,127 @@ Weekly brief run35526286124 had one unclassified failure. Malformed provider res
 ## 26 September — receipt caller credential boundary
 
 A dedicated `--job push-receipts` invocation must fail closed without `RECEIPT_SCHEDULER_TOKEN`; it never falls back to the general scheduler credential. Scheduled/manual receipt-only workflow steps receive only the scoped secret. Explicit operator `all` remains a broad action and prefers the scoped receipt credential when available. Source completion does not authorize configuring secrets, deploying, changing scheduler ownership or triggering reconciliation. Those require a reviewed cutover plus independent execution evidence and cadence acceptance.
+
+
+## 22 November — navigation, billing and compatible report OTA
+
+Owner confirms Expo upgraded and GitHub billing pending. Native testing resumes
+using cloud/emulator artifacts; physical-device pause remains. Ari remains free.
+Ordinary npm peer resolution must agree between CI and EAS. Reuse verified native
+artifacts for test-only changes and avoid automatic builds for draft PRs.
+
+Public version57 uses internal-release and runtime84cc2859. Compatible report
+source is isolated from the new six-language/native branch and has a reproduced
+fingerprint, not an override. QA group2633d53d is unreferenced by the public channel.
+The retained XML config-plugin advisory is documented and its audit not waived.
+Worldwide native dependencies are fully patched. Do not claim QA/staged artifacts
+as public, waive installed-v57 acceptance, or mark future scheduled runs accepted.
+
+
+## 28 November - Git identity and verified registration
+
+New Git author/committer email is dev@pinegrass.in, active gh actor dev-pinegrass.
+User confirms GitHub billing resolved; actual backend CI now passes. Keep Ari free.
+Email verification requires a client-first contract rollout; pending registration
+never grants a session. Separate schema-only staging is required before production.
+Preserve existing profiles, financial currencies and backend entitlement truth.
+Never hide a failed migration replay by overriding its branch status.
+
+
+## 30 November — free native release and staged ledger reliability
+
+Owner resumed iOS preparation and selected Codemagic browser use. Preserve the
+existing signing assets; no EAS Apple-password workaround. New Git operations
+remain dev@pinegrass.in. Free mode defaults off for paid plans and RevenueCat;
+production build configuration pins the flag false. Six UI languages do not
+expand the financial country/currency contract automatically.
+
+Encrypted account ledgers retain pending work across logout and use immutable
+operation receipts, revisions and a deletion-aware owner change feed. Backend
+v2 and staged database migration acceptance precede the matching client rollout.
+Test fixtures must exercise actual ORM types, not replace them: hosted UUID
+receipt serialization failed despite a green type-substituted PostgreSQL proof.
+Never force a runtime or treat local/cloud build success as native acceptance.
+
+
+## 30 November — signed artifacts and immutable goal recovery
+
+Codemagic build-only signing/export is separate from TestFlight submission. Profile
+assignment searches generated ios/*.xcodeproj only, preserving strict failures.
+Record source/artifact hash and resolved fingerprint; a signed build is not native
+acceptance or a store release. Keep platform-specific OTA runtimes distinct.
+
+Goal receipts commit atomically with balances under account/goal locks. Confirm
+historical denomination explicitly; never infer it from current profile currency.
+Clients verify the capability before mutations, persist encrypted owner-bound
+operations and carry the original ID through explicit recovery even after another
+action clears storage. Web Locks protect cross-tab journals; same-origin malicious
+JavaScript remains outside this storage guarantee. Coordinate legacy clients before
+strict server rollout. Server-only RLS receipt tables intentionally have no client
+policy; test setup must not expand service/client privileges to create fixtures.
+
+
+## December 2 — recorded-money coaching boundaries
+
+Aggregate currency values before JSON conversion, preserving minor units. Compare
+budgets over their actual calendar period. Recorded income minus expenses is a
+recorded net, with unknown actual savings, balance and coverage. Rates without
+positive recorded income remain null. Unknown/different goal currencies supply
+names only, not inferred or converted comparable amounts. These rules apply to
+legacy AI context as well as the deterministic report engine.
+
+## December 2 — native storage and secure OTA compatibility
+
+Pass decoded Uint8Array to the Android AES combined-data bridge; retain existing
+Base64 storage and AES-GCM owner binding. Mocks must enforce the native bridge
+contract so Node-only API permissiveness cannot hide failed native writes.
+Native acceptance can invalidate previously built artifacts. Rebuild the final
+source after fixes. Security patching config-plugin code can change fingerprints;
+never force public57 runtime to distribute an otherwise incompatible OTA.
+
+
+## December 2 — Confirmed owner erasure and offline identity
+
+Only server-confirmed account deletion sets the durable minimal local owner fence.
+Erase that captured owner's ledger key/payloads/orphans, proven legacy rows and local
+financial caches/vault; preserve foreign/unresolved rows. Logout keeps pending work.
+Report incomplete local cleanup separately and never retry a confirmed server DELETE.
+Account/session changes fence queued mutations and late responses. Cached profiles
+must match the SecureStore token subject; this local check never authorizes API use.
+
+
+## December 3 - provider contract rollout and browser preference
+
+Provider-first native clients require the explicit country-setup profile contract.
+Ship that compatible API before making such clients testable. A successful provider
+exchange or store build does not prove profile adoption. The live iPhone failure
+was repaired by a focused provider hotfix; keep strict ledger/goal rollouts separate
+until compatible clients are available. Record the exact production revision and
+an actual device retry. Owner requests the in-app browser for dashboard/account
+work; do not fall back to Windows UI control.
+
+## December 3 - physical OnePlus acceptance
+
+Owner explicitly requested the connected OnePlus for Android acceptance. Preserve
+its existing Ari data and update through Google Play; no uninstall or data clear.
+A selected tester account does not establish delivery when Google Play associates
+the existing installation with another account. Record the association blocker and
+obtain approval before adding another personal email to the tester list. Keep
+private account identifiers and physical-device screenshots outsideGit.
+
+Owner approved the installation-owner invitation. Verify installed version and Play
+installer before acceptance. Fresh Google button-to-Home on Play73 proves the tested
+native path, not global OAuth audience/consent publication or independent iOS Apple
+sign-in. Restore temporary privacy preference changes after device acceptance.
+## December 4 — Scheduled AI and isolated device acceptance
+
+Scheduled provider reports need a separate, versioned, server-owned account grant,
+with existing accounts off. Interactive sharing, notifications and measurement do
+not imply this choice. Withdraw stops future work; in-flight requests and existing
+reports have explicit limits. Manual recorded-activity reports remain available.
+
+Use the separate staging-only arm64 Android acceptance package for destructive
+fictional feature tests. Preserve installed Play data; provider/signature/update
+acceptance must also run on the actual store artifact. Never claim source-inventoried
+controls are all device-tested. Tax estimates stay paused in every region until
+reviewed year/region correctness is established; saved inputs/export remain intact.

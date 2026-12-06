@@ -1,0 +1,17 @@
+# Next actions — 5 December 2026
+
+Read latestWORLDWIDE-CANDIDATE-CHECKPOINT.md first. Publicwebsitepolish86cb LIVE; privacycontactsupport@pinegrass.in. Mainworldwidewebrefresh/durablecreate/confirmeddeletecleanup stillinflight, nofullPR8promotion. Native77056physicallyfixesIMEbutArabicnamelookupfailed; newbundledCLDRnames/setupdraft/nav/privacyfollowupfrozen+focusedchecksPASS. Rootcommitsmobile/all4CI thennewacceptanceAPK; senior_device_qa solephoneowner forArabicsearch+RTLdraft/last-syncednoteverification. No all-buttonsignoff.
+
+Backend newa73all5CIPASS, stageexactfrozenbranchsource+RELEASEpatchaccepted; rootmustverifyhealthrevision/deployment. Production833/schema unchanged;9migrations/freshbackupnotexecuted. FullwebneedsoperationcontractoncompatibleAPI beforepublication. RootIABonly, AppleloginRESTOREDApps/PlayadminRESTORED; no pendingtakeover. ReviewercredentialsalreadySAVED, neverreset.
+
+# Handoff — 4 December 2026 IST
+
+Continue the worldwide free release on autopilot; do not claim publication. Read [the exact checkpoint](tasks/WORLDWIDE-CANDIDATE-CHECKPOINT.md), then inspect Git state in each owning repository. Historical pack preserved in archive/2026-12-04-before-keyboard-followup/.
+
+Exclusive OnePlus owner: senior_device_qa. Owner confirmed Ready after WhatsApp interruption. No other phone user; protect personal Play app and all foreign apps. Fictional acceptance package only. Keyboard source77056f7 committed/all4 CI PASS; newAPK e89f8992 building. Worker froze a subsequent month-card sync note with35 focused checks, now owns only APK monitoring/static inspection. Root owns continuity/builds/cloud/browser. Launch auditor owns PR descriptions only. Coordinate source freeze before committing/building, and stage maintenance ON/OFF before server-outage queue tests. No global phone network/settings changes.
+
+Next: keyboard APK static verification/install/physical search retest. KW/JPY/Arabic cold persistence and503 cold queued writes/recovery PASS, root independent server exact-once3.581/two rows PASS. Staging restoredOFF at4fc23419/a695, production833 untouched. Commit the frozen six-language last-sync note; it is not in the already-uploaded77056 APK. Android74 is source10e856d and predates the newly observed keyboard fix; do not submit it as final. Exact iOS signed archive8 is sourcee3bd4c3 and also excludes later contact corrections. Public upgrade/store access must be available before production's strict v2 compatibility cutover.
+
+App Store Connect session expired at tab1. Play Console tab11 access RESTORED by choosing existing signed-in admin@pinegrass.in and Pinegrass Technologies; Ari developer6105111822527199684/app4976196941164461169. No new account/payment. Pending app-level trader declaration inherits org traderYES by default, TermsURLblank, no Save. Only Apple still needs owner authentication through IAB requestUserTakeover. No manual takeover pending at this checkpoint. Apple reviewer credentials already saved: do not reset/re-request. No key/password in chat.
+
+No production migrations executed. Prepared private applier wrappers strip only outer transaction controls; verify each hosted migration's actual history/hash/physical state before advancing. Never blindly rerun change-feed bootstrap after an ambiguous result. Full fresh backup/restore helper is prepared, destination empty. Keep all old writers drained; after any v2 writes rollback requires a v2-compatible API with worldwideOFF, never old833.

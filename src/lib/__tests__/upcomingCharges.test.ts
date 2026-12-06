@@ -30,13 +30,23 @@ function bill(over: Partial<Bill>): Bill {
     id: over.id ?? 'b1',
     name: over.name ?? 'Rent',
     amount: over.amount ?? 15000,
+    currency: 'INR', currencyMinorUnit: 2, amountUnit: 'major',
     category: over.category ?? 'housing',
     dueDay: over.dueDay ?? 5,
     repeatMonthly: over.repeatMonthly ?? true,
     oneTimeDate: over.oneTimeDate,
     createdAt: '2026-06-01T00:00:00Z',
+    ...over,
   };
 }
+
+it('never aggregates unverified or foreign currency bills as account spending',()=>{
+ const rows=[bill({id:'valid',currency:'KWD',currencyMinorUnit:3,amount:1.001}),
+  bill({id:'foreign',currency:'GBP',amount:19.99}),bill({id:'legacy',currency:undefined}),
+  bill({id:'wrong-precision',currency:'KWD',currencyMinorUnit:2,amount:1.001})];
+ expect(selectUpcomingCharges(rows,[],NOW,30,'KWD').map(row=>[row.key,row.amount])).toEqual([['bill:valid',1.001]]);
+ expect(selectUpcomingCharges(rows,[],NOW,30)).toEqual([]);
+});
 
 describe('projectUpcomingRecurring', () => {
   it('projects the next future occurrence of a monthly template', () => {
@@ -100,7 +110,7 @@ describe('selectUpcomingCharges', () => {
   it('merges bills and recurring projections, soonest first', () => {
     const bills = [bill({ id: 'b1', name: 'Rent', amount: 15000, dueDay: 5 })]; // due 07-05, 1 day
     const txns = [txn({ id: 'r1', description: 'Netflix', amount: 499, date: '2026-06-15' })]; // 07-15
-    const out = selectUpcomingCharges(bills, txns, NOW, 30);
+    const out = selectUpcomingCharges(bills, txns, NOW, 30, 'INR');
     expect(out.map((c) => c.source)).toEqual(['bill', 'recurring']);
     expect(out[0].name).toBe('Rent');
     expect(out[1].name).toBe('Netflix');
@@ -110,7 +120,7 @@ describe('selectUpcomingCharges', () => {
     const txns = [
       txn({ id: 'r1', description: 'Salary', amount: 80000, type: 'income', date: '2026-06-01' }),
     ];
-    const out = selectUpcomingCharges([], txns, NOW, 30);
+    const out = selectUpcomingCharges([], txns, NOW, 30, 'INR');
     expect(out).toHaveLength(0);
   });
 
@@ -119,7 +129,7 @@ describe('selectUpcomingCharges', () => {
     const txns = [
       txn({ id: 'r1', description: 'Rent', amount: 15000, date: '2026-06-15' }), // also 07-15
     ];
-    const out = selectUpcomingCharges(bills, txns, NOW, 30);
+    const out = selectUpcomingCharges(bills, txns, NOW, 30, 'INR');
     expect(out).toHaveLength(1);
     expect(out[0].source).toBe('bill');
   });

@@ -1,0 +1,29 @@
+appId: com.pinegrass.ari
+name: Same fixture email re-login and signed-in cold restart
+---
+- tapOn: "I already have an account"
+- tapOn: 'Existing email account\? Sign in'
+- tapOn: "you@example.com"
+- inputText: ${MAESTRO_EMAIL}
+- hideKeyboard
+- tapOn: "Your password"
+- inputText: ${MAESTRO_PASSWORD}
+- hideKeyboard
+- tapOn: "Sign In"
+- extendedWaitUntil:
+    visible: "Recent entries"
+    timeout: 60000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: ${MAESTRO_EMAIL_REGEX}
+    timeout: 20000
+- tapOn: "Home"
+- assertVisible:
+    id: "txn-row-0"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Recent entries"
+    timeout: 30000
+- assertVisible:
+    id: "txn-row-0"

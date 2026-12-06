@@ -14,6 +14,10 @@ import { track } from '../analytics';
 import { captureError, addBreadcrumb } from '../../config/sentry';
 
 jest.mock('../analytics', () => ({ track: jest.fn() }));
+jest.mock('../requestSession', () => ({
+  requestAccountId: () => 'sync-test-account',
+  requestSessionRevision: () => 1,
+}));
 jest.mock('../../config/sentry', () => ({
   addBreadcrumb: jest.fn(),
   captureError: jest.fn(),
@@ -47,6 +51,8 @@ jest.mock('expo-crypto', () => {
   let n = 0;
   return { randomUUID: jest.fn(() => `uuid-${++n}`) };
 });
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+jest.mock('../ledgerStorage', () => require('../testSupport/ledgerStorageMock'));
 
 jest.mock('../../api/transactions', () => ({
   addTransaction: jest.fn(),
@@ -70,12 +76,51 @@ beforeEach(async () => {
 });
 
 describe('syncEngine.flushPending', () => {
+  it('keeps a newer edit after an in-flight create acknowledges', async () => {
+    const rec = await localStore.create(input);
+    let reply!: (value: unknown) => void;
+    (txnApi.addTransaction as jest.Mock).mockImplementation(() => new Promise((resolve) => { reply = resolve; }));
+    const pass = flushPending();
+    await drain();
+    expect(txnApi.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ amount: 100 }));
+    await localStore.update(rec.id, { amount: 200 });
+    reply({ id: rec.id, userId: 'u1', serverRevision: 1, updatedAt: '2026-10-02T10:00:00Z' });
+    await pass;
+    const pending = await localStore.getPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0].amount).toBe(200);
+    expect(pending[0].op).toBe('update');
+    expect(pending[0].serverRevision).toBe(1);
+    (txnApi.updateTransaction as jest.Mock).mockResolvedValue({ id: rec.id, userId: 'u1', serverRevision: 2 });
+    await flushPending();
+    expect(txnApi.updateTransaction).toHaveBeenCalledWith(rec.id, expect.objectContaining({ amount: 200, baseRevision: 1 }));
+    expect(await localStore.getPending()).toHaveLength(0);
+  });
+
+  it('retains a delete intent during an in-flight create', async () => {
+    const rec = await localStore.create(input);
+    let reply!: (value: unknown) => void;
+    (txnApi.addTransaction as jest.Mock).mockImplementation(() => new Promise((resolve) => { reply = resolve; }));
+    const pass = flushPending();
+    await drain();
+    await localStore.softDelete(rec.id);
+    expect(await localStore.getAll()).toHaveLength(0);
+    reply({ id: rec.id, userId: 'u1', serverRevision: 1 });
+    await pass;
+    expect((await localStore.getPending())[0].op).toBe('delete');
+    (txnApi.deleteTransaction as jest.Mock).mockResolvedValue({ message: 'deleted', serverRevision: 2 });
+    await flushPending();
+    expect(txnApi.deleteTransaction).toHaveBeenCalledWith(rec.id, expect.objectContaining({ baseRevision: 1 }));
+    expect(await localStore.getPending()).toHaveLength(0);
+  });
+
   it('syncs a pending create (with suppressAlerts) and empties the queue', async () => {
     const rec = await localStore.create(input);
     (txnApi.addTransaction as jest.Mock).mockResolvedValue({
       id: rec.id,
       userId: 'u1',
       updatedAt: '2026-06-18T10:00:00Z',
+      serverRevision: 1,
     });
 
     const { changed } = await flushPending();
@@ -100,6 +145,7 @@ describe('syncEngine.flushPending', () => {
       id: rec.id,
       userId: 'u1',
       updatedAt: '2026-06-18T10:00:00Z',
+      serverRevision: 1,
     });
 
     await flushPending();
@@ -117,13 +163,13 @@ describe('syncEngine.flushPending', () => {
 
   it('sends a tombstone delete and removes the row', async () => {
     const rec = await localStore.create(input);
-    await localStore.markSynced(rec.id);
+    await localStore.markSynced(rec.id, { serverRevision: 1 });
     await localStore.softDelete(rec.id);
-    (txnApi.deleteTransaction as jest.Mock).mockResolvedValue({ message: 'ok' });
+    (txnApi.deleteTransaction as jest.Mock).mockResolvedValue({ message: 'ok', serverRevision: 2 });
 
     await flushPending();
 
-    expect(txnApi.deleteTransaction).toHaveBeenCalledWith(rec.id);
+    expect(txnApi.deleteTransaction).toHaveBeenCalledWith(rec.id, expect.objectContaining({ baseRevision: 1 }));
     expect(await localStore.getPending()).toHaveLength(0);
   });
 
@@ -148,13 +194,14 @@ describe('syncEngine.flushPending', () => {
 
   it('flushes a pending update via PUT and marks it synced', async () => {
     const rec = await localStore.create(input);
-    await localStore.markSynced(rec.id, { updatedAt: '2026-06-18T10:00:00Z', userId: 'u1' });
+    await localStore.markSynced(rec.id, { updatedAt: '2026-06-18T10:00:00Z', userId: 'u1', serverRevision: 1 });
     await localStore.update(rec.id, { amount: 200 });
 
     (txnApi.updateTransaction as jest.Mock).mockResolvedValue({
       id: rec.id,
       userId: 'u1',
       updatedAt: '2026-06-18T11:00:00Z',
+      serverRevision: 2,
     });
 
     const { changed } = await flushPending();
@@ -167,9 +214,9 @@ describe('syncEngine.flushPending', () => {
     expect(await localStore.getPending()).toHaveLength(0);
   });
 
-  it('server-wins on 409 conflict: overwrites local and marks synced', async () => {
+  it('retains the local correction and server state on 409', async () => {
     const rec = await localStore.create(input);
-    await localStore.markSynced(rec.id, { updatedAt: '2026-06-18T09:00:00Z', userId: 'u1' });
+    await localStore.markSynced(rec.id, { updatedAt: '2026-06-18T09:00:00Z', userId: 'u1', serverRevision: 1 });
     await localStore.update(rec.id, { amount: 999 });
 
     const conflict = new ApiError(409, 'Conflict');
@@ -182,16 +229,16 @@ describe('syncEngine.flushPending', () => {
     const { changed } = await flushPending();
 
     expect(changed).toBe(true);
-    expect(await localStore.getPending()).toHaveLength(0);
+    expect(await localStore.getPending()).toHaveLength(1);
     const all = await localStore.getAll();
     const row = all.find((t) => t.id === rec.id);
-    expect(row?.amount).toBe(777);
-    expect(row?.syncStatus).toBe('synced');
+    expect(row?.amount).toBe(999);
+    expect(row?.syncStatus).toBe('failed');
   });
 
-  it('server-wins on 409 with no body: marks synced, empties the queue', async () => {
+  it('retains a conflicted edit even when the response has no body', async () => {
     const rec = await localStore.create(input);
-    await localStore.markSynced(rec.id, { updatedAt: '2026-06-18T09:00:00Z', userId: 'u1' });
+    await localStore.markSynced(rec.id, { updatedAt: '2026-06-18T09:00:00Z', userId: 'u1', serverRevision: 1 });
     await localStore.update(rec.id, { amount: 5 });
     const conflict = new ApiError(409, 'Conflict'); // no .body.current
     (txnApi.updateTransaction as jest.Mock).mockRejectedValue(conflict);
@@ -199,7 +246,7 @@ describe('syncEngine.flushPending', () => {
     const { changed } = await flushPending();
 
     expect(changed).toBe(true);
-    expect(await localStore.getPending()).toHaveLength(0);
+    expect(await localStore.getPending()).toHaveLength(1);
   });
 
   it('on a 4xx it skips the bad row but keeps draining the rest', async () => {
@@ -207,7 +254,7 @@ describe('syncEngine.flushPending', () => {
     await localStore.create({ ...input, amount: 200 }); // row B
     (txnApi.addTransaction as jest.Mock)
       .mockRejectedValueOnce(new ApiError(400, 'bad amount')) // A fails 4xx
-      .mockResolvedValueOnce({ userId: 'u1', updatedAt: 'x' }); // B succeeds
+      .mockResolvedValueOnce({ userId: 'u1', updatedAt: 'x', serverRevision: 1 }); // B succeeds
 
     await flushPending();
 
@@ -242,7 +289,7 @@ describe('syncEngine.flushPending', () => {
 
   it('single-flight: a concurrent second flush is a no-op', async () => {
     await localStore.create(input);
-    (txnApi.addTransaction as jest.Mock).mockResolvedValue({ userId: 'u1', updatedAt: 'x' });
+    (txnApi.addTransaction as jest.Mock).mockResolvedValue({ userId: 'u1', updatedAt: 'x', serverRevision: 1 });
 
     const p1 = flushPending();
     const p2 = flushPending(); // flushing already true
@@ -265,12 +312,12 @@ describe('syncEngine.flushPending', () => {
       expect(captureError).not.toHaveBeenCalled(); // not stuck yet
     });
 
-    it('escalates a stuck row to Sentry once retries are exhausted', async () => {
+    it('escalates a permanent validation rejection immediately', async () => {
       const rec = await localStore.create(input);
-      for (let i = 0; i < 5; i++) await localStore.markFailed(rec.id, 'x'); // retryCount = 5
+      for (let i = 0; i < 5; i++) await localStore.markFailed(rec.id, 'x', true);
       (txnApi.addTransaction as jest.Mock).mockRejectedValue(new ApiError(400, 'invalid'));
 
-      await flushPending(); // 5 + 1 >= GIVE_UP_AFTER(6) → stuck
+      await flushPending();
 
       expect(captureError).toHaveBeenCalledWith(
         expect.any(Error),
@@ -302,7 +349,7 @@ describe('syncEngine.startAutoFlush', () => {
 
   it('drains once on start and notifies on change', async () => {
     await localStore.create(input);
-    (txnApi.addTransaction as jest.Mock).mockResolvedValue({ userId: 'u1', updatedAt: 'x' });
+    (txnApi.addTransaction as jest.Mock).mockResolvedValue({ userId: 'u1', updatedAt: 'x', serverRevision: 1 });
     const onChange = jest.fn();
 
     const stop = startAutoFlush(onChange);
@@ -315,7 +362,7 @@ describe('syncEngine.startAutoFlush', () => {
   });
 
   it('re-flushes when the app returns to the foreground', async () => {
-    (txnApi.addTransaction as jest.Mock).mockResolvedValue({ userId: 'u1', updatedAt: 'x' });
+    (txnApi.addTransaction as jest.Mock).mockResolvedValue({ userId: 'u1', updatedAt: 'x', serverRevision: 1 });
     const stop = startAutoFlush(jest.fn());
     await drain();
 
@@ -354,14 +401,14 @@ describe('offline retry recovery',()=>{
   (txnApi.addTransaction as jest.Mock).mockRejectedValue(new ApiError(status,'temporary'));
   for(let i=0;i<7;i++) await flushPending();
   expect(captureError).not.toHaveBeenCalled();
-  (txnApi.addTransaction as jest.Mock).mockResolvedValue({id:rec.id,userId:'u1',updatedAt:'x'});
+  (txnApi.addTransaction as jest.Mock).mockResolvedValue({id:rec.id,userId:'u1',updatedAt:'x',serverRevision:1});
   await flushPending();
   expect(await localStore.getPending()).toHaveLength(0);
  });
  it('recovers a previously exhausted offline row after an app update',async()=>{
   const rec=await localStore.create(input);
   for(let i=0;i<6;i++) await localStore.markFailed(rec.id,'Network unavailable');
-  (txnApi.addTransaction as jest.Mock).mockResolvedValue({id:rec.id,userId:'u1',updatedAt:'x'});
+  (txnApi.addTransaction as jest.Mock).mockResolvedValue({id:rec.id,userId:'u1',updatedAt:'x',serverRevision:1});
   await flushPending();
   expect(await localStore.getPending()).toHaveLength(0);
  });

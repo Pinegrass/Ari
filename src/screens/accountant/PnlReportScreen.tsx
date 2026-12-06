@@ -1,5 +1,6 @@
+import {useLocale} from '../../hooks/useLocale';
 import {useLanguage as useCopyLanguage} from '../../i18n/LanguageContext';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
   StyleSheet, ActivityIndicator, Dimensions,
@@ -21,39 +22,48 @@ const CHART_WIDTH = SCREEN_WIDTH - CHART_PADDING * 2;
 
 const PERIOD_OPTIONS = [3, 6, 12] as const;
 
-function monthLabel(month: string, language: string): string {
+function monthLabel(month: string, localeTag: string): string {
   const [year, number] = month.split('-').map(Number);
-  return new Date(year, number - 1, 1).toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-US', {month:'short'});
+  return new Date(year, number - 1, 1).toLocaleDateString(localeTag, {month:'short'});
 }
 
 export default function PnlReportScreen() {
- const {phrase:localizeCopy, language}=useCopyLanguage();
+ const {phrase:localizeCopy}=useCopyLanguage();
   const navigation = useNavigation();
+  const {locale}=useLocale();
+  const request=useRef(0);
   const haptics = useHaptics();
   const { formatAmount, isPrivate } = usePrivacy();
 
-  const [report, setReport] = useState<PnlReport | null>(null);
+  const [loadedReport, setReport] = useState<PnlReport | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const report=loadedReport?.currency===locale.currency?loadedReport:null;
   const [loading, setLoading] = useState(true);
   const [months, setMonths] = useState<3 | 6 | 12>(6);
 
   const fetchReport = useCallback(async () => {
+    const id=++request.current;
     setLoading(true);
+    setReport(null);
     setLoadError(false);
     try {
-      const data = await reportsApi.getPnlReport(months);
+      const data = await reportsApi.getPnlReport(months,locale.currency);
+      if(id!==request.current)return;
+      reportsApi.validatePnlMoney(data,locale.currency);
       setReport(data);
     } catch {
+      if(id!==request.current)return;
       setLoadError(true);
       setReport(null);
     } finally {
-      setLoading(false);
+      if(id===request.current)setLoading(false);
     }
-  }, [months]);
+  }, [months,locale.currency]);
 
   useFocusEffect(
     useCallback(() => {
-      fetchReport();
+      void fetchReport();
+      return()=>{request.current++;};
     }, [fetchReport])
   );
 
@@ -185,7 +195,7 @@ export default function PnlReportScreen() {
                         }]}
                       />
                     </View>
-                    <Text style={styles.barLabel}>{monthLabel(m.month, language)}</Text>
+                    <Text style={styles.barLabel}>{monthLabel(m.month, locale.localeTag)}</Text>
                   </View>
                 );
               })}
@@ -220,7 +230,7 @@ export default function PnlReportScreen() {
                         backgroundColor: isPos ? color.forest : color.clay,
                       }]}
                     />
-                    <Text style={styles.barLabel}>{monthLabel(m.month, language)}</Text>
+                    <Text style={styles.barLabel}>{monthLabel(m.month, locale.localeTag)}</Text>
                     <Text style={[styles.savingsVal, { color: isPrivate ? color.ink : isPos ? color.forest : color.clay }]}>
                       {isPrivate ? formatAmount(m.net) : `${isPos ? '+' : ''}${formatAmount(m.net)}`}
                     </Text>
@@ -301,7 +311,7 @@ export default function PnlReportScreen() {
             </View>
             {pnlMonths.map((m, i) => (
               <View key={m.month} style={[styles.tableRow, i % 2 === 0 && styles.tableRowAlt]}>
-                <Text style={[styles.tableCell, { flex: 1.2, fontFamily: font.bodySemi }]}>{monthLabel(m.month, language)}</Text>
+                <Text style={[styles.tableCell, { flex: 1.2, fontFamily: font.bodySemi }]}>{monthLabel(m.month, locale.localeTag)}</Text>
                 <Text style={[styles.tableCell, { color: color.forest }]}>{formatAmount(m.income)}</Text>
                 <Text style={[styles.tableCell, { color: color.clay }]}>{formatAmount(m.expenses)}</Text>
                 <Text style={[styles.tableCell, { color: isPrivate ? color.ink : m.net >= 0 ? color.forest : color.clay, fontFamily: font.bodyBold }]}>
