@@ -1,0 +1,176 @@
+# Artifact-only proposal. Root owns commit/push; this workflow runs NO Ari/auth test.
+name: iOS toolchain inventory only
+on:
+  push:
+    branches: [codex/ari-ios-toolchain-probe]
+permissions: {}
+concurrency:
+  group: ari-ios-toolchain-probe
+  cancel-in-progress: false
+jobs:
+  inventory:
+    if: github.repository == 'Pinegrass/Ari' && github.ref == 'refs/heads/codex/ari-ios-toolchain-probe'
+    timeout-minutes: 4
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - row: arm26-xcode266
+            runner: macos-26
+            xcode: /Applications/Xcode_26.6.app/Contents/Developer
+            version: '26.6'
+          - row: intel26-xcode2641
+            runner: macos-26-intel
+            xcode: /Applications/Xcode_26.4.1.app/Contents/Developer
+            version: '26.4.1'
+          - row: intel15-xcode263
+            runner: macos-15-intel
+            xcode: /Applications/Xcode_26.3.app/Contents/Developer
+            version: '26.3'
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Read-only cold toolchain inventory, 120-second total budget
+        timeout-minutes: 3
+        env:
+          DEVELOPER_DIR: ${{ matrix.xcode }}
+          PROBE_XCODE_VERSION: ${{ matrix.version }}
+          PROBE_RUNNER_LABEL: ${{ matrix.runner }}
+          PROBE_ROW: ${{ matrix.row }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          """Credential-free diagnostic: installed tools and first CoreSimulator inventory only."""
+          import json
+          import os
+          from pathlib import Path
+          import platform
+          import plistlib
+          import re
+          import signal
+          import subprocess
+          import time
+          
+          START = time.monotonic()
+          DEADLINE = START + 120  # Entire diagnostic budget, including a 2s reap reserve.
+          
+          
+          def command(phase, argv, cap):
+              available = DEADLINE - time.monotonic() - 2
+              if available <= 0:
+                  return {'phase': phase, 'outcome': 'budget_exhausted'}, None
+              timeout = min(cap, available)
+              started = time.monotonic()
+              print(json.dumps({'phase': phase, 'outcome': 'start', 'timeoutSeconds': round(timeout, 3)}), flush=True)
+              process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+              try:
+                  stdout, stderr = process.communicate(timeout=timeout)
+                  result = {'phase': phase, 'outcome': 'completed' if process.returncode == 0 else 'failed',
+                            'exitStatus': process.returncode, 'stdoutBytes': len(stdout), 'stderrBytes': len(stderr)}
+              except subprocess.TimeoutExpired as error:
+                  # Only this read command's process group. No global simulator/service kill.
+                  try:
+                      os.killpg(process.pid, signal.SIGKILL)
+                  except ProcessLookupError:
+                      pass
+                  try:
+                      process.wait(timeout=min(2, max(0.1, DEADLINE-time.monotonic())))
+                      reaped = True
+                  except subprocess.TimeoutExpired:
+                      reaped = False
+                  stdout, stderr = error.output or b'', error.stderr or b''
+                  for pipe in (process.stdout, process.stderr):
+                      if pipe:
+                          pipe.close()
+                  result = {'phase': phase, 'outcome': 'timeout', 'exitStatus': None,
+                            'stdoutBytes': len(stdout), 'stderrBytes': len(stderr), 'directChildReaped': reaped}
+              result.update(elapsedSeconds=round(time.monotonic()-started, 3), timeoutSeconds=round(timeout, 3))
+              # Raw argv, stdout/stderr bodies and environment never reach console/artifact.
+              print(json.dumps(result), flush=True)
+              return result, stdout if result['outcome'] == 'completed' else None
+          
+          
+          def main():
+              row = os.environ.get('PROBE_ROW', '')
+              if not re.fullmatch('[a-z0-9-]+', row):
+                  raise ValueError('invalid_probe_row')
+              output = Path(os.environ['RUNNER_TEMP']) / ('ari-toolchain-probe-' + row)
+              output.mkdir(mode=0o700)
+              report = {'schema': 1, 'row': row, 'status': 'INCOMPLETE', 'totalBudgetSeconds': 120,
+                        'runnerLabel': os.environ.get('PROBE_RUNNER_LABEL'), 'imageOS': os.environ.get('ImageOS'),
+                        'imageVersion': os.environ.get('ImageVersion'), 'osVersion': platform.mac_ver()[0],
+                        'architecture': platform.machine(), 'credentialInputs': False, 'ariArchiveFetched': False,
+                        'simulatorCreatedOrBooted': False, 'appInstalledOrBuilt': False, 'providerCalls': 0,
+                        'componentInstallOrServiceReset': False, 'phases': []}
+              try:
+                  if platform.system() != 'Darwin':
+                      report['status'] = 'NOT_A_MACOS_RUNNER'
+                      return 2
+                  selected = Path(os.environ['DEVELOPER_DIR'])
+                  report['selectedDeveloperDirectory'] = str(selected)
+                  report['installedXcodes'] = [{'name': x.name, 'resolvedName': x.resolve().name}
+                                               for x in sorted(Path('/Applications').glob('Xcode*.app'))]
+                  report['coreSimulatorVersions'] = []
+                  for path in [Path('/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Resources/Info.plist'),
+                               selected/'Library/PrivateFrameworks/CoreSimulator.framework/Resources/Info.plist']:
+                      if path.is_file():
+                          data = plistlib.loads(path.read_bytes())
+                          report['coreSimulatorVersions'].append({
+                              'bundleIdentifier': data.get('CFBundleIdentifier'),
+                              'version': data.get('CFBundleShortVersionString'), 'build': data.get('CFBundleVersion')})
+                  if not selected.is_dir():
+                      report['status'] = 'PINNED_XCODE_NOT_INSTALLED'
+                      return 2
+                  result, raw = command('xcode_version', ['xcodebuild', '-version'], 10)
+                  report['phases'].append(result)
+                  if raw is None:
+                      report['status'] = 'XCODE_VERSION_UNAVAILABLE'
+                      return 2
+                  lines = raw.decode('utf-8', 'replace').strip().splitlines()
+                  report['selectedXcodeVersion'] = [x for x in lines if re.fullmatch(r'(Xcode [0-9.]+|Build version [A-Za-z0-9]+)', x)]
+                  if not any(x == 'Xcode ' + os.environ['PROBE_XCODE_VERSION'] for x in lines):
+                      report['status'] = 'PINNED_XCODE_VERSION_MISMATCH'
+                      return 2
+                  # No prior simctl/help/boot call. This is the explicit fresh-job cold query.
+                  result, raw = command('first_simctl_inventory_cold', ['xcrun', 'simctl', 'list', '--json'], 110)
+                  report['phases'].append(result)
+                  if raw is None:
+                      report['status'] = 'COLD_INVENTORY_NOT_COMPLETED_NO_APP_TEST'
+                      return 2
+                  inventory = json.loads(raw)
+                  report['deviceTypes'] = [{'name': x.get('name'), 'identifier': x.get('identifier')}
+                                           for x in inventory.get('devicetypes', [])]
+                  report['runtimes'] = [{'name': x.get('name'), 'version': x.get('version'),
+                                         'identifier': x.get('identifier'), 'isAvailable': x.get('isAvailable')}
+                                        for x in inventory.get('runtimes', [])]
+                  report['defaultDeviceCount'] = sum(len(x) for x in inventory.get('devices', {}).values())
+                  # One optional warm comparison after SUCCESS only. Never retry a timeout.
+                  if DEADLINE - time.monotonic() > 4:
+                      warm, _ = command('second_inventory_warm_after_success', ['xcrun', 'simctl', 'list', 'devicetypes', '--json'], 8)
+                      report['phases'].append(warm)
+                      if warm['outcome'] != 'completed':
+                          report['status'] = 'COLD_OBSERVED_WARM_COMPARISON_NOT_READY'
+                          return 2
+                  report['status'] = 'INVENTORY_OBSERVED_NOT_APP_ACCEPTANCE'
+                  return 0
+              except Exception as error:
+                  report.update(status='PROBE_INTERNAL_FAILURE', errorClass=type(error).__name__)
+                  return 2
+              finally:
+                  report['elapsedSeconds'] = round(time.monotonic()-START, 3)
+                  (output/'inventory.json').write_text(json.dumps(report, indent=2)+'\n')
+                  print(json.dumps({'row': row, 'status': report['status'], 'elapsedSeconds': report['elapsedSeconds']}), flush=True)
+          
+          
+          if __name__ == '__main__':
+              raise SystemExit(main())
+          PY
+      - name: Upload sanitized inventory only
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ari-toolchain-${{ matrix.row }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/ari-toolchain-probe-${{ matrix.row }}/inventory.json
+          if-no-files-found: ignore
+          retention-days: 7
+          include-hidden-files: false
