@@ -13,9 +13,11 @@ import Icon from './ui/Icon';
 import { useLocale } from '../hooks/useLocale';
 import Button from './ui/Button';
 import type { Category, TransactionType } from '../types';
+import { categoryDisplayLabel, getCategoryDef } from '../constants/categories';
 
 interface Props {
   visible: boolean;
+  inline?: boolean;
   confidence: number;       // 0–1
   amount: number;
   category: Category;
@@ -33,6 +35,7 @@ interface Props {
  */
 export default function ConfidenceConfirmSheet({
   visible,
+  inline = false,
   amount,
   category,
   type,
@@ -44,26 +47,16 @@ export default function ConfidenceConfirmSheet({
   const insets = useSafeAreaInsets();
   const { formatCurrency } = useLocale();
 
-  return (
-    <Modal
-      transparent
-      animationType="fade"
-      visible={visible}
-      onRequestClose={onCancel}
-    >
-      <TouchableWithoutFeedback onPress={onCancel}>
-        <View style={styles.overlay} />
-      </TouchableWithoutFeedback>
-      <View style={styles.sheetWrapper}>
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 24) + 16 }]}>
-          <View style={styles.handle} />
+  const content = (
+        <View style={[styles.sheet, inline ? styles.inline : { paddingBottom: Math.max(insets.bottom, 24) + 16 }]}>
+          {!inline && <View style={styles.handle} />}
           <View style={styles.iconContainer}>
             <Icon name="help-circle" size={40} color={color.forest} />
           </View>
           <Text style={styles.title}>{localizeCopy("Confirm this category?")}</Text>
           <Text style={styles.message}>
             {localizeCopy('AI suggested these details. Check them before saving.')}{'\n'}
-            <Text style={styles.bold}>{category}</Text> · {localizeCopy(type === 'income' ? 'Income' : 'Expense')}
+            <Text style={styles.bold}>{categoryDisplayLabel(getCategoryDef(category), localizeCopy)}</Text> · {localizeCopy(type === 'income' ? 'Income' : 'Expense')}
             {merchant ? ` · ${merchant}` : ''}
             {amount > 0 ? ` · ${formatCurrency(amount)}` : ''}
 
@@ -73,7 +66,7 @@ export default function ConfidenceConfirmSheet({
               variant="secondary"
               onPress={onCancel}
               style={styles.btn}
-              accessibilityLabel={localizeCopy("Edit manually")}
+              accessibilityLabel={localizeCopy("Edit")}
             >
               {localizeCopy("Edit")}</Button>
             <Button
@@ -86,12 +79,18 @@ export default function ConfidenceConfirmSheet({
             </Button>
           </View>
         </View>
-      </View>
+  );
+  if (inline) return visible ? content : null;
+  return (
+    <Modal transparent animationType="fade" visible={visible} onRequestClose={onCancel}>
+      <TouchableWithoutFeedback onPress={onCancel}><View style={styles.overlay} /></TouchableWithoutFeedback>
+      <View style={styles.sheetWrapper}>{content}</View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  inline: { borderRadius: 16, borderWidth: 1, marginTop: 12, padding: 16, paddingBottom: 16 },
   overlay: {
     position: 'absolute',
     top: 0,

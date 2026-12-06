@@ -1,7 +1,7 @@
 import { Alert } from 'react-native';
 import { waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { parseExpenseAI } from '../parse';
+import { parseExpenseAI, AI_PARSE_PERMISSION_TIMEOUT_MS } from '../parse';
 import { chatWithTomo } from '../tomo';
 import { apiRequest } from '../client';
 import { AiPermissionError } from '../../lib/aiPermission';
@@ -80,6 +80,18 @@ it('does not stack another prompt or start a parallel provider request', async (
   expect(alert).toHaveBeenCalledTimes(1);
   buttons[0].onPress!(); await expect(first).rejects.toBeInstanceOf(AiPermissionError);
   expect(apiRequest).not.toHaveBeenCalled();
+});
+
+it('keeps an undisposed native permission alert locked rather than expiring and stacking it', async () => {
+  jest.useFakeTimers();
+  try {
+    const first = parseExpenseAI('First native prompt');
+    jest.advanceTimersByTime(AI_PARSE_PERMISSION_TIMEOUT_MS * 2);
+    await expect(parseExpenseAI('Second native prompt')).rejects.toBeInstanceOf(AiPermissionError);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(apiRequest).not.toHaveBeenCalled();
+    buttons[0].onPress!(); await expect(first).rejects.toBeInstanceOf(AiPermissionError);
+  } finally { jest.useRealTimers(); }
 });
 
 it('requires permission for Tomo messages and finance context, preserving PII scrubbing', async () => {

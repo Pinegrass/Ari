@@ -76,6 +76,7 @@ async function _doRequest<T>(
   tokenOverride: string | null,
 ): Promise<{ ok: true; data: T } | { ok: false; status: number; message: string; body?: unknown }> {
   const token = tokenOverride;
+  if (options.signal?.aborted) return { ok: false, status: 0, message: 'Request cancelled' };
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
@@ -119,6 +120,7 @@ export async function apiRequest<T>(
   const revision = requestSessionRevision();
   const token = path === '/auth/login' || path === '/auth/register' ? null : await getToken();
   const assertSession = () => {
+    if (options.signal?.aborted) throw new ApiError(0, 'Request cancelled');
     if (revision !== requestSessionRevision()) throw new ApiError(409, 'Session changed; retry from the current account.');
   };
   assertSession();

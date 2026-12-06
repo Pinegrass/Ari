@@ -14,6 +14,7 @@ import {
   Switch,
   ScrollView,
   KeyboardAvoidingView,
+  Keyboard,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -33,13 +34,14 @@ import { autoDetectCategory } from '../utils/autoDetectCategory';
 import { parseMerchant } from '../utils/merchantParser';
 import { parseExpenseAI, type AiParseResult } from '../api/parse';
 import { AiPermissionError } from '../lib/aiPermission';
+import { requestAccountId, requestSessionRevision } from '../lib/requestSession';
 import { getAiPermissionCopy } from '../i18n/aiPermissionCopy';
 import ConfidenceConfirmSheet from '../components/ConfidenceConfirmSheet';
 import { todayISO, toLocalISODate, formatSectionDate } from '../utils/dateHelpers';
 import { useHaptics } from '../hooks/useHaptics';
 import { useLocale } from '../hooks/useLocale';
 import { useVoiceInput } from '../hooks/useVoiceInput';
-import type { Category, Transaction, TransactionType } from '../types';
+import type { Transaction, TransactionType } from '../types';
 
 type Props = StackScreenProps<MainStackParamList, 'AddTransaction'>;
 
@@ -125,11 +127,36 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   const [entryType, setEntryType] = useState<'manual' | 'voice'>('manual');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [aiPermissionVisible, setAiPermissionVisible] = useState(false);
+  const [aiApplied, setAiApplied] = useState(false);
   const aiGeneration = useRef(0);
+  const aiController = useRef<AbortController | null>(null);
+  const permissionDecision = useRef<((allowed: boolean) => void) | null>(null);
+  const pendingAiCurrent = useRef<(() => boolean) | null>(null);
   const savedNavigationRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveMountedRef = useRef(true);
   useEffect(() => { saveMountedRef.current = true; return () => { saveMountedRef.current = false; if (savedNavigationRef.current) clearTimeout(savedNavigationRef.current); }; }, []);
   const latestTextRef = useRef(description);
+
+  // Invalidate first, then settle permission/transport. A late result or old
+  // finally block must never change a newer request or a manually edited draft.
+  const cancelAi = useCallback(() => {
+    aiGeneration.current += 1;
+    const controller = aiController.current;
+    aiController.current = null;
+    controller?.abort();
+    permissionDecision.current?.(false);
+    permissionDecision.current = null;
+    pendingAiCurrent.current = null;
+    if (!saveMountedRef.current) return;
+    setAiBusy(false);
+    setAiPermissionVisible(false);
+    setPendingAi(null);
+    setAiConfirmVisible(false);
+    setAiApplied(false);
+    setAiError(null);
+  }, []);
+  const closeNote = () => { cancelAi(); setShowNote(false); };
 
   const caretOpacity = useRef(new Animated.Value(1)).current;
   const toastY = useRef(new Animated.Value(20)).current;
@@ -148,9 +175,9 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     return () => {
-      aiGeneration.current += 1;
+      cancelAi();
     };
-  }, []);
+  }, [cancelAi]);
 
   // Old demos had no recorded denomination or owner. Discard that obsolete
   // sample instead of reinterpreting it in the newly confirmed account unit.
@@ -159,7 +186,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   }, []);
 
   const handleTypeChange = (next: TransactionType) => {
-    aiGeneration.current += 1;
+    cancelAi();
     haptics.light();
     setType(next);
     setCategory(next === 'expense' ? 'food' : 'salary');
@@ -169,7 +196,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
     (r: AiParseResult) => {
       setCategory(r.category);
       if (r.type !== type) setType(r.type);
-      if (r.merchant) setMerchantName(r.merchant);
+      setMerchantName(r.merchant ?? null);
       const units=toMinorUnits(r.amount,locale.minorUnit??2);
       if (units!==null && units>0 && r.amount<=MAX_AMOUNT) setAmount(current => current || String(r.amount));
       setParseSource('ai');
@@ -185,10 +212,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
     (text: string) => {
       setDescription(text);
       latestTextRef.current = text;
-      aiGeneration.current += 1;
-      setAiError(null);
-      setPendingAi(null);
-      setAiConfirmVisible(false);
+      cancelAi();
 
       const merchant = parseMerchant(text);
       if (merchant) {
@@ -217,23 +241,46 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
       setRawInput(undefined);
       setMerchantName(null);
     },
-    [type, setParseSource]
+    [type, setParseSource, cancelAi]
   );
 
   const suggestWithAi = async () => {
-    if (aiBusy || description.trim().length < 4) return;
+    if (aiController.current || description.trim().length < 4) return;
+    cancelAi();
     const text = description, generation = ++aiGeneration.current;
-    const current = () => saveMountedRef.current && aiGeneration.current === generation && latestTextRef.current === text;
+    const owner = requestAccountId(), revision = requestSessionRevision();
+    const controller = new AbortController();
+    aiController.current = controller;
+    const current = () => saveMountedRef.current && !controller.signal.aborted
+      && aiGeneration.current === generation && latestTextRef.current === text
+      && owner === requestAccountId() && revision === requestSessionRevision();
+    Keyboard.dismiss();
     setAiBusy(true);
     setAiError(null);
     try {
-      const r = await parseExpenseAI(text, language, current);
+      const r = await parseExpenseAI(text, language, current, {
+        signal: controller.signal,
+        presentPermission: decide => {
+          if (!current()) { decide(false); return; }
+          permissionDecision.current = decide;
+          setAiPermissionVisible(true);
+          return () => {
+            if (permissionDecision.current === decide) permissionDecision.current = null;
+            if (saveMountedRef.current && aiController.current === controller) setAiPermissionVisible(false);
+          };
+        },
+      });
       if (!current()) return;
-      if (r.confidence >= 0.7) applyAiResult(r);
-      else { setPendingAi(r); setAiConfirmVisible(true); }
+      if (r.confidence >= 0.7) { applyAiResult(r); setAiApplied(true); }
+      else { pendingAiCurrent.current = current; setPendingAi(r); setAiConfirmVisible(true); }
     } catch (error) {
       if (current() && !(error instanceof AiPermissionError)) setAiError(getAiPermissionCopy(language).failed);
-    } finally { if (saveMountedRef.current) setAiBusy(false); }
+    } finally {
+      if (aiController.current === controller) {
+        aiController.current = null;
+        if (saveMountedRef.current) setAiBusy(false);
+      }
+    }
   };
 
   // Voice input streams into the description (D1 differentiator).
@@ -245,16 +292,19 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   }, [voice.transcript, handleDescriptionChange]);
 
   const handleAiConfirm = () => {
-    if (pendingAi) applyAiResult(pendingAi);
+    if (pendingAi && pendingAiCurrent.current?.()) { applyAiResult(pendingAi); setAiApplied(true); }
+    pendingAiCurrent.current = null;
     setAiConfirmVisible(false);
     setPendingAi(null);
   };
   const handleAiCancel = () => {
+    pendingAiCurrent.current = null;
     setAiConfirmVisible(false);
     setPendingAi(null);
   };
 
   const press = (k: string) => {
+    cancelAi();
     setError('');
     haptics.light();
     if (k === 'del') {
@@ -281,7 +331,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
 
   const handleDateChange = (_: unknown, selected?: Date) => {
     if (Platform.OS === 'android') setShowDatePicker(false);
-    if (selected) setDate(toLocalISODate(selected));
+    if (selected) { cancelAi(); setDate(toLocalISODate(selected)); }
   };
 
   const amountUnits=toMinorUnits(amount,locale.minorUnit??2);
@@ -289,6 +339,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
   const canSave = numericAmount > 0 && !saving;
 
   const handleSave = async () => {
+    cancelAi();
     if (numericAmount <= 0) {
       setError('Enter an amount');
       return;
@@ -376,7 +427,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.close}
-          onPress={() => navigation.goBack()}
+          onPress={() => { cancelAi(); navigation.goBack(); }}
           accessibilityLabel={phrase("Cancel")}
           accessibilityRole="button"
         >
@@ -469,7 +520,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
               <Text style={styles.recurringLabel}>{phrase("Repeat")}</Text>
               <Switch
                 value={isRecurring}
-                onValueChange={(v) => { haptics.light(); setIsRecurring(v); }}
+                onValueChange={(v) => { cancelAi(); haptics.light(); setIsRecurring(v); }}
                 trackColor={{ false: c.line, true: c.forest2 }}
                 thumbColor={c.cream}
                 accessibilityLabel={phrase("Repeat this transaction")}
@@ -497,7 +548,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
                   <TouchableOpacity
                     key={opt.value}
                     style={[styles.rulePill, active && styles.rulePillActive]}
-                    onPress={() => { haptics.light(); setRecurrenceRule(opt.value); }}
+                    onPress={() => { cancelAi(); haptics.light(); setRecurrenceRule(opt.value); }}
                     accessibilityRole="button"
                     accessibilityLabel={opt.label}
                   >
@@ -551,7 +602,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
       )}
 
       {/* Note sheet — also carries the voice mic (D1) */}
-      <Modal visible={showNote} transparent animationType="slide" onRequestClose={() => setShowNote(false)}>
+      <Modal visible={showNote} transparent animationType="slide" onRequestClose={closeNote}>
         <View style={styles.sheetBackdrop}>
           <KeyboardAvoidingView
             style={styles.sheetWrapper}
@@ -583,6 +634,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
                     <TouchableOpacity
                       style={[styles.mic, voice.isListening && styles.micActive]}
                       onPress={() => {
+                        cancelAi();
                         haptics.light();
                         if (voice.isListening) voice.stop();
                         else voice.start();
@@ -609,16 +661,38 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
                   <Text style={styles.sheetDoneText}>{getAiPermissionCopy(language)[aiBusy ? 'busy' : 'categorize']}</Text>
                 </TouchableOpacity>
                 {!!aiError && <Text style={styles.error}>{aiError}</Text>}
+                {aiPermissionVisible && (
+                  <View accessibilityLiveRegion="polite">
+                    <Text style={styles.sheetTitle}>{getAiPermissionCopy(language).title}</Text>
+                    <Text style={{ color: c.inkSoft }}>{getAiPermissionCopy(language).parse}</Text>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={getAiPermissionCopy(language).allow} style={styles.sheetDone} onPress={() => permissionDecision.current?.(true)}>
+                      <Text style={styles.sheetDoneText}>{getAiPermissionCopy(language).allow}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {aiBusy && (
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={getAiPermissionCopy(language).cancel} style={styles.sheetDone} onPress={cancelAi}>
+                    <Text style={styles.sheetDoneText}>{getAiPermissionCopy(language).cancel}</Text>
+                  </TouchableOpacity>
+                )}
+                {pendingAi && <ConfidenceConfirmSheet inline visible={aiConfirmVisible}
+                  confidence={pendingAi.confidence} amount={pendingAi.amount}
+                  category={pendingAi.category} type={pendingAi.type} merchant={pendingAi.merchant}
+                  onConfirm={handleAiConfirm} onCancel={handleAiCancel} />}
+                {aiApplied && <Text accessibilityLiveRegion="polite" style={{ color: c.inkSoft }}>
+                  {phrase('AI suggested these details. Check them before saving.')}{'\n'}
+                  {categoryDisplayLabel(getCategoryDef(category), phrase)} · {phrase(type === 'income' ? 'Income' : 'Expense')}
+                </Text>}
                 <TextInput
                   style={[styles.noteInput, styles.noteInputExtra]}
                   value={note}
-                  onChangeText={setNote}
+                  onChangeText={text => { cancelAi(); setNote(text); }}
                   placeholder={phrase("Extra note (optional)")}
                   placeholderTextColor={c.inkFaint}
                   returnKeyType="done"
-                  onSubmitEditing={() => setShowNote(false)}
+                  onSubmitEditing={closeNote}
                 />
-                <TouchableOpacity style={styles.sheetDone} onPress={() => setShowNote(false)}>
+                <TouchableOpacity style={styles.sheetDone} onPress={closeNote}>
                   <Text style={styles.sheetDoneText}>{phrase("Done")}</Text>
                 </TouchableOpacity>
               </View>
@@ -646,7 +720,7 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
                   selected={category}
                   type={type}
                   onSelect={(c) => {
-                    aiGeneration.current += 1;
+                    cancelAi();
                     setCategory(c);
                     setParseSource(undefined); // user override clears the AI guess mark
                     setShowCategory(false);
@@ -672,18 +746,6 @@ export default function AddTransactionScreen({ navigation, route }: Props) {
         />
       )}
 
-      {pendingAi && (
-        <ConfidenceConfirmSheet
-          visible={aiConfirmVisible}
-          confidence={pendingAi.confidence}
-          amount={pendingAi.amount}
-          category={pendingAi.category as Category}
-          type={pendingAi.type as TransactionType}
-          merchant={pendingAi.merchant}
-          onConfirm={handleAiConfirm}
-          onCancel={handleAiCancel}
-        />
-      )}
     </SafeAreaView>
   );
 }
