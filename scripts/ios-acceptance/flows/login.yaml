@@ -1,14 +1,16 @@
 appId: com.pinegrass.ari
 name: Normal isolated existing-email login
 ---
-- launchApp:
-    clearState: true
-- tapOn:
-    text: "Skip"
-    optional: true
-- tapOn:
-    text: "I already have an account"
-    optional: true
+# The owned simulator is freshly installed and normally launched by the
+# helper; the pre-auth image proves real onboarding before this flow.
+- extendedWaitUntil:
+    visible: "Skip"
+    timeout: 30000
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "I already have an account"
+    timeout: 30000
+- tapOn: "I already have an account"
 - extendedWaitUntil:
     visible: "Continue with Ari"
     timeout: 30000
