@@ -15,13 +15,81 @@ from urllib.request import Request, urlopen
 from urllib.parse import urlparse
 from uuid import uuid4
 
-from run_reviewed_harness import Stop, require, command, sha, inside
+from run_reviewed_harness import Stop, require, sha, inside
 
 BASE = Path(__file__).resolve().parent
 
 
 def save(path, data):
     path.write_text(json.dumps(data, indent=2)+'\n')
+
+
+NATIVE_PHASES = frozenset({
+    'xcode_version', 'simulator_device_types', 'simulator_runtimes',
+    'simulator_create', 'simulator_boot', 'simulator_bootstatus', 'simulator_install',
+    'boot_timeout_device_state', 'cleanup_device_inventory', 'cleanup_shutdown', 'cleanup_delete',
+})
+
+
+class NativeCommandFailure(Stop):
+    def __init__(self, phase, outcome):
+        self.phase, self.outcome = phase, outcome
+        super().__init__('native_'+phase+'_'+outcome)
+
+
+def phase_command(phase, argv, *, timeout=30):
+    # Only fixed phase names/budgets/counters. Never argv, device ID, paths,
+    # stdout/stderr bodies, environment, UI hierarchy or credential values.
+    require(phase in NATIVE_PHASES, 'unknown_native_phase')
+    started = time.monotonic()
+    def emit(outcome, **values):
+        print(json.dumps({'nativePreparePhase': phase, 'outcome': outcome,
+                          'timeoutSeconds': timeout,
+                          'elapsedSeconds': round(time.monotonic()-started, 3),
+                          'credentialInputStarted': False, **values}), flush=True)
+    emit('start')
+    try:
+        result = subprocess.run(argv, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        emit('timeout', exitStatus=None, stdoutBytes=len(error.output or b''),
+             stderrBytes=len(error.stderr or b''))
+        raise NativeCommandFailure(phase, 'timeout') from None
+    except OSError as error:
+        emit('start_failed', exitStatus=None, errorClass=type(error).__name__)
+        raise NativeCommandFailure(phase, 'start_failed') from None
+    counts = {'exitStatus': result.returncode, 'stdoutBytes': len(result.stdout or b''),
+              'stderrBytes': len(result.stderr or b'')}
+    if result.returncode != 0:
+        emit('failed', **counts)
+        raise NativeCommandFailure(phase, 'failed')
+    emit('completed', **counts)
+    return result.stdout.decode('utf-8', 'replace').strip()
+
+
+def wait_boot_status(udid, task, run_id):
+    try:
+        phase_command('simulator_bootstatus', ['xcrun', 'simctl', 'bootstatus', udid, '-b'], timeout=180)
+        return 'PASS_COMPLETED'
+    except NativeCommandFailure as error:
+        # Optional proposal, default OFF. No retry/reboot or deadline increase.
+        # The typed failure proves which exact command exceeded its budget.
+        if (error.phase != 'simulator_bootstatus' or error.outcome != 'timeout'
+                or os.environ.get('ARI_NATIVE_BOOTSTATUS_RECOVERY') != 'true'):
+            raise
+        state = json.loads((task/'owned-state.json').read_text())
+        require(state.get('createdByThisJob') is True and state.get('runId') == run_id
+                and state.get('udid') == udid, 'boot_recovery_ownership_mismatch')
+        listing = json.loads(phase_command('boot_timeout_device_state',
+            ['xcrun', 'simctl', 'list', 'devices', '--json'], timeout=30))['devices']
+        found = [device for device in listing.get(state['runtime'], []) if device['udid'] == udid]
+        require(len(found) == 1 and found[0].get('name') == state['name']
+                and found[0].get('state') == 'Booted', 'boot_timeout_owned_device_not_booted')
+        # Booted is metadata only; installation and every native UI gate still
+        # have to pass. Never mislabel this as a successful bootstatus command.
+        print(json.dumps({'nativePrepareRecovery': 'TIMEOUT_BOOTED_STATE_ONLY',
+                          'bootstatusPassed': False, 'nativeUiReadinessProven': False,
+                          'nativeUiRequiredBeforeCredentialInput': True}), flush=True)
+        return 'TIMEOUT_BOOTED_STATE_ONLY'
 
 
 def prepare(spec, task, run_id):
@@ -39,7 +107,7 @@ def prepare(spec, task, run_id):
     require(spec['appDirectory'] and Path(spec['appDirectory']).name == spec['appDirectory']
             and spec['appDirectory'].endswith('.app'), 'app_directory_pin_missing')
     require(os.environ.get('DEVELOPER_DIR') == spec['xcodeDeveloperDir'], 'Xcode_path_mismatch')
-    require(command(['xcodebuild', '-version']).startswith(spec['expectedXcodeVersionPrefix']), 'Xcode_version_mismatch')
+    require(phase_command('xcode_version', ['xcodebuild', '-version']).startswith(spec['expectedXcodeVersionPrefix']), 'Xcode_version_mismatch')
     task.mkdir(mode=0o700)
     archive = task/'candidate.tar.gz'
     started = time.monotonic()
@@ -89,27 +157,31 @@ def prepare(spec, task, run_id):
     fingerprint = inside(app, spec['runtimeFingerprintRelativePath'])
     require(sha(fingerprint) == spec['runtimeFingerprintSha256'], 'runtime_resource_hash_mismatch')
     require(fingerprint.read_text().strip() == spec['runtimeVersion'], 'runtime_mismatch')
-    devices = json.loads(command(['xcrun', 'simctl', 'list', 'devicetypes', '--json']))['devicetypes']
+    devices = json.loads(phase_command('simulator_device_types', ['xcrun', 'simctl', 'list', 'devicetypes', '--json']))['devicetypes']
     types = [x for x in devices if x['name'] == spec['simulatorDeviceName']]
-    runtimes = json.loads(command(['xcrun', 'simctl', 'list', 'runtimes', '--json']))['runtimes']
+    runtimes = json.loads(phase_command('simulator_runtimes', ['xcrun', 'simctl', 'list', 'runtimes', '--json']))['runtimes']
     runtimes = [x for x in runtimes if x.get('isAvailable') and x.get('version') == spec['simulatorRuntimeVersion'] and x['name'].startswith('iOS')]
     require(len(types) == len(runtimes) == 1, 'pinned_simulator_runtime_unavailable')
     name = 'Ari XCTest '+run_id+' '+uuid4().hex[:8]
-    udid = command(['xcrun', 'simctl', 'create', name, types[0]['identifier'], runtimes[0]['identifier']])
+    udid = phase_command('simulator_create', ['xcrun', 'simctl', 'create', name, types[0]['identifier'], runtimes[0]['identifier']])
     require(re.fullmatch('[0-9A-Fa-f-]{36}', udid), 'simulator_creation_failed')
     save(task/'owned-state.json', {'runId': run_id, 'udid': udid, 'name': name,
                                  'runtime': runtimes[0]['identifier'], 'createdByThisJob': True})
-    command(['xcrun', 'simctl', 'boot', udid])
-    command(['xcrun', 'simctl', 'bootstatus', udid, '-b'], timeout=180)
-    command(['xcrun', 'simctl', 'install', udid, str(app)], timeout=90)
+    phase_command('simulator_boot', ['xcrun', 'simctl', 'boot', udid])
+    boot_readiness = wait_boot_status(udid, task, run_id)
+    phase_command('simulator_install', ['xcrun', 'simctl', 'install', udid, str(app)], timeout=90)
     save(task/'prepared.json', {'sourceCommit': spec['sourceCommit'], 'archiveSha256': spec['archiveSha256'],
                                'archive': str(archive), 'udid': udid, 'newAriBuild': False,
-                               'fixtureSecretsRead': False, 'preparedAtUtc': datetime.now(timezone.utc).isoformat()})
+                               'fixtureSecretsRead': False, 'bootReadiness': boot_readiness,
+                               'bootstatusPassed': boot_readiness == 'PASS_COMPLETED',
+                               'nativeUiReadinessProven': False, 'preparedAtUtc': datetime.now(timezone.utc).isoformat()})
     with open(os.environ['GITHUB_ENV'], 'a') as env:
         env.write('ARI_OWNED_SIMULATOR_UDID='+udid+'\n')
         env.write('ARI_REVIEWED_SIM_ARCHIVE='+str(archive)+'\n')
     print(json.dumps({'prepare': 'PASS_EXACT_ARCHIVE_OWNED_SIMULATOR', 'sourceCommit': spec['sourceCommit'],
-                      'nativeAutomation': 'XCTest_ONLY', 'fixtureSecretsRead': False}))
+                      'nativeAutomation': 'XCTest_ONLY', 'fixtureSecretsRead': False,
+                      'bootReadiness': boot_readiness, 'bootstatusPassed': boot_readiness == 'PASS_COMPLETED',
+                      'nativeUiReadinessProven': False}))
 
 
 def cleanup(task, run_id):
@@ -119,12 +191,12 @@ def cleanup(task, run_id):
         return
     state = json.loads(path.read_text())
     require(state.get('createdByThisJob') is True and state.get('runId') == run_id, 'cleanup_ownership_mismatch')
-    listing = json.loads(command(['xcrun', 'simctl', 'list', 'devices', '--json']))['devices']
+    listing = json.loads(phase_command('cleanup_device_inventory', ['xcrun', 'simctl', 'list', 'devices', '--json']))['devices']
     found = [d for d in listing.get(state['runtime'], []) if d['udid'] == state['udid']]
     require(len(found) == 1 and found[0]['name'] == state['name'], 'cleanup_simulator_mismatch')
     if found[0]['state'] != 'Shutdown':
-        command(['xcrun', 'simctl', 'shutdown', state['udid']], timeout=30)
-    command(['xcrun', 'simctl', 'delete', state['udid']], timeout=30)
+        phase_command('cleanup_shutdown', ['xcrun', 'simctl', 'shutdown', state['udid']], timeout=30)
+    phase_command('cleanup_delete', ['xcrun', 'simctl', 'delete', state['udid']], timeout=30)
     print(json.dumps({'cleanup': 'DELETED_ONLY_THIS_JOB_SIMULATOR'}))
 
 
@@ -142,3 +214,4 @@ if __name__ == '__main__':
         print(json.dumps({'status': 'STOP', 'reason': str(error)})); raise SystemExit(2)
     except Exception:
         print(json.dumps({'status': 'STOP', 'reason': 'native_prepare_private_failure'})); raise SystemExit(1)
+
