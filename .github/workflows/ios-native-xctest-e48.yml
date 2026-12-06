@@ -65,3 +65,12 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: false
           retention-days: 7
+      - name: Upload only allowlisted native harness failure diagnostic
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ari-ios-native-safe-diagnostic-${{ github.run_id }}
+          path: ${{ runner.temp }}/ari-native-xctest-diagnostics/diagnostic.json
+          if-no-files-found: ignore
+          include-hidden-files: false
+          retention-days: 7

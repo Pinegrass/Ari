@@ -15,6 +15,7 @@ import signal
 import struct
 import subprocess
 import tempfile
+import time
 
 HERE = Path(__file__).resolve().parent
 ALLOWED_CAPTURES = {'01-home.png', '02-weekly.png', '03-monthly.png'}
@@ -37,33 +38,169 @@ def sha(path):
     return h.hexdigest()
 
 
-def command(argv, *, env=None, timeout=30):
-    # Never return diagnostic bodies to public output: XCUI diagnostics may
-    # contain typed text, UI trees or automatic failure images.
+METADATA_PHASES = frozenset({
+    'metadata_xcode_version', 'metadata_app_code_container',
+    'metadata_executable_architectures', 'metadata_executable_platform',
+    'metadata_harness_data_container', 'metadata_failure_harness_data_container',
+})
+XCODE_PHASES = frozenset({'harness_build', 'harness_test'})
+SAFE_SWIFT_STAGES = frozenset(['setup', 'launch', 'initial_login', 'home_capture', 'reports', 'ai_entry', 'cold_retained', 'logout', 'cold_signed_out', 'relogin', 'final_proof', 'initial_onboarding', 'initial_provider_screen', 'initial_email_fields', 'initial_submit', 'initial_home_wait', 'relogin_onboarding', 'relogin_provider_screen', 'relogin_email_fields', 'relogin_submit', 'relogin_home_wait', 'reports_weekly', 'reports_monthly', 'reports_return', 'ai_editor', 'ai_decline', 'ai_allow', 'ai_response', 'ai_manual_exit'])
+SAFE_SWIFT_STEPS = frozenset(['AI_action_did_not_become_usable', 'AI_entry_did_not_return_control', 'capture_privacy_guard', 'credential_fields_missing', 'entry_editor_missing', 'expected_action_not_hittable', 'expected_screen_missing', 'fictional_fixture_namespace_mismatch', 'home_not_authenticated', 'low_confidence_edit_exit_failed', 'manual_draft_amount_not_preserved', 'permission_did_not_close', 'runner_configuration_missing', 'unexpected_native_AI_alert', 'unexpected_preexisting_session', 'non_step_error'])
+OWNED_RUNNER_BUNDLE = 'com.pinegrass.ari.qa.uitests.xctrunner'
+
+
+class HarnessCommandFailure(Stop):
+    def __init__(self, phase, outcome):
+        require(phase in METADATA_PHASES | XCODE_PHASES, 'unknown_harness_phase')
+        require(outcome in {'timeout', 'failed', 'start_failed'}, 'unknown_harness_outcome')
+        self.phase, self.outcome = phase, outcome
+        super().__init__('native_'+phase+'_'+outcome)
+
+
+def emit_phase(phase, outcome, started, timeout, **counts):
+    require(phase in METADATA_PHASES | XCODE_PHASES, 'unknown_harness_phase')
+    require(outcome in {'start', 'completed', 'timeout', 'failed', 'start_failed'}, 'unknown_harness_outcome')
+    require(set(counts) <= {'exitStatus', 'stdoutBytes', 'stderrBytes', 'privateLogBytes'},
+            'unsafe_harness_telemetry_key')
+    require(all(value is None or type(value) is int for value in counts.values()),
+            'unsafe_harness_telemetry_value')
+    print(json.dumps({'nativeHarnessPhase': phase, 'outcome': outcome,
+                      'timeoutSeconds': timeout,
+                      'elapsedSeconds': round(time.monotonic()-started, 3), **counts}), flush=True)
+
+
+def command(argv, *, phase, env=None, timeout=30):
+    require(phase in METADATA_PHASES, 'unknown_metadata_phase')
+    started = time.monotonic()
+    emit_phase(phase, 'start', started, timeout)
     try:
         p = subprocess.run(argv, capture_output=True, timeout=timeout, env=env)
-    except subprocess.TimeoutExpired:
-        raise Stop('metadata_command_timeout') from None
-    require(p.returncode == 0, 'metadata_command_failed')
+    except subprocess.TimeoutExpired as error:
+        emit_phase(phase, 'timeout', started, timeout, exitStatus=None,
+                   stdoutBytes=len(error.output or b''), stderrBytes=len(error.stderr or b''))
+        raise HarnessCommandFailure(phase, 'timeout') from None
+    except OSError:
+        emit_phase(phase, 'start_failed', started, timeout, exitStatus=None)
+        raise HarnessCommandFailure(phase, 'start_failed') from None
+    outcome = 'completed' if p.returncode == 0 else 'failed'
+    emit_phase(phase, outcome, started, timeout, exitStatus=p.returncode,
+               stdoutBytes=len(p.stdout or b''), stderrBytes=len(p.stderr or b''))
+    if p.returncode != 0:
+        raise HarnessCommandFailure(phase, 'failed')
     return p.stdout.decode('utf-8', 'replace').strip()
 
 
-def private_xcode(argv, logfile, env, timeout):
+def private_xcode(argv, logfile, env, timeout, *, phase):
+    require(phase in XCODE_PHASES, 'unknown_xcode_phase')
+    started = time.monotonic()
+    emit_phase(phase, 'start', started, timeout)
     with logfile.open('wb') as log:
         os.chmod(logfile, 0o600)
-        p = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT,
-                             env=env, start_new_session=True)
+        try:
+            p = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT,
+                                 env=env, start_new_session=True)
+        except OSError:
+            emit_phase(phase, 'start_failed', started, timeout, exitStatus=None, privateLogBytes=0)
+            raise HarnessCommandFailure(phase, 'start_failed') from None
         try:
             result = p.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            os.killpg(p.pid, signal.SIGTERM)
             try:
-                p.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                os.killpg(p.pid, signal.SIGKILL)
-                p.wait(timeout=5)
-            raise Stop('xcode_stage_timeout') from None
-    require(result == 0, 'xcode_stage_failed_private_diagnostics_retained_locally')
+                os.killpg(p.pid, signal.SIGTERM)
+                try:
+                    p.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    os.killpg(p.pid, signal.SIGKILL)
+                    p.wait(timeout=5)
+            except (ProcessLookupError, subprocess.TimeoutExpired):
+                pass
+            log.flush()
+            emit_phase(phase, 'timeout', started, timeout, exitStatus=None,
+                       privateLogBytes=logfile.stat().st_size)
+            raise HarnessCommandFailure(phase, 'timeout') from None
+    emit_phase(phase, 'completed' if result == 0 else 'failed', started, timeout,
+               exitStatus=result, privateLogBytes=logfile.stat().st_size)
+    if result != 0:
+        raise HarnessCommandFailure(phase, 'failed')
+
+
+def validate_swift_diagnostic(data):
+    require(type(data) is dict and set(data) == {'schema', 'stage', 'step'},
+            'safe_diagnostic_invalid_keys')
+    require(type(data['schema']) is int and data['schema'] == 1
+            and type(data['stage']) is str and data['stage'] in SAFE_SWIFT_STAGES
+            and type(data['step']) is str and data['step'] in SAFE_SWIFT_STEPS,
+            'safe_diagnostic_invalid_value')
+    return {'schema': 1, 'stage': data['stage'], 'step': data['step']}
+
+
+def load_owned_simulator_state(udid):
+    run_id = os.environ.get('GITHUB_RUN_ID', '')
+    require(run_id.isdigit(), 'safe_diagnostic_owned_job_missing')
+    state = json.loads((Path(os.environ['RUNNER_TEMP']).resolve()
+                        /'ari-native-xctest-prepared/owned-state.json').read_text())
+    require(state.get('createdByThisJob') is True and state.get('runId') == run_id
+            and state.get('udid') == udid
+            and isinstance(state.get('name'), str)
+            and re.fullmatch('Ari XCTest '+run_id+' [0-9a-f]{8}', state['name'])
+            and isinstance(state.get('runtime'), str)
+            and state['runtime'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-'),
+            'safe_diagnostic_owned_simulator_mismatch')
+    return state
+
+
+def read_owned_runner_diagnostic(udid, runner_bundle, expected_state):
+    require(re.fullmatch('[A-Fa-f0-9-]{36}', udid), 'safe_diagnostic_invalid_simulator')
+    require(runner_bundle == OWNED_RUNNER_BUNDLE, 'safe_diagnostic_not_owned_runner')
+    require(load_owned_simulator_state(udid) == expected_state, 'safe_diagnostic_owned_state_changed')
+    reply = command(['xcrun', 'simctl', 'get_app_container', udid, runner_bundle, 'data'],
+                    phase='metadata_failure_harness_data_container')
+    require(reply and '\n' not in reply and '\r' not in reply,
+            'safe_diagnostic_container_invalid')
+    root = Path(reply)
+    require(root.is_absolute(), 'safe_diagnostic_container_invalid')
+    root = root.resolve(strict=True)
+    parts = root.parts
+    positions = [i for i, value in enumerate(parts) if value == udid]
+    require(len(positions) == 1, 'safe_diagnostic_simulator_mismatch')
+    i = positions[0]
+    require(parts[i+1:i+5] == ('data', 'Containers', 'Data', 'Application')
+            and len(parts[i+5:]) == 1 and root.is_dir(), 'safe_diagnostic_container_invalid')
+    # Read one fixed file of our freshly built runner; never the Ari sandbox.
+    path = root/'Documents/AriSafeDiagnostic/failure.json'
+    require(not path.is_symlink(), 'safe_diagnostic_symlink_rejected')
+    path = path.resolve(strict=True)
+    require(path.is_relative_to(root) and path.is_file()
+            and 0 < path.stat().st_size <= 1024, 'safe_diagnostic_file_invalid')
+    with path.open('rb') as stream:
+        raw = stream.read(1025)
+    require(len(raw) <= 1024, 'safe_diagnostic_file_invalid')
+    return validate_swift_diagnostic(json.loads(raw))
+
+
+def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned_state=None):
+    # Failure diagnostics never create or populate the passed-PNG directory.
+    require(type(error) is HarnessCommandFailure and error.phase in XCODE_PHASES,
+            'safe_diagnostic_wrong_failure_phase')
+    payload = {'schema': 1, 'phase': error.phase, 'outcome': error.outcome,
+               'nativeDiagnosticState': 'NOT_REQUESTED'}
+    if error.phase == 'harness_test':
+        try:
+            safe = read_owned_runner_diagnostic(udid, runner_bundle, owned_state)
+            payload.update({'nativeDiagnosticState': 'VALID',
+                            'uiStage': safe['stage'], 'uiStep': safe['step']})
+        except (Stop, OSError, ValueError, TypeError, KeyError):
+            # Preserve the original typed test failure even if this bounded
+            # diagnostic command/file is missing, malformed or times out.
+            payload['nativeDiagnosticState'] = 'UNAVAILABLE_OR_REJECTED'
+    destination = temp_root/'ari-native-xctest-diagnostics'
+    try:
+        require(not destination.exists(), 'safe_diagnostic_output_must_be_fresh')
+        destination.mkdir(mode=0o700)
+        (destination/'diagnostic.json').write_text(json.dumps(payload, indent=2)+'\n')
+    except (Stop, OSError):
+        print(json.dumps({'safeNativeFailurePublication': 'UNAVAILABLE'}), flush=True)
+    print(json.dumps({'safeNativeFailure': payload}), flush=True)
 
 
 def inside(root, relative):
@@ -94,12 +231,13 @@ def main():
     require(args.archive.is_file() and sha(args.archive) == spec['archiveSha256'], 'archive_hash_mismatch')
     require(spec.get('bundleIdentifier') == 'com.pinegrass.ari', 'unexpected_bundle_identifier')
     require(re.fullmatch('[A-Fa-f0-9-]{36}', args.owned_simulator_udid), 'simulator_id_invalid')
+    owned_state = load_owned_simulator_state(args.owned_simulator_udid)
     require(os.environ.get('DEVELOPER_DIR') == spec['xcodeDeveloperDir'], 'Xcode_path_mismatch')
-    require(command(['xcodebuild', '-version']).startswith(spec['expectedXcodeVersionPrefix']), 'Xcode_version_mismatch')
+    require(command(['xcodebuild', '-version'], phase='metadata_xcode_version').startswith(spec['expectedXcodeVersionPrefix']), 'Xcode_version_mismatch')
 
     # App-code container only. No account storage, defaults or keychain access.
     app = Path(command(['xcrun', 'simctl', 'get_app_container', args.owned_simulator_udid,
-                        spec['bundleIdentifier'], 'app'])).resolve()
+                        spec['bundleIdentifier'], 'app'], phase='metadata_app_code_container')).resolve()
     info_path = inside(app, 'Info.plist')
     require(sha(info_path) == spec['infoPlistSha256'], 'installed_info_plist_mismatch')
     info = plistlib.loads(info_path.read_bytes())
@@ -108,8 +246,8 @@ def main():
     require(str(info.get('CFBundleVersion')) == spec['build'], 'installed_build_mismatch')
     executable = inside(app, info['CFBundleExecutable'])
     require(sha(executable) == spec['executableSha256'], 'installed_executable_mismatch')
-    require(spec['expectedMachineArchitecture'] in command(['xcrun', 'lipo', '-archs', str(executable)]).split(), 'simulator_arch_missing')
-    require(re.search(r'platform\s+IOSSIMULATOR', command(['xcrun', 'vtool', '-show-build', str(executable)])),
+    require(spec['expectedMachineArchitecture'] in command(['xcrun', 'lipo', '-archs', str(executable)], phase='metadata_executable_architectures').split(), 'simulator_arch_missing')
+    require(re.search(r'platform\s+IOSSIMULATOR', command(['xcrun', 'vtool', '-show-build', str(executable)], phase='metadata_executable_platform')),
             'simulator_platform_not_verified')
     require(sha(inside(app, spec['embeddedJsRelativePath'])) == spec['embeddedJsSha256'], 'installed_JS_mismatch')
     expo_path = inside(app, spec['expoPlistRelativePath'])
@@ -138,12 +276,22 @@ def main():
     clean_env = {k: v for k, v in os.environ.items()
                  if k not in secret_names and not k.startswith('TEST_RUNNER_')}
     destination = 'platform=iOS Simulator,id=' + args.owned_simulator_udid
-    private_xcode(['xcodebuild', '-quiet', 'build-for-testing', '-project', str(project),
-                   '-scheme', 'AriNativeHarness', '-sdk', 'iphonesimulator',
-                   '-destination', destination, '-derivedDataPath', str(derived),
-                   'CODE_SIGNING_ALLOWED=NO'], private/'harness-build.log', clean_env, 300)
+    try:
+        private_xcode(['xcodebuild', '-quiet', 'build-for-testing', '-project', str(project),
+                       '-scheme', 'AriNativeHarness', '-sdk', 'iphonesimulator',
+                       '-destination', destination, '-derivedDataPath', str(derived),
+                       'CODE_SIGNING_ALLOWED=NO'], private/'harness-build.log', clean_env, 300, phase='harness_build')
+    except HarnessCommandFailure as error:
+        publish_failure_diagnostic(error, temp_root, args.owned_simulator_udid)
+        raise
     plans = list((derived/'Build/Products').glob('*.xctestrun'))
     require(len(plans) == 1, 'unique_xctestrun_missing')
+    # Infer the generated runner bundle ID from the official build output.
+    runners = list((derived/'Build/Products').glob('*-iphonesimulator/AriNativeUITests-Runner.app'))
+    require(len(runners) == 1, 'UITest_runner_product_missing')
+    runner_info = plistlib.loads((runners[0]/'Info.plist').read_bytes())
+    runner_bundle = runner_info['CFBundleIdentifier']
+    require(runner_bundle == OWNED_RUNNER_BUNDLE, 'unexpected_runner_identity')
     # Apple documents TEST_RUNNER_ stripping for the test-runner process.
     test_env = dict(clean_env)
     for key in secret_names:
@@ -151,18 +299,16 @@ def main():
     test_env.update({'TEST_RUNNER_ARI_CANDIDATE_READY': 'true',
                      'TEST_RUNNER_ARI_PINNED_SOURCE': spec['sourceCommit'],
                      'TEST_RUNNER_ARI_ALLOW_PROVIDER_PROBE': 'true' if allow_provider else 'false'})
-    private_xcode(['xcodebuild', '-quiet', 'test-without-building', '-xctestrun', str(plans[0]),
-                   '-destination', destination, '-parallel-testing-enabled', 'NO',
-                   '-resultBundlePath', str(private/'Private.xcresult')],
-                  private/'harness-test.log', test_env, 600)
-    # Infer the generated runner bundle ID from the official build output.
-    runners = list((derived/'Build/Products').glob('*-iphonesimulator/AriNativeUITests-Runner.app'))
-    require(len(runners) == 1, 'UITest_runner_product_missing')
-    runner_info = plistlib.loads((runners[0]/'Info.plist').read_bytes())
-    runner_bundle = runner_info['CFBundleIdentifier']
-    require(runner_bundle.startswith('com.pinegrass.ari.qa.uitests'), 'unexpected_runner_identity')
+    try:
+        private_xcode(['xcodebuild', '-quiet', 'test-without-building', '-xctestrun', str(plans[0]),
+                       '-destination', destination, '-parallel-testing-enabled', 'NO',
+                       '-resultBundlePath', str(private/'Private.xcresult')],
+                      private/'harness-test.log', test_env, 600, phase='harness_test')
+    except HarnessCommandFailure as error:
+        publish_failure_diagnostic(error, temp_root, args.owned_simulator_udid, runner_bundle, owned_state)
+        raise
     runner_data = Path(command(['xcrun', 'simctl', 'get_app_container', args.owned_simulator_udid,
-                                runner_bundle, 'data'])).resolve()
+                                runner_bundle, 'data'], phase='metadata_harness_data_container')).resolve()
     captures = runner_data / 'Documents/AriPassedCaptures'
     proof = json.loads((captures/'proof.json').read_text())
     require(proof.get('status') == 'PASS_NORMAL_UI_BOUNDED_CORE', 'UI_proof_not_final_pass')
