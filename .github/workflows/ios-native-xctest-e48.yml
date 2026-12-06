@@ -1,0 +1,52 @@
+# ARTIFACT ONLY: proposed NEW .github/workflows/ios-native-xctest-e48.yml.
+# The old Maestro workflow targets a different branch; do not widen its trigger.
+name: iOS native XCTest existing-artifact acceptance
+
+on:
+  push:
+    branches: [codex/ari-ios-native-xctest-e48]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ari-ios-existing-artifact-acceptance
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    if: github.repository == 'Pinegrass/Ari' && github.ref == 'refs/heads/codex/ari-ios-native-xctest-e48'
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Prepare exact reviewed unmodified simulator app
+        timeout-minutes: 9
+        run: python3 scripts/ios-native-xctest/prepare_native.py prepare
+      - name: Native normal UI login core reports logout and relogin
+        timeout-minutes: 18
+        env:
+          ARI_QA_EMAIL: ${{ secrets.ARI_IOS_ACCEPTANCE_EMAIL }}
+          ARI_QA_PASSWORD: ${{ secrets.ARI_IOS_ACCEPTANCE_PASSWORD }}
+        run: |
+          python3 scripts/ios-native-xctest/run_reviewed_harness.py \
+            --spec scripts/ios-native-xctest/candidate-spec.json \
+            --archive "$ARI_REVIEWED_SIM_ARCHIVE" \
+            --owned-simulator-udid "$ARI_OWNED_SIMULATOR_UDID"
+      - name: Delete only this job's simulator
+        if: always()
+        timeout-minutes: 2
+        run: python3 scripts/ios-native-xctest/prepare_native.py cleanup
+      - name: Upload only final-passed native core PNGs and sanitized proof
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ari-ios-native-passed-core-${{ github.run_id }}
+          path: ${{ runner.temp }}/ari-native-xctest-public/
+          if-no-files-found: ignore
+          include-hidden-files: false
+          retention-days: 7
