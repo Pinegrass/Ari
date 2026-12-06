@@ -1,4 +1,54 @@
+import Foundation
 import XCTest
+
+private final class SafeXCTestDiagnosticStore: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stage = "setup"
+    private var wroteAny = false
+    private var wroteSpecific = false
+
+    func updateStage(_ fixedStage: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        stage = fixedStage
+    }
+
+    func writeSpecific(stage fixedStage: String, step fixedStep: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !wroteSpecific else { return }
+        if writeLocked(stage: fixedStage, step: fixedStep) {
+            wroteAny = true
+            wroteSpecific = true
+        }
+    }
+
+    func writeNativeIssueIfNeeded() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !wroteAny else { return }
+        if writeLocked(stage: stage, step: "native_xctest_issue") {
+            wroteAny = true
+        }
+    }
+
+    // All callers hold the lock. Inputs come only from reviewed fixed enums/literal.
+    private func writeLocked(stage: String, step: String) -> Bool {
+        let safe: [String: Any] = ["schema": 1, "stage": stage, "step": step]
+        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("AriSafeDiagnostic", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let data = try JSONSerialization.data(withJSONObject: safe, options: [.sortedKeys])
+            try data.write(to: directory.appendingPathComponent("failure.json"), options: .atomic)
+            return true
+        } catch {
+            // No error values, UI, issue properties, paths or attachments exported.
+            return false
+        }
+    }
+}
+
 
 // English, normal-UI, isolated-fictional-fixture acceptance only.
 // No app arguments, launchEnvironment, auth URLs, token or storage injection.
@@ -11,28 +61,25 @@ final class ExistingAriUITests: XCTestCase {
     private var password = ""
 
     private enum SafeStage: String { case setup, launch, initial_login, home_capture, reports, ai_entry, cold_retained, logout, cold_signed_out, relogin, final_proof, initial_onboarding, initial_provider_screen, initial_email_fields, initial_submit, initial_home_wait, relogin_onboarding, relogin_provider_screen, relogin_email_fields, relogin_submit, relogin_home_wait, reports_weekly, reports_monthly, reports_return, ai_editor, ai_decline, ai_allow, ai_response, ai_manual_exit }
-    private enum SafeStep: String { case AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, non_step_error }
+    private enum SafeStep: String { case AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, non_step_error, native_xctest_issue, app_not_stopped_before_activation, app_did_not_reach_foreground_after_activation }
     private enum Failure: Error { case step(SafeStep) }
-    private var diagnosticStage: SafeStage = .setup
+    private nonisolated let safeDiagnostics = SafeXCTestDiagnosticStore()
+    private var diagnosticStage: SafeStage = .setup {
+        didSet { safeDiagnostics.updateStage(diagnosticStage.rawValue) }
+    }
+
+    nonisolated override func record(_ issue: XCTIssue) {
+        safeDiagnostics.writeNativeIssueIfNeeded()
+        super.record(issue)
+    }
 
     private func writeSafeFailure(_ error: Error) {
         let step: SafeStep
         if let known = error as? Failure {
             switch known { case .step(let value): step = value }
         } else { step = .non_step_error }
-        let safe: [String: Any] = ["schema": 1, "stage": diagnosticStage.rawValue, "step": step.rawValue]
-        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("AriSafeDiagnostic", isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let data = try JSONSerialization.data(withJSONObject: safe, options: [.sortedKeys])
-            try data.write(to: directory.appendingPathComponent("failure.json"), options: .atomic)
-        } catch {
-            // No error bodies, UI hierarchy, values, screenshots or credentials.
-            // Python reports diagnostics unavailable; the test still fails.
-        }
+        safeDiagnostics.writeSpecific(stage: diagnosticStage.rawValue, step: step.rawValue)
     }
-
 
     override func setUpWithError() throws {
         do {
@@ -51,8 +98,10 @@ final class ExistingAriUITests: XCTestCase {
             self.password = password
             proof["sourceCommit"] = source
             proof["financialSaveOrConsentPreferenceActions"] = false
+            proof["startupMethod"] = "ACTIVATE_AFTER_VERIFIED_NOT_RUNNING"
             proof["freshGoogleAppleOAuth"] = "NOT_EXERCISED"
             proof["nativeLowConfidence"] = "NOT_EXERCISED"
+            proof["positiveAIUiObserved"] = false
         } catch {
             writeSafeFailure(error)
             throw error
@@ -131,6 +180,16 @@ final class ExistingAriUITests: XCTestCase {
         try ari.screenshot().pngRepresentation.write(to: output.appendingPathComponent(name), options: .atomic)
         captures.append(name)
         try writeProof()
+    }
+
+    private func activateStoppedApp() throws {
+        guard ari.wait(for: .notRunning, timeout: 10) else {
+            throw Failure.step(.app_not_stopped_before_activation)
+        }
+        ari.activate()
+        guard ari.wait(for: .runningForeground, timeout: 30) else {
+            throw Failure.step(.app_did_not_reach_foreground_after_activation)
+        }
     }
 
     private func loginNormally() throws {
@@ -224,11 +283,13 @@ final class ExistingAriUITests: XCTestCase {
                 Thread.sleep(forTimeInterval: 0.25)
             }
             if low.exists {
+                proof["positiveAIUiObserved"] = true
                 diagnosticStage = .ai_manual_exit
                 try tap("Edit", swipes: 3)
                 guard !low.exists else { throw Failure.step(.low_confidence_edit_exit_failed) }
                 proof["nativeLowConfidence"] = "PASS_REAL_RESPONSE_SHOWN_AND_EDIT_EXITED_CONFIRM_NOT_EXERCISED"
             } else if ready.exists {
+                proof["positiveAIUiObserved"] = true
                 proof["nativeLowConfidence"] = "NOT_EXERCISED_REAL_RESPONSE_WAS_NOT_LOW_CONFIDENCE"
                 casePassed("nativeAIEntryHighConfidenceFeedback")
             } else if failure.exists {
@@ -256,7 +317,7 @@ final class ExistingAriUITests: XCTestCase {
         do {
             // No matching Ari build exists in this harness or its target dependencies.
             diagnosticStage = .launch
-            ari.launch()
+            try activateStoppedApp()
             guard !exists("More") else { throw Failure.step(.unexpected_preexisting_session) }
             diagnosticStage = .initial_login
             try loginNormally()
@@ -269,7 +330,7 @@ final class ExistingAriUITests: XCTestCase {
             try inspectAIEntryWithoutSaving()
             diagnosticStage = .cold_retained
             ari.terminate()
-            ari.launch()
+            try activateStoppedApp()
             try assertHome()
             casePassed("coldRetainedSession")
             diagnosticStage = .logout
@@ -278,7 +339,7 @@ final class ExistingAriUITests: XCTestCase {
             try wait("Continue with Ari")
             diagnosticStage = .cold_signed_out
             ari.terminate()
-            ari.launch()
+            try activateStoppedApp()
             try wait("Continue with Ari")
             casePassed("normalLogoutAndColdSignedOut")
             diagnosticStage = .relogin
