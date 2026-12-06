@@ -27,7 +27,8 @@ def save(path, data):
 NATIVE_PHASES = frozenset({
     'xcode_version', 'simulator_device_types', 'simulator_runtimes',
     'simulator_create', 'simulator_boot', 'simulator_bootstatus', 'simulator_install',
-    'boot_timeout_device_state', 'cleanup_device_inventory', 'cleanup_shutdown', 'cleanup_delete',
+    'boot_timeout_device_state', 'install_timeout_device_state', 'install_timeout_app_container',
+    'cleanup_device_inventory', 'cleanup_shutdown', 'cleanup_delete',
 })
 
 
@@ -92,6 +93,75 @@ def wait_boot_status(udid, task, run_id):
         return 'TIMEOUT_BOOTED_STATE_ONLY'
 
 
+def verify_app_code(app, spec):
+    # Exact code/config hashes inherit the independently inspected native slices
+    # and simulator platform. No account/data container is read here.
+    require(spec['status'] == 'READY' and spec['independentStaticInspection'] == 'PASS',
+            'installed_candidate_not_ready')
+    info_path = inside(app, 'Info.plist')
+    require(sha(info_path) == spec['infoPlistSha256'], 'info_plist_mismatch')
+    info = plistlib.loads(info_path.read_bytes())
+    require(info.get('CFBundleIdentifier') == spec['bundleIdentifier'] == 'com.pinegrass.ari', 'bundle_identity_mismatch')
+    require(info.get('CFBundleSupportedPlatforms') == ['iPhoneSimulator'], 'simulator_app_required')
+    require(info.get('CFBundleShortVersionString') == spec['version'] and str(info.get('CFBundleVersion')) == spec['build'], 'version_mismatch')
+    require(sha(inside(app, info['CFBundleExecutable'])) == spec['executableSha256'], 'executable_mismatch')
+    require(sha(inside(app, spec['embeddedJsRelativePath'])) == spec['embeddedJsSha256'], 'JS_mismatch')
+    expo_path = inside(app, spec['expoPlistRelativePath'])
+    require(sha(expo_path) == spec['expoPlistSha256'], 'expo_config_mismatch')
+    expo = plistlib.loads(expo_path.read_bytes())
+    require(expo.get('EXUpdatesEnabled') is False and spec['otaEnabled'] is False, 'OTA_not_disabled')
+    require(expo.get('EXUpdatesRuntimeVersion') == spec['runtimeMode'] == 'file:fingerprint', 'runtime_mode_mismatch')
+    fingerprint = inside(app, spec['runtimeFingerprintRelativePath'])
+    require(sha(fingerprint) == spec['runtimeFingerprintSha256'], 'runtime_resource_hash_mismatch')
+    require(fingerprint.read_text().strip() == spec['runtimeVersion'], 'runtime_mismatch')
+
+
+def install_exact_app(udid, app, spec, task, run_id, expected_state):
+    try:
+        phase_command('simulator_install', ['xcrun', 'simctl', 'install', udid, str(app)], timeout=90)
+        return 'PASS_COMPLETED'
+    except NativeCommandFailure as error:
+        if (error.phase != 'simulator_install' or error.outcome != 'timeout'
+                or os.environ.get('ARI_NATIVE_INSTALL_TIMEOUT_RECOVERY') != 'true'):
+            raise
+        # A timeout is not a successful install. Inspect only the app-code
+        # container, once, on the exact simulator created by this invocation.
+        state = json.loads((task/'owned-state.json').read_text())
+        require(state == expected_state and state.get('createdByThisJob') is True
+                and state.get('runId') == run_id and state.get('udid') == udid
+                and state.get('name', '').startswith('Ari XCTest '+run_id+' ')
+                and isinstance(state.get('runtime'), str) and state['runtime'],
+                'install_recovery_ownership_mismatch')
+        listing = json.loads(phase_command('install_timeout_device_state',
+            ['xcrun', 'simctl', 'list', 'devices', '--json'], timeout=30))['devices']
+        found = [device for device in listing.get(state['runtime'], []) if device.get('udid') == udid]
+        require(len(found) == 1 and found[0].get('name') == state['name']
+                and found[0].get('state') == 'Booted', 'install_recovery_device_mismatch')
+        reply = phase_command('install_timeout_app_container',
+            ['xcrun', 'simctl', 'get_app_container', udid, spec['bundleIdentifier'], 'app'], timeout=30)
+        require(reply and '\n' not in reply and '\r' not in reply,
+                'install_recovery_container_path_invalid')
+        container = Path(reply)
+        require(container.is_absolute(), 'install_recovery_container_path_invalid')
+        container = container.resolve(strict=True)
+        require(container.is_dir() and container.name == spec['appDirectory'],
+                'install_recovery_container_path_invalid')
+        # Bind the returned code path to the exact owned simulator, never the
+        # app's data container or another simulator's similarly named app.
+        parts = container.parts
+        positions = [i for i, part in enumerate(parts) if part == udid]
+        require(len(positions) == 1, 'install_recovery_container_owner_mismatch')
+        i = positions[0]
+        require(parts[i+1:i+5] == ('data', 'Containers', 'Bundle', 'Application')
+                and len(parts[i+5:]) == 2, 'install_recovery_not_app_code_container')
+        verify_app_code(container, spec)
+        status = 'INSTALL_COMMAND_TIMEOUT_BUT_EXACT_INSTALLED_CONTAINER_VERIFIED'
+        print(json.dumps({'nativePrepareRecovery': status, 'installCommandPassed': False,
+                          'exactInstalledCodeVerified': True, 'nativeUiReadinessProven': False,
+                          'nativeUiRequiredBeforeCredentialInput': True}), flush=True)
+        return status
+
+
 def prepare(spec, task, run_id):
     require(spec['status'] == 'READY', 'candidate_NOT_READY')
     require(spec['independentStaticInspection'] == 'PASS', 'static_inspection_pending')
@@ -141,22 +211,7 @@ def prepare(spec, task, run_id):
                     and (x.isfile() or x.isdir()) for x in members), 'unsafe_archive_member')
         tar.extractall(app_root, filter='data')
     app = (app_root/spec['appDirectory']).resolve()
-    info_path = inside(app, 'Info.plist')
-    require(sha(info_path) == spec['infoPlistSha256'], 'info_plist_mismatch')
-    info = plistlib.loads(info_path.read_bytes())
-    require(info.get('CFBundleIdentifier') == 'com.pinegrass.ari', 'bundle_identity_mismatch')
-    require(info.get('CFBundleSupportedPlatforms') == ['iPhoneSimulator'], 'simulator_app_required')
-    require(info.get('CFBundleShortVersionString') == spec['version'] and str(info.get('CFBundleVersion')) == spec['build'], 'version_mismatch')
-    require(sha(inside(app, info['CFBundleExecutable'])) == spec['executableSha256'], 'executable_mismatch')
-    require(sha(inside(app, spec['embeddedJsRelativePath'])) == spec['embeddedJsSha256'], 'JS_mismatch')
-    expo_path = inside(app, spec['expoPlistRelativePath'])
-    require(sha(expo_path) == spec['expoPlistSha256'], 'expo_config_mismatch')
-    expo = plistlib.loads(expo_path.read_bytes())
-    require(expo.get('EXUpdatesEnabled') is False and spec['otaEnabled'] is False, 'OTA_not_disabled')
-    require(expo.get('EXUpdatesRuntimeVersion') == spec['runtimeMode'] == 'file:fingerprint', 'runtime_mode_mismatch')
-    fingerprint = inside(app, spec['runtimeFingerprintRelativePath'])
-    require(sha(fingerprint) == spec['runtimeFingerprintSha256'], 'runtime_resource_hash_mismatch')
-    require(fingerprint.read_text().strip() == spec['runtimeVersion'], 'runtime_mismatch')
+    verify_app_code(app, spec)
     devices = json.loads(phase_command('simulator_device_types', ['xcrun', 'simctl', 'list', 'devicetypes', '--json']))['devicetypes']
     types = [x for x in devices if x['name'] == spec['simulatorDeviceName']]
     runtimes = json.loads(phase_command('simulator_runtimes', ['xcrun', 'simctl', 'list', 'runtimes', '--json']))['runtimes']
@@ -165,14 +220,17 @@ def prepare(spec, task, run_id):
     name = 'Ari XCTest '+run_id+' '+uuid4().hex[:8]
     udid = phase_command('simulator_create', ['xcrun', 'simctl', 'create', name, types[0]['identifier'], runtimes[0]['identifier']])
     require(re.fullmatch('[0-9A-Fa-f-]{36}', udid), 'simulator_creation_failed')
-    save(task/'owned-state.json', {'runId': run_id, 'udid': udid, 'name': name,
-                                 'runtime': runtimes[0]['identifier'], 'createdByThisJob': True})
+    owned_state = {'runId': run_id, 'udid': udid, 'name': name,
+                   'runtime': runtimes[0]['identifier'], 'createdByThisJob': True}
+    save(task/'owned-state.json', owned_state)
     phase_command('simulator_boot', ['xcrun', 'simctl', 'boot', udid])
     boot_readiness = wait_boot_status(udid, task, run_id)
-    phase_command('simulator_install', ['xcrun', 'simctl', 'install', udid, str(app)], timeout=90)
+    install_readiness = install_exact_app(udid, app, spec, task, run_id, owned_state)
     save(task/'prepared.json', {'sourceCommit': spec['sourceCommit'], 'archiveSha256': spec['archiveSha256'],
                                'archive': str(archive), 'udid': udid, 'newAriBuild': False,
                                'fixtureSecretsRead': False, 'bootReadiness': boot_readiness,
+                               'installReadiness': install_readiness,
+                               'installCommandPassed': install_readiness == 'PASS_COMPLETED',
                                'bootstatusPassed': boot_readiness == 'PASS_COMPLETED',
                                'nativeUiReadinessProven': False, 'preparedAtUtc': datetime.now(timezone.utc).isoformat()})
     with open(os.environ['GITHUB_ENV'], 'a') as env:
@@ -181,6 +239,8 @@ def prepare(spec, task, run_id):
     print(json.dumps({'prepare': 'PASS_EXACT_ARCHIVE_OWNED_SIMULATOR', 'sourceCommit': spec['sourceCommit'],
                       'nativeAutomation': 'XCTest_ONLY', 'fixtureSecretsRead': False,
                       'bootReadiness': boot_readiness, 'bootstatusPassed': boot_readiness == 'PASS_COMPLETED',
+                      'installReadiness': install_readiness,
+                      'installCommandPassed': install_readiness == 'PASS_COMPLETED',
                       'nativeUiReadinessProven': False}))
 
 

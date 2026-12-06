@@ -40,6 +40,7 @@ jobs:
         timeout-minutes: 9
         env:
           ARI_NATIVE_BOOTSTATUS_RECOVERY: 'true'
+          ARI_NATIVE_INSTALL_TIMEOUT_RECOVERY: 'true'
         run: python3 scripts/ios-native-xctest/prepare_native.py prepare
       - name: Native normal UI login core reports logout and relogin
         timeout-minutes: 18
