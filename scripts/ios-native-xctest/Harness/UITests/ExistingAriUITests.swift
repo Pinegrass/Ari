@@ -60,8 +60,8 @@ final class ExistingAriUITests: XCTestCase {
     private var email = ""
     private var password = ""
 
-    private enum SafeStage: String { case setup, launch, initial_login, home_capture, reports, ai_entry, cold_retained, logout, cold_signed_out, relogin, final_proof, initial_onboarding, initial_provider_screen, initial_email_fields, initial_submit, initial_home_wait, relogin_onboarding, relogin_provider_screen, relogin_email_fields, relogin_submit, relogin_home_wait, reports_weekly, reports_monthly, reports_return, ai_editor, ai_decline, ai_allow, ai_response, ai_manual_exit }
-    private enum SafeStep: String { case AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, non_step_error, native_xctest_issue, app_not_stopped_before_activation, app_did_not_reach_foreground_after_activation }
+    private enum SafeStage: String { case setup, launch, initial_login, home_capture, reports, ai_entry, cold_retained, logout, cold_signed_out, relogin, final_proof, initial_onboarding, initial_provider_screen, initial_email_fields, initial_submit, initial_home_wait, relogin_onboarding, relogin_provider_screen, relogin_email_fields, relogin_submit, relogin_home_wait, reports_weekly, reports_monthly, reports_return, ai_editor, ai_decline, ai_allow, ai_response, ai_manual_exit, initial_email_query, initial_password_query, initial_email_wait, initial_password_wait, initial_password_count, initial_email_readiness, initial_email_tap, initial_email_type, initial_password_readiness, initial_password_tap, initial_password_type, relogin_email_query, relogin_password_query, relogin_email_wait, relogin_password_wait, relogin_password_count, relogin_email_readiness, relogin_email_tap, relogin_email_type, relogin_password_readiness, relogin_password_tap, relogin_password_type }
+    private enum SafeStep: String { case AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, non_step_error, native_xctest_issue, app_not_stopped_before_activation, app_did_not_reach_foreground_after_activation, auth_scroll_view_not_unique, auth_scroll_view_not_hittable, auth_field_not_hittable }
     private enum Failure: Error { case step(SafeStep) }
     private nonisolated let safeDiagnostics = SafeXCTestDiagnosticStore()
     private var diagnosticStage: SafeStage = .setup {
@@ -182,6 +182,24 @@ final class ExistingAriUITests: XCTestCase {
         try writeProof()
     }
 
+    private func makeAuthFieldHittable(_ field: XCUIElement) throws {
+        // Only called for the existing email/password form after its field gates.
+        // No coordinate taps, focus injection or typing retries.
+        for attempt in 0...3 {
+            guard field.exists else { throw Failure.step(.credential_fields_missing) }
+            let scrolls = ari.scrollViews
+            guard scrolls.count == 1 else { throw Failure.step(.auth_scroll_view_not_unique) }
+            if field.isHittable { return }
+            guard attempt < 3 else { break }
+            let scroll = scrolls.element(boundBy: 0)
+            guard scroll.exists && scroll.isHittable else {
+                throw Failure.step(.auth_scroll_view_not_hittable)
+            }
+            scroll.swipeUp()
+        }
+        throw Failure.step(.auth_field_not_hittable)
+    }
+
     private func activateStoppedApp() throws {
         guard ari.wait(for: .notRunning, timeout: 10) else {
             throw Failure.step(.app_not_stopped_before_activation)
@@ -216,13 +234,27 @@ final class ExistingAriUITests: XCTestCase {
         diagnosticStage = isRelogin ? .relogin_provider_screen : .initial_provider_screen
         try tap("Existing email account? Sign in")
         diagnosticStage = isRelogin ? .relogin_email_fields : .initial_email_fields
+        diagnosticStage = isRelogin ? .relogin_email_query : .initial_email_query
         let address = ari.textFields.matching(NSPredicate(format: "placeholderValue == %@", "you@example.com")).firstMatch
+        diagnosticStage = isRelogin ? .relogin_password_query : .initial_password_query
         let secret = ari.secureTextFields.firstMatch
-        guard address.waitForExistence(timeout: 15), secret.waitForExistence(timeout: 15),
-              ari.secureTextFields.count == 1 else { throw Failure.step(.credential_fields_missing) }
+        diagnosticStage = isRelogin ? .relogin_email_wait : .initial_email_wait
+        guard address.waitForExistence(timeout: 15) else { throw Failure.step(.credential_fields_missing) }
+        diagnosticStage = isRelogin ? .relogin_password_wait : .initial_password_wait
+        guard secret.waitForExistence(timeout: 15) else { throw Failure.step(.credential_fields_missing) }
+        diagnosticStage = isRelogin ? .relogin_password_count : .initial_password_count
+        guard ari.secureTextFields.count == 1 else { throw Failure.step(.credential_fields_missing) }
+        diagnosticStage = isRelogin ? .relogin_email_readiness : .initial_email_readiness
+        try makeAuthFieldHittable(address)
+        diagnosticStage = isRelogin ? .relogin_email_tap : .initial_email_tap
         address.tap()
+        diagnosticStage = isRelogin ? .relogin_email_type : .initial_email_type
         address.typeText(email)
+        diagnosticStage = isRelogin ? .relogin_password_readiness : .initial_password_readiness
+        try makeAuthFieldHittable(secret)
+        diagnosticStage = isRelogin ? .relogin_password_tap : .initial_password_tap
         secret.tap()
+        diagnosticStage = isRelogin ? .relogin_password_type : .initial_password_type
         secret.typeText(password)
         diagnosticStage = isRelogin ? .relogin_submit : .initial_submit
         try tap("Sign In", swipes: 3)
