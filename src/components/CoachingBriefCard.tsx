@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { getLatestBrief, type CoachingBrief, type BriefContent } from '../api/coaching';
 import { color, font, type } from '../theme/tokens';
 import Icon from './ui/Icon';
+import { usePrivacy } from '../context/PrivacyContext';
 
 /**
  * Weekly brief card on the Dashboard (spec §5.2). Renders whatever the backend
@@ -31,7 +32,8 @@ function TomoGlyph() {
 }
 
 export default function CoachingBriefCard() {
-  const { phrase } = useLanguage();
+  const { phrase, t } = useLanguage();
+  const { isPrivate } = usePrivacy();
   const [brief, setBrief] = useState<CoachingBrief | null>(null);
   const [expanded, setExpanded] = useState(false);
 
@@ -50,6 +52,14 @@ export default function CoachingBriefCard() {
 
   if (!brief || !isStructuredBrief(brief.content)) return null;
   if (brief.type !== 'weekly_brief' && brief.type !== 'monthly_review') return null;
+
+  // Cached narrative can contain amounts, merchant names or personal goals.
+  // Keep it out of both the visual and accessibility trees while masked.
+  if (isPrivate) return (
+    <View accessible accessibilityRole="text" accessibilityLabel={t('private')} style={styles.card}>
+      <Text style={styles.summary}>{t('private')}</Text>
+    </View>
+  );
 
   const { summary, insights, actions } = brief.content;
   const shownInsights = expanded ? insights : insights.slice(0, 2);
