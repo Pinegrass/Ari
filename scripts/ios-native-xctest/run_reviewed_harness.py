@@ -108,7 +108,7 @@ def main():
     require(str(info.get('CFBundleVersion')) == spec['build'], 'installed_build_mismatch')
     executable = inside(app, info['CFBundleExecutable'])
     require(sha(executable) == spec['executableSha256'], 'installed_executable_mismatch')
-    require('arm64' in command(['xcrun', 'lipo', '-archs', str(executable)]).split(), 'simulator_arch_missing')
+    require(spec['expectedMachineArchitecture'] in command(['xcrun', 'lipo', '-archs', str(executable)]).split(), 'simulator_arch_missing')
     require(re.search(r'platform\s+IOSSIMULATOR', command(['xcrun', 'vtool', '-show-build', str(executable)])),
             'simulator_platform_not_verified')
     require(sha(inside(app, spec['embeddedJsRelativePath'])) == spec['embeddedJsSha256'], 'installed_JS_mismatch')

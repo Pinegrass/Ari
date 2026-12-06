@@ -107,7 +107,23 @@ final class ExistingAriUITests: XCTestCase {
     }
 
     private func loginNormally() throws {
-        if exists("I already have an account") { try tap("I already have an account") }
+        // A fresh install first shows the ordinary local onboarding demo.
+        // Wait for its real UI rather than racing asynchronous startup.
+        let deadline = Date().addingTimeInterval(45)
+        var skippedDemo = false
+        var openedExistingAccount = false
+        while Date() < deadline && !exists("Continue with Ari") {
+            guard !exists("More") else { throw Failure.step("unexpected_preexisting_session") }
+            if !skippedDemo && exists("Skip") {
+                try tap("Skip")
+                skippedDemo = true
+            } else if !openedExistingAccount && exists("I already have an account") {
+                try tap("I already have an account")
+                openedExistingAccount = true
+            } else {
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
         try wait("Continue with Ari")
         try tap("Existing email account? Sign in")
         let address = ari.textFields.matching(NSPredicate(format: "placeholderValue == %@", "you@example.com")).firstMatch

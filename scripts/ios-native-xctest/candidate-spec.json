@@ -1,6 +1,6 @@
 {
   "status": "READY",
-  "reason": "Root verified exact embedded source/archive/static pins and owned fictional fixture. Corrected staging AI endpoint returned200 in1078ms. One Coffee provider-sharing action authorized, never Save.",
+  "reason": "Same exact inspected universal e48 archive; selected supported Intel/macOS26/Xcode26.4.1/iOS26.4.1 from actual credential-free inventory. Full native UI gates remain required. Corrected staging356 live parse passed; one Coffee action, no Save.",
   "sourceCommit": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac",
   "archiveSha256": "593b66a0f9f682f7b2ab43fca6b72e7839de500f0ca9bdffa8d445c542e30078",
   "bundleIdentifier": "com.pinegrass.ari",
@@ -16,9 +16,9 @@
   "independentStaticInspection": "PASS",
   "fixtureIsolationApproved": true,
   "selectorContractReviewedAgainstExactSource": true,
-  "expectedMachineArchitecture": "arm64",
-  "xcodeDeveloperDir": "/Applications/Xcode_26.6.app/Contents/Developer",
-  "expectedXcodeVersionPrefix": "Xcode 26.6",
+  "expectedMachineArchitecture": "x86_64",
+  "xcodeDeveloperDir": "/Applications/Xcode_26.4.1.app/Contents/Developer",
+  "expectedXcodeVersionPrefix": "Xcode 26.4.1",
   "expectedPngSize": [
     1206,
     2622
@@ -30,7 +30,7 @@
   "archiveUrl": "https://expo.dev/artifacts/eas/7r4QS5DYwGuKOPJFbdYH1Y4TMRGkpKh_5Kr2UeCBTQ0.tar.gz",
   "archiveBytes": 46934592,
   "appDirectory": "AriAcceptance.app",
-  "simulatorRuntimeVersion": "26.5",
+  "simulatorRuntimeVersion": "26.4.1",
   "simulatorDeviceName": "iPhone 17 Pro",
   "runtimeMode": "file:fingerprint",
   "runtimeFingerprintRelativePath": "EXUpdates.bundle/fingerprint",
@@ -44,5 +44,7 @@
   "providerProbeStatus": "ROOT_VERIFIED_CORRECTED_STAGING_356EF0E_LIVE_API_200_1078MS",
   "nativeHarnessCompiled": false,
   "nativeUiAcceptance": "PENDING",
-  "expectedStagingBackendRevision": "356ef0ec51f3f4b0c3df46151f78c327e9ef150b"
+  "expectedStagingBackendRevision": "356ef0ec51f3f4b0c3df46151f78c327e9ef150b",
+  "toolchainProbeRun": 47686165294,
+  "toolchainProbeRow": "intel26-xcode2641"
 }
