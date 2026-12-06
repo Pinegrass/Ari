@@ -1,0 +1,63 @@
+name: Credential-free exact Ari preauth diagnostic
+on:
+  push:
+    branches: [codex/ari-ios-preauth-diagnostic]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ari-credential-free-preauth-diagnostic
+  cancel-in-progress: false
+jobs:
+  preauth:
+    if: github.repository == 'Pinegrass/Ari' && github.ref == 'refs/heads/codex/ari-ios-preauth-diagnostic'
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Guard exact reviewed helpers and zero credential environment
+        run: python3 scripts/ios-native-preauth/capture_preauth.py guard
+      - name: Existing bounded read-only CoreSimulator primer
+        timeout-minutes: 2
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, time
+          started = time.monotonic()
+          try:
+              result = subprocess.run(['xcrun', 'simctl', 'list', '--json'], capture_output=True, timeout=110)
+              assert result.returncode == 0
+              inventory = json.loads(result.stdout)
+              assert any(x.get('isAvailable') and x.get('version') == '18.6' for x in inventory['runtimes'])
+              assert any(x.get('name') == 'iPhone 16 Pro' for x in inventory['devicetypes'])
+          except Exception:
+              print(json.dumps({'preauthPrimer':'STOP_NO_RAW_DIAGNOSTICS'})); raise SystemExit(2)
+          print(json.dumps({'preauthPrimer':'PASS','elapsedSeconds':round(time.monotonic()-started,3)}))
+          PY
+      - name: Reuse unchanged exact archive preparation
+        timeout-minutes: 9
+        env:
+          ARI_NATIVE_BOOTSTATUS_RECOVERY: 'true'
+          ARI_NATIVE_INSTALL_TIMEOUT_RECOVERY: 'true'
+        run: python3 scripts/ios-native-xctest/prepare_native.py prepare
+      - name: One normal credential-free launch and first-run diagnostic PNG
+        timeout-minutes: 4
+        run: python3 scripts/ios-native-preauth/capture_preauth.py capture
+      - name: Delete only this job's owned simulator
+        if: always()
+        timeout-minutes: 2
+        run: python3 scripts/ios-native-xctest/prepare_native.py cleanup
+      - name: Upload only preauth diagnostic and exact provenance
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ari-first-run-preauth-only-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ari-ios-preauth-public/preauth-provenance.json
+            ${{ runner.temp }}/ari-ios-preauth-public/preauth-first-run.png
+          if-no-files-found: ignore
+          include-hidden-files: false
+          retention-days: 7
