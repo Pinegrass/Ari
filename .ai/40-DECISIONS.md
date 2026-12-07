@@ -320,3 +320,42 @@ fictional feature tests. Preserve installed Play data; provider/signature/update
 acceptance must also run on the actual store artifact. Never claim source-inventoried
 controls are all device-tested. Tax estimates stay paused in every region until
 reviewed year/region correctness is established; saved inputs/export remain intact.
+
+
+## 7 December 2026 — public Android; conditional iOS/free native verification
+
+Android1.3.0(78) publication is confirmed at full 176+Rest-of-world scope with mainland China excluded. This does not imply iOS submission or universal storefront propagation. App Store build 11 remains Ready for Review/unsubmitted; TF approval, one authentic intro image and saved rights are distinct from signed-in/report/positive-AI acceptance. Preserve174 free territories, China exclusion and manual release.
+
+Both paid EAS sessions are stopped; no further paid session is authorized. Combined 1075.281 s is under 1,200s and estimated base US$1.792 under US$3, but the invoice is not independently verified. Use the reviewed standardPUBLIC GitHub macos-26-intel route with the unchanged exact e48/EAS 5060 artifact. Actual positive AI after 356 and authentic guarded core evidence remain necessary; control/startup/API success or graceful AI failure is insufficient. Root decides conditional App Store submission from actual results.
+
+Keep the one active free-route fictional staging fixture and temporary CI-secret lifecycle explicit; previous completed fixture cleanup must not be confused with active-fixture cleanup. No credentials in docs/Git. The owner ended phone work: STORE WORK ONLY, no phone calls/readiness waiting. Dedicated ari-expo-push account/single FCM API admin role is approved and created; key/private upload remains pending, outboxes OFF and no delivery proof. No new OTA; d16 preserved.
+
+
+## 8 December 2026 IST — free ARM parser lane; terminal outcome still pending
+
+This supersedes the 7 December Intel route selection, not the immutable app artifact or prior evidence. Tooling c0779ec81000ab20ca2c019114b7335cdb5f7d3b on codex/ari-ios-free-gha-arm-native-final uses standard PUBLIC macos-26/arm64, Xcode 26.6/iOS 26.5. The bounded pure-Python installed Mach-O parser replaces only external lipo/vtool startup; every actual native/HBC/config/runtime hash, CPU and simulator platform 7 check stays. Thirty-three offline guards passed. No Ari rebuild: exact EAS 5060/e48/da2 remains.
+
+Current 47894309727 has preparation/parser PASS and ARM harness build PASS 69.185 s, with the 600 s UI test in progress. Neither that progress nor inventory/control/startup proves login/reports/AI or permits claiming new accepted images. Root must review the terminal result and actual positive AI after 356 before conditional Apple submission. The active 6/2/2 fixture and two STAGED temporary CI secrets require explicit after-run hash/cleanup proof. Last financial hashes matched at 18:23 UTC after metadata-only failures; that is not current after-UI acceptance.
+
+Preserve prior Intel failure/deletion-unverified evidence and prior ARM metadata failure/verified owned deletion separately. No further paid EAS session, phone work or OTA is authorized; paid cap and d16 preservation remain. Android 78 stays public in approved worldwide scope; Apple build 11 is still an unsubmitted Ready for Review draft with persisted rights and one intro image. FCM private upload/outboxes remain pending/OFF.
+
+
+## 8 December 2026 IST — medium route checkpoint after c077 report-entry failure
+
+c077 run 47894309727 terminated FAIL at reports_weekly/expected_action_not_hittable after prior normal initial credential/Home guarded capture in the linear scenario. No report/AI completion or public core PNG was accepted; Allow actions 0, atomic export withheld images, owned simulator only was deleted. Do not relabel partial progress as final acceptance or current fixture cleanup.
+
+Source-grounded medium harness 7370fe887b5cd69f937d16b3d7f6c790fcf3dc46 is published on codex/ari-ios-free-gha-arm-medium-final; current free 47897605219 started prepare 19:02 UTC. Accountant -> Daily to yearly reviews / Go back -> Home uses bounded known-context unique vertical fallback; login gates remain. Thirty-six offline guards passed. Required native medium is 1206x2622/iPhone 17 Pro; Max 1320 is optional. Exact e48/EAS 5060 app remains unchanged.
+
+Apply the honest current five-file checkpoint while the job runs, then update pending outcomes after observation. Fixture/CI secrets remain ACTIVE/STAGED and final after-UI hashes/cleanup/positive AI/PNG/Apple submit are pending. Apple remains authenticated Ready for Review build 11, rights Yes, one medium intro accepted, Submit unclicked. No extra paid session, phone work or OTA is authorized.
+
+
+## 8 December 2026 IST — terminal medium failure; no active native job
+
+737/run 47897605219 is terminal FAIL: build 57.479 s PASS, test 220.606 s/exit 65, valid reports_weekly/expected_screen_missing after partial normal initial login/Home guards. Accountant/Daily tool tap returned but Money reports marker was absent; no actual failure pixels or cause established, no public core PNG/AI Allow/final acceptance. Only owned simulator deletion was verified.
+
+Owned staging report API responses for weekly/current-month/previous-November passed HTTP200/AUD2/arrays/finite totals with Dec1–7/Nov1–30 dates, no financial writes/providers. Do not substitute that server proof for native rendering. No cloud job is active; next privacy-guarded failure-pixel diagnostic remains under construction, unpublished/unrun. Keep fixture ACTIVE/secrets STAGED and final after-UI/hash/cleanup/positive-AI/images/Apple results pending. Apply this current checkpoint now without inventing success or a new paid/phone authorization.
+
+
+## 8 December 2026 IST — guarded native diagnostic workflow
+
+One free diagnostic workflow is active: 47900040873 at b0725fda679956fbbd3777be4b62d8a3fee7880e (manual workflow_dispatch, queued); native result remains pending. The same e48/5060 app and report route are unchanged. The failure-only image exporter passed 41 offline guards and labels partial images PARTIAL_NOT_RELEASE_ACCEPTED. Login/privacy/native-code checks remain; raw credentials, xcresult and logs are not uploaded. No Apple submission or positive native AI is claimed; the same owned fixture and two temporary CI secrets remain active pending terminal checks and cleanup.
