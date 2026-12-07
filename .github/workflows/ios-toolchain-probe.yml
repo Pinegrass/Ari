@@ -1,0 +1,38 @@
+name: iOS standard public Intel environment inventory only
+
+on:
+  push:
+    branches: [codex/ari-ios-free-native-inventory-v1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ari-ios-free-native-inventory-v1
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    if: github.repository == 'Pinegrass/Ari' && github.ref == 'refs/heads/codex/ari-ios-free-native-inventory-v1' && github.event.repository.private == false
+    runs-on: macos-26-intel
+    timeout-minutes: 6
+    steps:
+      - name: Read the exact reviewed branch without persisting credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # root-verified official v7 commit
+        with:
+          persist-credentials: false
+      - name: Read host Xcode and iOS simulator catalogs only
+        timeout-minutes: 5
+        env:
+          PROBE_REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+        run: python3 scripts/ios-free-native/inventory_probe.py
+      - name: Upload only the small safe environment inventory
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # root-verified official v7 commit
+        with:
+          name: ari-ios-free-native-inventory-${{ github.run_id }}
+          path: ${{ runner.temp }}/ari-ios-free-gha-inventory/inventory-safe.json
+          if-no-files-found: ignore
+          include-hidden-files: false
+          retention-days: 1
