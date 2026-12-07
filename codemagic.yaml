@@ -1,4 +1,4 @@
-# Temporary exact-branch artifact-only lane. Root removes triggering after terminal.
+# Manual-only exact-artifact preparation; automatic diagnostic triggering removed.
 workflows:
   ari-ios-existing-preview-artifact:
     name: Ari - verify existing iOS simulator artifact only
@@ -6,12 +6,6 @@ workflows:
     max_build_duration: 5
     environment:
       xcode: "26.3"
-    triggering:
-      events: [push]
-      branch_patterns:
-        - pattern: codex/ari-ios-codemagic-acceptance
-          include: true
-          source: true
     scripts:
       - name: Retrieve and verify exact existing simulator app without running it
         script: python3 scripts/ios-native-xctest/prepare_preview_artifact.py
