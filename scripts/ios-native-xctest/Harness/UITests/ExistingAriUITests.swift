@@ -1,54 +1,4 @@
-import Foundation
 import XCTest
-
-private final class SafeXCTestDiagnosticStore: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stage = "setup"
-    private var wroteAny = false
-    private var wroteSpecific = false
-
-    func updateStage(_ fixedStage: String) {
-        lock.lock()
-        defer { lock.unlock() }
-        stage = fixedStage
-    }
-
-    func writeSpecific(stage fixedStage: String, step fixedStep: String) {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !wroteSpecific else { return }
-        if writeLocked(stage: fixedStage, step: fixedStep) {
-            wroteAny = true
-            wroteSpecific = true
-        }
-    }
-
-    func writeNativeIssueIfNeeded() {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !wroteAny else { return }
-        if writeLocked(stage: stage, step: "native_xctest_issue") {
-            wroteAny = true
-        }
-    }
-
-    // All callers hold the lock. Inputs come only from reviewed fixed enums/literal.
-    private func writeLocked(stage: String, step: String) -> Bool {
-        let safe: [String: Any] = ["schema": 1, "stage": stage, "step": step]
-        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("AriSafeDiagnostic", isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let data = try JSONSerialization.data(withJSONObject: safe, options: [.sortedKeys])
-            try data.write(to: directory.appendingPathComponent("failure.json"), options: .atomic)
-            return true
-        } catch {
-            // No error values, UI, issue properties, paths or attachments exported.
-            return false
-        }
-    }
-}
-
 
 // English, normal-UI, isolated-fictional-fixture acceptance only.
 // No app arguments, launchEnvironment, auth URLs, token or storage injection.
@@ -59,27 +9,32 @@ final class ExistingAriUITests: XCTestCase {
     private var captures = [String]()
     private var email = ""
     private var password = ""
+    private var reportAnchor = ""
+    private var providerAllows = 0
 
-    private enum SafeStage: String { case setup, launch, initial_login, home_capture, reports, ai_entry, cold_retained, logout, cold_signed_out, relogin, final_proof, initial_onboarding, initial_provider_screen, initial_email_fields, initial_submit, initial_home_wait, relogin_onboarding, relogin_provider_screen, relogin_email_fields, relogin_submit, relogin_home_wait, reports_weekly, reports_monthly, reports_return, ai_editor, ai_decline, ai_allow, ai_response, ai_manual_exit, initial_email_query, initial_password_query, initial_email_wait, initial_password_wait, initial_password_count, initial_email_readiness, initial_email_tap, initial_email_type, initial_password_readiness, initial_password_tap, initial_password_type, relogin_email_query, relogin_password_query, relogin_email_wait, relogin_password_wait, relogin_password_count, relogin_email_readiness, relogin_email_tap, relogin_email_type, relogin_password_readiness, relogin_password_tap, relogin_password_type }
-    private enum SafeStep: String { case AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, non_step_error, native_xctest_issue, app_not_stopped_before_activation, app_did_not_reach_foreground_after_activation, auth_scroll_view_not_unique, auth_scroll_view_not_hittable, auth_field_not_hittable }
+    private enum SafeStage: String { case setup, launch, initial_login, home_capture, reports, ai_entry, cold_retained, logout, cold_signed_out, relogin, final_proof, initial_onboarding, initial_provider_screen, initial_email_fields, initial_submit, initial_home_wait, relogin_onboarding, relogin_provider_screen, relogin_email_fields, relogin_submit, relogin_home_wait, reports_weekly, reports_monthly, reports_return, ai_editor, ai_decline, ai_allow, ai_response, ai_manual_exit }
+    private enum SafeStep: String { case AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
     private enum Failure: Error { case step(SafeStep) }
-    private nonisolated let safeDiagnostics = SafeXCTestDiagnosticStore()
-    private var diagnosticStage: SafeStage = .setup {
-        didSet { safeDiagnostics.updateStage(diagnosticStage.rawValue) }
-    }
-
-    nonisolated override func record(_ issue: XCTIssue) {
-        safeDiagnostics.writeNativeIssueIfNeeded()
-        super.record(issue)
-    }
+    private var diagnosticStage: SafeStage = .setup
 
     private func writeSafeFailure(_ error: Error) {
         let step: SafeStep
         if let known = error as? Failure {
             switch known { case .step(let value): step = value }
         } else { step = .non_step_error }
-        safeDiagnostics.writeSpecific(stage: diagnosticStage.rawValue, step: step.rawValue)
+        let safe: [String: Any] = ["schema": 1, "stage": diagnosticStage.rawValue, "step": step.rawValue]
+        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("AriSafeDiagnostic", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let data = try JSONSerialization.data(withJSONObject: safe, options: [.sortedKeys])
+            try data.write(to: directory.appendingPathComponent("failure.json"), options: .atomic)
+        } catch {
+            // No error bodies, UI hierarchy, values, screenshots or credentials.
+            // Python reports diagnostics unavailable; the test still fails.
+        }
     }
+
 
     override func setUpWithError() throws {
         do {
@@ -96,12 +51,19 @@ final class ExistingAriUITests: XCTestCase {
             }
             self.email = email
             self.password = password
+            guard let anchor = env["ARI_CAPTURE_ANCHOR"], anchor.range(of: #"^\d{4}-\d{2}-\d{2}$"#,options:.regularExpression) != nil else {
+                throw Failure.step(.runner_configuration_missing)
+            }
+            reportAnchor = anchor
+            proof["reportAnchorISO"] = anchor
+            proof["credentialChecks"] = [String:[String:Bool]]()
+            proof["providerAllowActions"] = 0
+            proof["nativeAIResult"] = "NOT_EXERCISED"
+            proof["passwordActualContentsVerified"] = false
             proof["sourceCommit"] = source
             proof["financialSaveOrConsentPreferenceActions"] = false
-            proof["startupMethod"] = "ACTIVATE_AFTER_VERIFIED_NOT_RUNNING"
             proof["freshGoogleAppleOAuth"] = "NOT_EXERCISED"
             proof["nativeLowConfidence"] = "NOT_EXERCISED"
-            proof["positiveAIUiObserved"] = false
         } catch {
             writeSafeFailure(error)
             throw error
@@ -127,7 +89,14 @@ final class ExistingAriUITests: XCTestCase {
                 element.tap()
                 return
             }
-            if attempt < swipes { ari.swipeUp() }
+            if attempt < swipes {
+                let containers = ari.scrollViews.allElementsBoundByIndex.filter {
+                    $0.exists && $0.isHittable && $0.descendants(matching:.any)
+                        .matching(NSPredicate(format:"label == %@",label)).count > 0
+                }
+                guard containers.count == 1 else { throw Failure.step(.expected_action_not_hittable) }
+                containers[0].swipeUp()
+            }
         }
         throw Failure.step(.expected_action_not_hittable)
     }
@@ -167,47 +136,61 @@ final class ExistingAriUITests: XCTestCase {
         try data.write(to: output.appendingPathComponent("proof.json"), options: .atomic)
     }
 
-    private func capturePassedCore(_ name: String, marker: String) throws {
-        try wait(marker)
-        guard ari.secureTextFields.count == 0,
-              !ari.textFields.matching(NSPredicate(format: "placeholderValue == %@", "you@example.com")).firstMatch.exists,
-              !ari.staticTexts[email].exists,
-              !exists("Continue with Ari"), !exists("Something went wrong") else {
-            throw Failure.step(.capture_privacy_guard)
+    private func capturePassedCore(_ name: String, marker: String, monthly: Bool? = nil) throws {
+        func guardCapture() throws {
+            try wait(marker)
+            guard ari.state == .runningForeground, ari.alerts.count == 0,
+                  ari.secureTextFields.count == 0,
+                  !ari.textFields.matching(NSPredicate(format:"placeholderValue == %@","you@example.com")).firstMatch.exists,
+                  !ari.staticTexts[email].exists, !exists("Continue with Ari"), !exists("Something went wrong") else {
+                throw Failure.step(.capture_privacy_guard)
+            }
+            if let monthly = monthly { _ = try waitSettledReport(monthly:monthly) }
         }
-        // Only successful explicitly guarded core screens. No failure capture.
-        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        try ari.screenshot().pngRepresentation.write(to: output.appendingPathComponent(name), options: .atomic)
+        try guardCapture()
+        let data = XCUIScreen.main.screenshot().pngRepresentation
+        try guardCapture() // Reject a foreground/auth/period transition before any bytes are kept.
+        try FileManager.default.createDirectory(at:output,withIntermediateDirectories:true)
+        try data.write(to:output.appendingPathComponent(name),options:.atomic)
         captures.append(name)
         try writeProof()
     }
 
-    private func makeAuthFieldHittable(_ field: XCUIElement) throws {
-        // Only called for the existing email/password form after its field gates.
-        // No coordinate taps, focus injection or typing retries.
-        for attempt in 0...3 {
-            guard field.exists else { throw Failure.step(.credential_fields_missing) }
-            let scrolls = ari.scrollViews
-            guard scrolls.count == 1 else { throw Failure.step(.auth_scroll_view_not_unique) }
-            if field.isHittable { return }
-            guard attempt < 3 else { break }
-            let scroll = scrolls.element(boundBy: 0)
-            guard scroll.exists && scroll.isHittable else {
-                throw Failure.step(.auth_scroll_view_not_hittable)
-            }
-            scroll.swipeUp()
+    private func loginScroll(_ secret: XCUIElement) throws -> XCUIElement {
+        // Frozen LoginScreen has ONE vertical ScrollView containing the typed
+        // secure field. LanguageControl's horizontal sibling does NOT contain it.
+        guard secret.exists else { throw Failure.step(.credential_fields_missing) }
+        let parents = ari.scrollViews.allElementsBoundByIndex.filter {
+            $0.exists && $0.descendants(matching:.secureTextField)
+                .matching(NSPredicate(format:"label == %@ AND placeholderValue == %@","Password","Your password")).count == 1
         }
-        throw Failure.step(.auth_field_not_hittable)
+        guard parents.count == 1 else { throw Failure.step(.login_scroll_container_missing) }
+        return parents[0]
     }
 
-    private func activateStoppedApp() throws {
-        guard ari.wait(for: .notRunning, timeout: 10) else {
-            throw Failure.step(.app_not_stopped_before_activation)
+    private func makeLoginHittable(_ element: XCUIElement, secret: XCUIElement) throws {
+        for attempt in 0...4 {
+            if element.exists && element.isEnabled && element.isHittable { return }
+            guard attempt < 4 else { break }
+            let scroll = try loginScroll(secret)
+            if element.exists && element.frame.midY < scroll.frame.minY { scroll.swipeDown() }
+            else { scroll.swipeUp() }
         }
-        ari.activate()
-        guard ari.wait(for: .runningForeground, timeout: 30) else {
-            throw Failure.step(.app_did_not_reach_foreground_after_activation)
-        }
+        throw Failure.step(.credential_field_not_hittable)
+    }
+
+    private func assertOwnedEmail(_ address: XCUIElement) throws {
+        let matches = (address.value as? String) == email
+        if !matches { writeSafeFailure(Failure.step(.email_value_mismatch)) }
+        XCTAssertTrue(matches,"owned_email_value_check_failed") // Boolean only; NEVER dump strings.
+        guard matches else { throw Failure.step(.email_value_mismatch) }
+    }
+
+    private func recordCredentialCheck(_ pass: String, _ key: String) {
+        var checks = proof["credentialChecks"] as? [String:[String:Bool]] ?? [:]
+        var values = checks[pass] ?? [:]
+        values[key] = true; checks[pass] = values
+        proof["credentialChecks"] = checks
     }
 
     private func loginNormally() throws {
@@ -234,45 +217,116 @@ final class ExistingAriUITests: XCTestCase {
         diagnosticStage = isRelogin ? .relogin_provider_screen : .initial_provider_screen
         try tap("Existing email account? Sign in")
         diagnosticStage = isRelogin ? .relogin_email_fields : .initial_email_fields
-        diagnosticStage = isRelogin ? .relogin_email_query : .initial_email_query
-        let address = ari.textFields.matching(NSPredicate(format: "placeholderValue == %@", "you@example.com")).firstMatch
-        diagnosticStage = isRelogin ? .relogin_password_query : .initial_password_query
-        let secret = ari.secureTextFields.firstMatch
-        diagnosticStage = isRelogin ? .relogin_email_wait : .initial_email_wait
-        guard address.waitForExistence(timeout: 15) else { throw Failure.step(.credential_fields_missing) }
-        diagnosticStage = isRelogin ? .relogin_password_wait : .initial_password_wait
-        guard secret.waitForExistence(timeout: 15) else { throw Failure.step(.credential_fields_missing) }
-        diagnosticStage = isRelogin ? .relogin_password_count : .initial_password_count
-        guard ari.secureTextFields.count == 1 else { throw Failure.step(.credential_fields_missing) }
-        diagnosticStage = isRelogin ? .relogin_email_readiness : .initial_email_readiness
-        try makeAuthFieldHittable(address)
-        diagnosticStage = isRelogin ? .relogin_email_tap : .initial_email_tap
+        // Typed queries exclude duplicate static labels named Email/Password.
+        let addressQuery = ari.textFields.matching(NSPredicate(format:"label == %@ AND placeholderValue == %@","Email","you@example.com"))
+        let secretQuery = ari.secureTextFields.matching(NSPredicate(format:"label == %@ AND placeholderValue == %@","Password","Your password"))
+        let address = addressQuery.firstMatch, secret = secretQuery.firstMatch
+        guard address.waitForExistence(timeout:15), secret.waitForExistence(timeout:15),
+              addressQuery.count == 1, secretQuery.count == 1 else { throw Failure.step(.credential_fields_missing) }
+        let pass = isRelogin ? "relogin" : "initial"
+        guard (address.value as? String ?? "") == "" || (address.value as? String) == "you@example.com",
+              (secret.value as? String ?? "") == "" || (secret.value as? String) == "Your password" else {
+            throw Failure.step(.credential_fields_not_empty)
+        }
+        try makeLoginHittable(address,secret:secret)
         address.tap()
-        diagnosticStage = isRelogin ? .relogin_email_type : .initial_email_type
         address.typeText(email)
-        diagnosticStage = isRelogin ? .relogin_password_readiness : .initial_password_readiness
-        try makeAuthFieldHittable(secret)
-        diagnosticStage = isRelogin ? .relogin_password_tap : .initial_password_tap
-        secret.tap()
-        diagnosticStage = isRelogin ? .relogin_password_type : .initial_password_type
+        try assertOwnedEmail(address)
+        recordCredentialCheck(pass,"afterEmailTyping")
+        try makeLoginHittable(secret,secret:secret)
+        try assertOwnedEmail(address)
+        recordCredentialCheck(pass,"beforePasswordTyping")
+        secret.tap() // Explicit native focus BEFORE typing private characters.
         secret.typeText(password)
+        try assertOwnedEmail(address) // Wrong focus must fail BEFORE any Sign In request.
+        recordCredentialCheck(pass,"afterPasswordTyping")
+        let secureValue = secret.value as? String ?? ""
+        let maskMatches = secureValue == password || (secureValue.count == password.count &&
+            secureValue.allSatisfy { "•●*".contains($0) })
+        if !maskMatches { writeSafeFailure(Failure.step(.password_mask_mismatch)) }
+        XCTAssertTrue(maskMatches,"native_password_mask_length_check_failed")
+        guard maskMatches else { throw Failure.step(.password_mask_mismatch) }
+        recordCredentialCheck(pass,"passwordMaskedLengthMatches")
         diagnosticStage = isRelogin ? .relogin_submit : .initial_submit
-        try tap("Sign In", swipes: 3)
+        let submit = ari.buttons.matching(NSPredicate(format:"label == %@","Sign In")).firstMatch
+        try makeLoginHittable(submit,secret:secret)
+        try assertOwnedEmail(address)
+        recordCredentialCheck(pass,"beforeSignIn")
+        submit.tap()
         diagnosticStage = isRelogin ? .relogin_home_wait : .initial_home_wait
         try assertHome()
     }
 
+    private func reportRange(monthly: Bool, anchorOverride: String? = nil) throws -> (String,String,String) {
+        let iso = DateFormatter()
+        iso.locale = Locale(identifier:"en_US_POSIX")
+        iso.calendar = Calendar(identifier:.gregorian)
+        iso.timeZone = TimeZone(secondsFromGMT:0)
+        iso.dateFormat = "yyyy-MM-dd"
+        guard iso.string(from:Date()) == reportAnchor, let anchor = iso.date(from:anchorOverride ?? reportAnchor) else {
+            throw Failure.step(.report_anchor_changed)
+        }
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT:0)!
+        let start = monthly ? calendar.date(from:calendar.dateComponents([.year,.month],from:anchor))!
+            : calendar.date(byAdding:.day,value:-6,to:anchor)!
+        let display = DateFormatter()
+        display.locale = Locale(identifier:"en_AU")
+        display.calendar = calendar; display.timeZone = calendar.timeZone
+        display.setLocalizedDateFormatFromTemplate("dMMMy")
+        return (iso.string(from:start),iso.string(from:anchor),display.string(from:start)+" – "+display.string(from:anchor))
+    }
+
+    private func waitSettledReport(monthly: Bool, anchorOverride: String? = nil) throws -> (String,String,String) {
+        let expected = try reportRange(monthly:monthly,anchorOverride:anchorOverride)
+        let button = ari.buttons.matching(NSPredicate(format:"label == %@",monthly ? "Monthly" : "Weekly")).firstMatch
+        let range = ari.staticTexts.matching(NSPredicate(format:"label ==[c] %@",expected.2)).firstMatch
+        let deadline = Date().addingTimeInterval(35)
+        var stable = 0
+        while Date() < deadline {
+            _ = try reportRange(monthly:monthly,anchorOverride:anchorOverride)
+            if button.exists && button.isSelected && range.exists && range.isHittable
+                && exists("Recorded net cash flow") && !exists("Building your report…")
+                && !exists("Report unavailable") && ari.activityIndicators.count == 0 {
+                stable += 1
+                if stable >= 3 { return expected }
+            } else { stable = 0 }
+            Thread.sleep(forTimeInterval:0.5)
+        }
+        throw Failure.step(.report_period_not_settled)
+    }
+
     private func inspectReports() throws {
         diagnosticStage = .reports_weekly
-        try tap("Weekly →", swipes: 5)
+        try tap("Weekly →",swipes:5)
         try wait("Money reports")
-        try wait("Recorded net cash flow")
-        try capturePassedCore("02-weekly.png", marker: "Recorded net cash flow")
+        let weekly = try waitSettledReport(monthly:false)
+        try capturePassedCore("02-weekly.png",marker:"Recorded net cash flow",monthly:false)
         diagnosticStage = .reports_monthly
         try tap("Monthly")
-        try wait("Recorded net cash flow")
-        // Parent reviews selected-period marker in the captured image too.
-        try capturePassedCore("03-monthly.png", marker: "Recorded net cash flow")
+        let currentMonth = try waitSettledReport(monthly:true)
+        let iso = DateFormatter()
+        iso.locale = Locale(identifier:"en_US_POSIX")
+        iso.calendar = Calendar(identifier:.gregorian)
+        iso.timeZone = TimeZone(secondsFromGMT:0)
+        iso.dateFormat = "yyyy-MM-dd"
+        guard let monthStart = iso.date(from:currentMonth.0) else { throw Failure.step(.report_anchor_changed) }
+        let previousAnchor = iso.string(from:monthStart.addingTimeInterval(-86400))
+        try tap("Previous period")
+        let previousMonth = try waitSettledReport(monthly:true,anchorOverride:previousAnchor)
+        guard previousMonth.0 != currentMonth.0 && previousMonth.1 == previousAnchor else {
+            throw Failure.step(.report_period_not_settled)
+        }
+        try tap("Current period")
+        let monthly = try waitSettledReport(monthly:true)
+        guard monthly.0 == currentMonth.0 && monthly.1 == currentMonth.1 else {
+            throw Failure.step(.report_period_not_settled)
+        }
+        proof["previousMonthRange"] = ["start":previousMonth.0,"end":previousMonth.1,"selectedAndSettled":true] as [String:Any]
+        casePassed("monthlyPreviousTodayRoundTrip")
+        try capturePassedCore("03-monthly.png",marker:"Recorded net cash flow",monthly:true)
+        proof["reportRanges"] = ["weekly":["start":weekly.0,"end":weekly.1,"selectedAndSettled":true],
+                                 "monthly":["start":monthly.0,"end":monthly.1,"selectedAndSettled":true]] as [String:[String:Any]]
         diagnosticStage = .reports_return
         try tap("Go back")
         try assertHome()
@@ -286,8 +340,10 @@ final class ExistingAriUITests: XCTestCase {
         try tap("Add a note")
         let description = ari.textFields.matching(NSPredicate(format: "placeholderValue == %@", "e.g. groceries, auto, electricity")).firstMatch
         guard description.waitForExistence(timeout: 15) else { throw Failure.step(.entry_editor_missing) }
+        guard description.isEnabled && description.isHittable else { throw Failure.step(.entry_editor_missing) }
         description.tap()
-        description.typeText("Coffee")
+        description.typeText("Coffee 4.25")
+        guard (description.value as? String) == "Coffee 4.25" else { throw Failure.step(.AI_description_mismatch) }
         diagnosticStage = .ai_decline
         try tap("Suggest with AI", swipes: 3)
         try wait("Share with AI?")
@@ -305,33 +361,44 @@ final class ExistingAriUITests: XCTestCase {
             try wait("Share with AI?")
             guard ari.alerts.count == 0 else { throw Failure.step(.unexpected_native_AI_alert) }
             proof["providerAllowAtUtc"] = ISO8601DateFormatter().string(from: Date())
-            try tap("Allow this request", swipes: 3)
+            guard providerAllows == 0 else { throw Failure.step(.runner_configuration_missing) }
+            providerAllows = 1
+            proof["providerAllowActions"] = providerAllows
+            try writeProof() // Reserve before the one potentially ambiguous native tap.
+            try tap("Allow this request", swipes:3)
             diagnosticStage = .ai_response
             let low = elements("Confirm this category?").firstMatch
-            let ready = elements("AI suggested these details. Check them before saving.").firstMatch
+            let ready = ari.staticTexts.matching(NSPredicate(format:"label BEGINSWITH %@",
+                "AI suggested these details. Check them before saving.")).firstMatch
             let failure = elements("Could not suggest an entry. You can enter it manually.").firstMatch
             let deadline = Date().addingTimeInterval(50)
             while Date() < deadline && !low.exists && !ready.exists && !failure.exists {
                 Thread.sleep(forTimeInterval: 0.25)
             }
             if low.exists {
-                proof["positiveAIUiObserved"] = true
                 diagnosticStage = .ai_manual_exit
                 try tap("Edit", swipes: 3)
                 guard !low.exists else { throw Failure.step(.low_confidence_edit_exit_failed) }
                 proof["nativeLowConfidence"] = "PASS_REAL_RESPONSE_SHOWN_AND_EDIT_EXITED_CONFIRM_NOT_EXERCISED"
+                proof["nativeAIResult"] = "LOW_CONFIDENCE_EDIT_EXITED"
             } else if ready.exists {
-                proof["positiveAIUiObserved"] = true
                 proof["nativeLowConfidence"] = "NOT_EXERCISED_REAL_RESPONSE_WAS_NOT_LOW_CONFIDENCE"
+                let label = ready.label
+                guard label.contains(" · Expense") || label.contains(" · Income") else {
+                    throw Failure.step(.AI_category_type_missing)
+                }
+                proof["nativeAIResult"] = "HIGH_CONFIDENCE_VISIBLE_CATEGORY_TYPE"
                 casePassed("nativeAIEntryHighConfidenceFeedback")
             } else if failure.exists {
                 proof["nativeLowConfidence"] = "NOT_EXERCISED_REQUEST_FAILED_OR_TIMED_OUT"
+                proof["nativeAIResult"] = "REQUEST_FAILED_MANUAL_EXIT"
                 casePassed("nativeAIEntryFailureManualExit")
             } else { throw Failure.step(.AI_entry_did_not_return_control) }
             proof["providerAllowActions"] = 1
             proof["providerHttpRequestCount"] = "NOT_INSTRUMENTED"
         } else {
             proof["providerAllowActions"] = 0
+            proof["nativeAIResult"] = "NOT_EXERCISED"
             proof["providerHttpRequestCount"] = "NOT_INSTRUMENTED"
         }
         diagnosticStage = .ai_manual_exit
@@ -349,7 +416,7 @@ final class ExistingAriUITests: XCTestCase {
         do {
             // No matching Ari build exists in this harness or its target dependencies.
             diagnosticStage = .launch
-            try activateStoppedApp()
+            ari.launch()
             guard !exists("More") else { throw Failure.step(.unexpected_preexisting_session) }
             diagnosticStage = .initial_login
             try loginNormally()
@@ -362,16 +429,21 @@ final class ExistingAriUITests: XCTestCase {
             try inspectAIEntryWithoutSaving()
             diagnosticStage = .cold_retained
             ari.terminate()
-            try activateStoppedApp()
+            ari.launch()
             try assertHome()
             casePassed("coldRetainedSession")
             diagnosticStage = .logout
             try tap("More")
-            try tap("Sign Out", swipes: 12)
+            try tap("Sign Out",swipes:12)
+            let confirmation = ari.alerts.firstMatch
+            guard confirmation.waitForExistence(timeout:10), confirmation.buttons["Sign Out"].isHittable else {
+                throw Failure.step(.logout_confirmation_missing)
+            }
+            confirmation.buttons["Sign Out"].tap() // One ordinary confirmation, no repeat.
             try wait("Continue with Ari")
             diagnosticStage = .cold_signed_out
             ari.terminate()
-            try activateStoppedApp()
+            ari.launch()
             try wait("Continue with Ari")
             casePassed("normalLogoutAndColdSignedOut")
             diagnosticStage = .relogin
