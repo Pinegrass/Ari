@@ -29,12 +29,48 @@ final class ExistingAriUITests: XCTestCase {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let data = try JSONSerialization.data(withJSONObject: safe, options: [.sortedKeys])
             try data.write(to: directory.appendingPathComponent("failure.json"), options: .atomic)
+            try captureSafeFailure(directory)
         } catch {
             // No error bodies, UI hierarchy, values, screenshots or credentials.
             // Python reports diagnostics unavailable; the test still fails.
         }
     }
 
+
+    private func captureSafeFailure(_ directory: URL) throws {
+        let required = ["afterEmailTyping", "beforePasswordTyping", "afterPasswordTyping", "passwordMaskedLengthMatches", "beforeSignIn"]
+        let checks = (proof["credentialChecks"] as? [String:[String:Bool]])?["initial"] ?? [:]
+        guard checks.count == required.count, required.allSatisfy({ checks[$0] == true }),
+              (proof["cases"] as? [String:String])?["normalFixtureEmailLogin"] == "PASS",
+              (proof["sourceCommit"] as? String) == "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac" else {
+            throw Failure.step(.capture_privacy_guard)
+        }
+        func guardedMarkers() throws -> [String:Bool] {
+            guard !email.isEmpty, ari.state == .runningForeground, ari.alerts.count == 0,
+                  ari.secureTextFields.count == 0, !exists("Continue with Ari"),
+                  !ari.textFields.matching(NSPredicate(format:"label == %@ OR placeholderValue == %@", "Email", "you@example.com")).firstMatch.exists else {
+                throw Failure.step(.capture_privacy_guard)
+            }
+            for element in ari.descendants(matching:.any).allElementsBoundByIndex {
+                if element.label.contains(email) || (element.value as? String)?.contains(email) == true {
+                    throw Failure.step(.capture_privacy_guard)
+                }
+            }
+            return ["home":exists("Home"), "accountant":exists("Ari Accountant") || exists("Accountant"),
+                    "dailyTool":exists("Daily to yearly reviews"), "moneyReports":exists("Money reports"),
+                    "somethingWentWrong":exists("Something went wrong"), "tryAgain":exists("Try again") || exists("Try Again"),
+                    "unavailable":exists("Report unavailable"), "continueAri":exists("Continue with Ari")]
+        }
+        let before = try guardedMarkers()
+        let data = XCUIScreen.main.screenshot().pngRepresentation
+        let after = try guardedMarkers()
+        let evidence: [String:Any] = ["schema":1,"status":"PARTIAL_NOT_RELEASE_ACCEPTED",
+            "sourceCommit":"e48d5d8c8c65a1d7fed1f3719b01f949753f62ac", "initialAuthVerified":true,
+            "privacyBefore":true,"privacyAfter":true,"markersBefore":before,"markersAfter":after]
+        try data.write(to:directory.appendingPathComponent("failure.png"),options:.atomic)
+        try JSONSerialization.data(withJSONObject:evidence,options:[.sortedKeys])
+            .write(to:directory.appendingPathComponent("capture-evidence.json"),options:.atomic)
+    }
 
     override func setUpWithError() throws {
         do {

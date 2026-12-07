@@ -22,6 +22,7 @@ import time
 HERE = Path(__file__).resolve().parent
 from safe_export import ExportError, clean_native_environment, sanitize_proof, validate_native_png
 from installed_macho import InstalledMachOError, inspect_installed_macho
+from partial_failure_export import export_partial
 ALLOWED_CAPTURES = {'01-home.png', '02-weekly.png', '03-monthly.png'}
 
 
@@ -153,7 +154,7 @@ def load_owned_simulator_state(udid):
     return state
 
 
-def read_owned_runner_diagnostic(udid, runner_bundle, expected_state):
+def owned_runner_root(udid, runner_bundle, expected_state):
     require(re.fullmatch('[A-Fa-f0-9-]{36}', udid), 'safe_diagnostic_invalid_simulator')
     require(runner_bundle == OWNED_RUNNER_BUNDLE, 'safe_diagnostic_not_owned_runner')
     require(load_owned_simulator_state(udid) == expected_state, 'safe_diagnostic_owned_state_changed')
@@ -170,6 +171,11 @@ def read_owned_runner_diagnostic(udid, runner_bundle, expected_state):
     i = positions[0]
     require(parts[i+1:i+5] == ('data', 'Containers', 'Data', 'Application')
             and len(parts[i+5:]) == 1 and root.is_dir(), 'safe_diagnostic_container_invalid')
+    return root
+
+
+def read_owned_runner_diagnostic(udid, runner_bundle, expected_state):
+    root = owned_runner_root(udid, runner_bundle, expected_state)
     # Read one fixed file of our freshly built runner; never the Ari sandbox.
     path = root/'Documents/AriSafeDiagnostic/failure.json'
     require(not path.is_symlink(), 'safe_diagnostic_symlink_rejected')
@@ -182,7 +188,7 @@ def read_owned_runner_diagnostic(udid, runner_bundle, expected_state):
     return validate_swift_diagnostic(json.loads(raw))
 
 
-def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned_state=None):
+def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned_state=None, spec=None):
     # Failure diagnostics never create or populate the passed-PNG directory.
     require(type(error) is HarnessCommandFailure and error.phase in XCODE_PHASES,
             'safe_diagnostic_wrong_failure_phase')
@@ -197,6 +203,12 @@ def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned
             # Preserve the original typed test failure even if this bounded
             # diagnostic command/file is missing, malformed or times out.
             payload['nativeDiagnosticState'] = 'UNAVAILABLE_OR_REJECTED'
+    if error.phase == 'harness_test' and spec is not None:
+        try:
+            root = owned_runner_root(udid, runner_bundle, owned_state)
+            export_partial(root,temp_root/'ari-native-xctest-partial',spec)
+        except (Stop, ExportError, OSError, ValueError, TypeError, KeyError):
+            pass # No raw data or failed privacy artifact is published.
     destination = temp_root/'ari-native-xctest-diagnostics'
     try:
         require(not destination.exists(), 'safe_diagnostic_output_must_be_fresh')
@@ -309,7 +321,7 @@ def main():
                        '-resultBundlePath', str(private/'Private.xcresult')],
                       private/'harness-test.log', test_env, 600, phase='harness_test')
     except HarnessCommandFailure as error:
-        publish_failure_diagnostic(error, temp_root, args.owned_simulator_udid, runner_bundle, owned_state)
+        publish_failure_diagnostic(error, temp_root, args.owned_simulator_udid, runner_bundle, owned_state, spec)
         raise
     runner_data = Path(command(['xcrun', 'simctl', 'get_app_container', args.owned_simulator_udid,
                                 runner_bundle, 'data'], phase='metadata_harness_data_container')).resolve()

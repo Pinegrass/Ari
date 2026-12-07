@@ -52,6 +52,9 @@ jobs:
             ${{ runner.temp }}/ari-native-xctest-public/proof.json
             ${{ runner.temp }}/ari-native-xctest-public/provenance.json
             ${{ runner.temp }}/ari-native-xctest-diagnostics/diagnostic.json
+            ${{ runner.temp }}/ari-native-xctest-partial/01-home.png
+            ${{ runner.temp }}/ari-native-xctest-partial/failure.png
+            ${{ runner.temp }}/ari-native-xctest-partial/partial-proof.json
           if-no-files-found: ignore
           include-hidden-files: false
           retention-days: 1
