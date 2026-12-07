@@ -76,20 +76,25 @@ def project_runtimes(raw):
 
 def project_iphone_types(raw):
     require(type(raw) is dict and type(raw.get('devicetypes')) is list, 'device_type_schema_invalid')
+    candidates = {
+        'iPhone 16 Pro': 'com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro',
+        'iPhone 17 Pro': 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro',
+    }
     values = []
     for item in raw['devicetypes']:
-        require(type(item) is dict, 'device_type_entry_invalid')
+        # Only the two reviewed candidates are relevant. Do not validate or export
+        # unrelated catalog entries, whose formatting is outside this lane's scope.
+        if type(item) is not dict:
+            continue
         name = item.get('name')
-        if type(name) is not str or not name.startswith('iPhone '):
+        if type(name) is not str or name not in candidates:
             continue
         identifier = item.get('identifier')
-        require(re.fullmatch(r'iPhone [A-Za-z0-9 ().+-]{1,70}', name) and type(identifier) is str
-                and re.fullmatch(r'com\.apple\.CoreSimulator\.SimDeviceType\.iPhone-[A-Za-z0-9-]+', identifier),
+        require(type(identifier) is str and identifier == candidates[name],
                 'iphone_device_type_entry_invalid')
         values.append({'name': name, 'identifier': identifier})
     require(0 < len(values) <= 100, 'iphone_device_type_inventory_empty_or_excessive')
     return values
-
 
 def main():
     require(platform.system() == 'Darwin' and platform.machine() == 'arm64', 'arm64_macOS_host_required')
