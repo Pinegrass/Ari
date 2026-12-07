@@ -21,6 +21,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 from safe_export import ExportError, clean_native_environment, sanitize_proof, validate_native_png
+from installed_macho import InstalledMachOError, inspect_installed_macho
 ALLOWED_CAPTURES = {'01-home.png', '02-weekly.png', '03-monthly.png'}
 
 
@@ -248,10 +249,9 @@ def main():
     require(str(info.get('CFBundleShortVersionString')) == spec['version'], 'installed_version_mismatch')
     require(str(info.get('CFBundleVersion')) == spec['build'], 'installed_build_mismatch')
     executable = inside(app, info['CFBundleExecutable'])
-    require(sha(executable) == spec['executableSha256'], 'installed_executable_mismatch')
-    require(spec['expectedMachineArchitecture'] in command(['xcrun', 'lipo', '-archs', str(executable)], phase='metadata_executable_architectures').split(), 'simulator_arch_missing')
-    require(re.search(r'platform\s+IOSSIMULATOR', command(['xcrun', 'vtool', '-show-build', str(executable)], phase='metadata_executable_platform')),
-            'simulator_platform_not_verified')
+    # Exact SHA pin is checked on the SAME read-only file mapping parsed here.
+    native = inspect_installed_macho(executable,spec['expectedMachineArchitecture'],spec['executableSha256'])
+    print(json.dumps({'installedNativeMetadata':'PASS_PURE_PYTHON_MACHO',**native}),flush=True)
     require(sha(inside(app, spec['embeddedJsRelativePath'])) == spec['embeddedJsSha256'], 'installed_JS_mismatch')
     expo_path = inside(app, spec['expoPlistRelativePath'])
     require(sha(expo_path) == spec['expoPlistSha256'], 'installed_expo_config_mismatch')
@@ -345,7 +345,7 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (Stop, ExportError) as error:
+    except (Stop, ExportError, InstalledMachOError) as error:
         print(json.dumps({'status': 'STOP', 'reason': str(error)}))
         raise SystemExit(2)
     except Exception:
