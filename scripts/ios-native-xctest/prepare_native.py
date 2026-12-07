@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from run_reviewed_harness import Stop, require, sha, inside
+from safe_export import clean_native_environment
 
 BASE = Path(__file__).resolve().parent
 
@@ -50,7 +51,7 @@ def phase_command(phase, argv, *, timeout=30):
                           'credentialInputStarted': False, **values}), flush=True)
     emit('start')
     try:
-        result = subprocess.run(argv, capture_output=True, timeout=timeout)
+        result = subprocess.run(argv, capture_output=True, timeout=timeout, env=clean_native_environment(os.environ))
     except subprocess.TimeoutExpired as error:
         emit('timeout', exitStatus=None, stdoutBytes=len(error.output or b''),
              stderrBytes=len(error.stderr or b''))
@@ -177,7 +178,7 @@ def prepare(spec, task, run_id):
     require(spec['appDirectory'] and Path(spec['appDirectory']).name == spec['appDirectory']
             and spec['appDirectory'].endswith('.app'), 'app_directory_pin_missing')
     require(os.environ.get('DEVELOPER_DIR') == spec['xcodeDeveloperDir'], 'Xcode_path_mismatch')
-    require(phase_command('xcode_version', ['xcodebuild', '-version']).startswith(spec['expectedXcodeVersionPrefix']), 'Xcode_version_mismatch')
+    require(phase_command('xcode_version', ['xcodebuild', '-version']) == spec['expectedXcodeVersionPrefix']+'\nBuild version '+spec['expectedXcodeBuildVersion'], 'Xcode_version_mismatch')
     task.mkdir(mode=0o700)
     archive = task/'candidate.tar.gz'
     started = time.monotonic()
@@ -213,9 +214,11 @@ def prepare(spec, task, run_id):
     app = (app_root/spec['appDirectory']).resolve()
     verify_app_code(app, spec)
     devices = json.loads(phase_command('simulator_device_types', ['xcrun', 'simctl', 'list', 'devicetypes', '--json']))['devicetypes']
-    types = [x for x in devices if x['name'] == spec['simulatorDeviceName']]
-    runtimes = json.loads(phase_command('simulator_runtimes', ['xcrun', 'simctl', 'list', 'runtimes', '--json']))['runtimes']
-    runtimes = [x for x in runtimes if x.get('isAvailable') and x.get('version') == spec['simulatorRuntimeVersion'] and x['name'].startswith('iOS')]
+    types = [x for x in devices if x['name'] == spec['simulatorDeviceName']
+             and x['identifier'] == spec['simulatorDeviceTypeIdentifier']]
+    runtimes = json.loads(phase_command('simulator_runtimes', ['xcrun', 'simctl', 'list', 'runtimes', '--json'], timeout=60))['runtimes']
+    runtimes = [x for x in runtimes if x.get('isAvailable') and x.get('version') == spec['simulatorRuntimeVersion']
+                and x.get('identifier') == spec['simulatorRuntimeIdentifier'] and x['name'].startswith('iOS')]
     require(len(types) == len(runtimes) == 1, 'pinned_simulator_runtime_unavailable')
     name = 'Ari XCTest '+run_id+' '+uuid4().hex[:8]
     udid = phase_command('simulator_create', ['xcrun', 'simctl', 'create', name, types[0]['identifier'], runtimes[0]['identifier']])

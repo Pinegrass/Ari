@@ -1,0 +1,12 @@
+{
+  "scripts/ios-native-xctest/candidate-spec.json": "aa81a4d919d1abfdb53bea2b4d17b22483d46de9e4dd5f2130805a9672f06fc2",
+  "scripts/ios-native-xctest/Harness/AriNativeHarness.xcodeproj/project.pbxproj": "1f0fc1dfe804275d85fee97943b9f36cbf3e5c72501d23a694956701de38fc18",
+  "scripts/ios-native-xctest/Harness/AriNativeHarness.xcodeproj/xcshareddata/xcschemes/AriNativeHarness.xcscheme": "3fd58aa153dbb17ce16bbcf5ac10594edeaaa1ec99af36dd5c45d3001867130c",
+  "scripts/ios-native-xctest/Harness/Host/AppDelegate.swift": "29b1ab177dc18953c006b600a399f14bcbc342475e6d45daca579c4d54d8a7c6",
+  "scripts/ios-native-xctest/Harness/UITests/ExistingAriUITests.swift": "9c4bf5d7d6c4e8662681d70114372c3580c972692841e1fe847d954b7636e5cf",
+  "scripts/ios-native-xctest/prepare_native.py": "55dd3ca9caa490f7fcc502666ef6542d4b3b7bac6d56a7371e59a8f9c610f69b",
+  "scripts/ios-native-xctest/run_reviewed_harness.py": "98a7f01a8fe44935b3e83145fb7c3e6a6c80a687226b9b575d371d35deec890f",
+  "scripts/ios-native-xctest/safe_export.py": "b597dcf8d340b9e545cee66902d851279b9fab040be3440886273f0ca8a5e917",
+  "scripts/ios-native-xctest/verify_free_context.py": "d24c39edb30a57c25e0aab45e73b37beaf5cc2b9191da86f3536def2f5f38577",
+  ".github/workflows/ios-free-gha-arm-native-final.yml": "e231c4d2f53bf31c37cb2868085d678232ee2e230851c871183d61eecde23b93"
+}

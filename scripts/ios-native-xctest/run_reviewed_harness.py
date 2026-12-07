@@ -3,6 +3,7 @@
 Root's existing isolated-simulator preparation owns archive download, static
 inspection, nonce-owned simulator boot and exact unmodified Ari installation.
 """
+from datetime import datetime, timezone
 import argparse
 import hashlib
 import json
@@ -15,16 +16,12 @@ import signal
 import struct
 import subprocess
 import tempfile
+import shutil
 import time
 
 HERE = Path(__file__).resolve().parent
+from safe_export import ExportError, clean_native_environment, sanitize_proof, validate_native_png
 ALLOWED_CAPTURES = {'01-home.png', '02-weekly.png', '03-monthly.png'}
-PINNED_SOURCE='e48d5d8c8c65a1d7fed1f3719b01f949753f62ac'
-PINNED_ARCHIVE='593b66a0f9f682f7b2ab43fca6b72e7839de500f0ca9bdffa8d445c542e30078'
-STATIC_RECEIPT='460b4b3d69f8a7e7541ecc5c37fee67b4e655f8b363b1ab4ff13c0de02d654fd'
-NATIVE_EXECUTABLE='91287336cb0d594a7af30db7b6b26ec3b0c140ba87219e0a5cb4dd9ee36c683a'
-STATIC_BINDING_SHA256='7225d275ee4b7dc2e3171c7b8ac0e6e7aeb7952b00ae0896393552f353b0d125'
-
 
 
 class Stop(Exception):
@@ -50,22 +47,21 @@ METADATA_PHASES = frozenset({
     'metadata_harness_data_container', 'metadata_failure_harness_data_container',
 })
 XCODE_PHASES = frozenset({'harness_build', 'harness_test'})
-SUMMARY_PHASES = frozenset({'failure_test_summary'})
-SAFE_SWIFT_STAGES = frozenset(['setup', 'launch', 'initial_login', 'home_capture', 'reports', 'ai_entry', 'cold_retained', 'logout', 'cold_signed_out', 'relogin', 'final_proof', 'initial_onboarding', 'initial_provider_screen', 'initial_email_fields', 'initial_submit', 'initial_home_wait', 'relogin_onboarding', 'relogin_provider_screen', 'relogin_email_fields', 'relogin_submit', 'relogin_home_wait', 'reports_weekly', 'reports_monthly', 'reports_return', 'ai_editor', 'ai_decline', 'ai_allow', 'ai_response', 'ai_manual_exit', 'initial_email_query', 'initial_password_query', 'initial_email_wait', 'initial_password_wait', 'initial_password_count', 'initial_email_readiness', 'initial_email_tap', 'initial_email_type', 'initial_password_readiness', 'initial_password_tap', 'initial_password_type', 'relogin_email_query', 'relogin_password_query', 'relogin_email_wait', 'relogin_password_wait', 'relogin_password_count', 'relogin_email_readiness', 'relogin_email_tap', 'relogin_email_type', 'relogin_password_readiness', 'relogin_password_tap', 'relogin_password_type'])
-SAFE_SWIFT_STEPS = frozenset(['AI_action_did_not_become_usable', 'AI_entry_did_not_return_control', 'capture_privacy_guard', 'credential_fields_missing', 'entry_editor_missing', 'expected_action_not_hittable', 'expected_screen_missing', 'fictional_fixture_namespace_mismatch', 'home_not_authenticated', 'low_confidence_edit_exit_failed', 'manual_draft_amount_not_preserved', 'permission_did_not_close', 'runner_configuration_missing', 'unexpected_native_AI_alert', 'unexpected_preexisting_session', 'non_step_error', 'native_xctest_issue', 'app_not_stopped_before_activation', 'app_did_not_reach_foreground_after_activation', 'auth_scroll_view_not_unique', 'auth_scroll_view_not_hittable', 'auth_field_not_hittable'])
+SAFE_SWIFT_STAGES = frozenset(['setup', 'launch', 'initial_login', 'home_capture', 'reports', 'ai_entry', 'cold_retained', 'logout', 'cold_signed_out', 'relogin', 'final_proof', 'initial_onboarding', 'initial_provider_screen', 'initial_email_fields', 'initial_submit', 'initial_home_wait', 'relogin_onboarding', 'relogin_provider_screen', 'relogin_email_fields', 'relogin_submit', 'relogin_home_wait', 'reports_weekly', 'reports_monthly', 'reports_return', 'ai_editor', 'ai_decline', 'ai_allow', 'ai_response', 'ai_manual_exit'])
+SAFE_SWIFT_STEPS = frozenset(['AI_action_did_not_become_usable', 'AI_entry_did_not_return_control', 'capture_privacy_guard', 'credential_fields_missing', 'entry_editor_missing', 'expected_action_not_hittable', 'expected_screen_missing', 'fictional_fixture_namespace_mismatch', 'home_not_authenticated', 'low_confidence_edit_exit_failed', 'manual_draft_amount_not_preserved', 'permission_did_not_close', 'runner_configuration_missing', 'unexpected_native_AI_alert', 'unexpected_preexisting_session', 'credential_field_not_hittable', 'credential_fields_not_empty', 'email_value_mismatch', 'password_mask_mismatch', 'login_scroll_container_missing', 'report_anchor_changed', 'report_period_not_settled', 'logout_confirmation_missing', 'AI_description_mismatch', 'AI_category_type_missing', 'non_step_error'])
 OWNED_RUNNER_BUNDLE = 'com.pinegrass.ari.qa.uitests.xctrunner'
 
 
 class HarnessCommandFailure(Stop):
     def __init__(self, phase, outcome):
-        require(phase in METADATA_PHASES | XCODE_PHASES | SUMMARY_PHASES, 'unknown_harness_phase')
+        require(phase in METADATA_PHASES | XCODE_PHASES, 'unknown_harness_phase')
         require(outcome in {'timeout', 'failed', 'start_failed'}, 'unknown_harness_outcome')
         self.phase, self.outcome = phase, outcome
         super().__init__('native_'+phase+'_'+outcome)
 
 
 def emit_phase(phase, outcome, started, timeout, **counts):
-    require(phase in METADATA_PHASES | XCODE_PHASES | SUMMARY_PHASES, 'unknown_harness_phase')
+    require(phase in METADATA_PHASES | XCODE_PHASES, 'unknown_harness_phase')
     require(outcome in {'start', 'completed', 'timeout', 'failed', 'start_failed'}, 'unknown_harness_outcome')
     require(set(counts) <= {'exitStatus', 'stdoutBytes', 'stderrBytes', 'privateLogBytes'},
             'unsafe_harness_telemetry_key')
@@ -98,7 +94,7 @@ def command(argv, *, phase, env=None, timeout=30):
 
 
 def private_xcode(argv, logfile, env, timeout, *, phase):
-    require(phase in XCODE_PHASES | SUMMARY_PHASES, 'unknown_xcode_phase')
+    require(phase in XCODE_PHASES, 'unknown_xcode_phase')
     started = time.monotonic()
     emit_phase(phase, 'start', started, timeout)
     with logfile.open('wb') as log:
@@ -129,87 +125,6 @@ def private_xcode(argv, logfile, env, timeout, *, phase):
                exitStatus=result, privateLogBytes=logfile.stat().st_size)
     if result != 0:
         raise HarnessCommandFailure(phase, 'failed')
-
-
-FIELDS = ('totalTestCount', 'failedTests', 'passedTests', 'skippedTests')
-
-
-def safe_summary_projection(raw):
-    unavailable = {'schema': 1, 'testCountState': 'UNAVAILABLE'}
-    if type(raw) is not dict:
-        return unavailable
-    projected = {}
-    for key in FIELDS:
-        value = raw.get(key)
-        if type(value) is not int or not 0 <= value <= 100:
-            return unavailable
-        projected[key] = value
-    total = projected['totalTestCount']
-    parts = sum(projected[key] for key in FIELDS[1:])
-    if any(projected[key] > total for key in FIELDS[1:]) or parts > total:
-        return unavailable
-    return {
-        'schema': 1,
-        'testCountState': 'ZERO_REPORTED_TESTS' if total == 0 else 'REPORTED_TESTS_PRESENT',
-        **projected,
-    }
-
-
-
-def failed_test_summary(private, clean_env, failure):
-    unavailable = {'schema': 1, 'testCountState': 'UNAVAILABLE'}
-    # Nonzero wait completion proves the test command terminated. For timeout
-    # or start failure do not infer completion/counts from a partial bundle.
-    if failure.phase != 'harness_test' or failure.outcome != 'failed':
-        return unavailable
-    try:
-        private = private.resolve(strict=True)
-        bundle = private/'Private.xcresult'
-        require(not bundle.is_symlink() and bundle.is_dir()
-                and bundle.resolve(strict=True).is_relative_to(private), 'private_result_bundle_invalid')
-        summary = private/'failure-count-summary.private.json'
-        require(not summary.exists(), 'private_summary_output_must_be_fresh')
-        private_xcode(['xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', str(bundle)],
-                      summary, clean_env, 15, phase='failure_test_summary')
-        require(not summary.is_symlink() and summary.resolve(strict=True).is_relative_to(private)
-                and 0 < summary.stat().st_size <= 65536, 'private_summary_size_invalid')
-        with summary.open('rb') as stream:
-            raw = stream.read(65537)
-        require(len(raw) <= 65536, 'private_summary_size_invalid')
-        return safe_summary_projection(json.loads(raw))
-    except Exception:
-        return unavailable
-
-
-def verify_static_native_binding(executable,spec):
-    # Exact installed bytes inherit the prior independently inspected Mach-O
-    # semantics. This is not a fresh lipo/vtool probe or a new parser.
-    path=HERE/'static-native-binding.json'
-    require(path.is_file() and path.stat().st_size<=4096,'static_native_binding_size_invalid')
-    raw=path.read_bytes()
-    require(hashlib.sha256(raw).hexdigest()==STATIC_BINDING_SHA256,'static_native_binding_hash_mismatch')
-    value=json.loads(raw)
-    require(type(value) is dict and set(value)=={'schema','sourceCommit','archiveSha256',
-            'executableSha256','staticReceiptSha256','nativeSlices'}
-            and type(value['schema']) is int and value['schema']==1,'static_native_binding_schema_invalid')
-    require(value['staticReceiptSha256']==STATIC_RECEIPT
-            and value['sourceCommit']==spec['sourceCommit']==PINNED_SOURCE
-            and value['archiveSha256']==spec['archiveSha256']==PINNED_ARCHIVE,
-            'static_native_binding_identity_mismatch')
-    require(value['executableSha256']==spec['executableSha256']==NATIVE_EXECUTABLE
-            and sha(executable)==NATIVE_EXECUTABLE,'static_native_installed_hash_mismatch')
-    expected={
-        'x86_64':'4fb3dd86ad40b57f63fbf07455dab60ac632b31e9fe2f3c8fc925a636f723933',
-        'arm64':'d7c7a1392501a3df40b00cce74a7d1609ca0826e7ae0dd3826fa4ae7424e4178',
-    }
-    slices=value['nativeSlices']
-    require(type(slices) is list and len(slices)==2
-            and all(type(x) is dict and set(x)=={'cpu','platform','sha256'} for x in slices)
-            and {x['cpu'] for x in slices}==set(expected)
-            and all(type(x['platform']) is int and x['platform']==7
-                    and x['sha256']==expected[x['cpu']] for x in slices)
-            and spec['expectedMachineArchitecture']=='x86_64',
-            'static_native_architecture_platform_mismatch')
 
 
 def validate_swift_diagnostic(data):
@@ -266,14 +181,13 @@ def read_owned_runner_diagnostic(udid, runner_bundle, expected_state):
     return validate_swift_diagnostic(json.loads(raw))
 
 
-def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned_state=None, test_counts=None):
+def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned_state=None):
     # Failure diagnostics never create or populate the passed-PNG directory.
     require(type(error) is HarnessCommandFailure and error.phase in XCODE_PHASES,
             'safe_diagnostic_wrong_failure_phase')
     payload = {'schema': 1, 'phase': error.phase, 'outcome': error.outcome,
                'nativeDiagnosticState': 'NOT_REQUESTED'}
     if error.phase == 'harness_test':
-        payload['reportedTestCounts'] = safe_summary_projection(test_counts)
         try:
             safe = read_owned_runner_diagnostic(udid, runner_bundle, owned_state)
             payload.update({'nativeDiagnosticState': 'VALID',
@@ -322,7 +236,7 @@ def main():
     require(re.fullmatch('[A-Fa-f0-9-]{36}', args.owned_simulator_udid), 'simulator_id_invalid')
     owned_state = load_owned_simulator_state(args.owned_simulator_udid)
     require(os.environ.get('DEVELOPER_DIR') == spec['xcodeDeveloperDir'], 'Xcode_path_mismatch')
-    require(command(['xcodebuild', '-version'], phase='metadata_xcode_version').startswith(spec['expectedXcodeVersionPrefix']), 'Xcode_version_mismatch')
+    require(command(['xcodebuild', '-version'], phase='metadata_xcode_version') == spec['expectedXcodeVersionPrefix']+'\nBuild version '+spec['expectedXcodeBuildVersion'], 'Xcode_version_mismatch')
 
     # App-code container only. No account storage, defaults or keychain access.
     app = Path(command(['xcrun', 'simctl', 'get_app_container', args.owned_simulator_udid,
@@ -335,6 +249,9 @@ def main():
     require(str(info.get('CFBundleVersion')) == spec['build'], 'installed_build_mismatch')
     executable = inside(app, info['CFBundleExecutable'])
     require(sha(executable) == spec['executableSha256'], 'installed_executable_mismatch')
+    require(spec['expectedMachineArchitecture'] in command(['xcrun', 'lipo', '-archs', str(executable)], phase='metadata_executable_architectures').split(), 'simulator_arch_missing')
+    require(re.search(r'platform\s+IOSSIMULATOR', command(['xcrun', 'vtool', '-show-build', str(executable)], phase='metadata_executable_platform')),
+            'simulator_platform_not_verified')
     require(sha(inside(app, spec['embeddedJsRelativePath'])) == spec['embeddedJsSha256'], 'installed_JS_mismatch')
     expo_path = inside(app, spec['expoPlistRelativePath'])
     require(sha(expo_path) == spec['expoPlistSha256'], 'installed_expo_config_mismatch')
@@ -345,10 +262,6 @@ def main():
     fingerprint = inside(app, spec['runtimeFingerprintRelativePath'])
     require(sha(fingerprint) == spec['runtimeFingerprintSha256'], 'installed_runtime_resource_hash_mismatch')
     require(fingerprint.read_text().strip() == spec['runtimeVersion'], 'installed_runtime_mismatch')
-    verify_static_native_binding(executable, spec)
-    print(json.dumps({'nativeVerificationMethod': 'EXACT_HASH_BOUND_TO_PRIOR_INDEPENDENT_MACHO_INSPECTION',
-                      'staticReceiptSha256': STATIC_RECEIPT, 'staticNativeBindingSha256': STATIC_BINDING_SHA256,
-                      'freshLipoOrVtoolProbePerformed': False}), flush=True)
 
     secret_names = ('ARI_QA_EMAIL', 'ARI_QA_PASSWORD')
     require(all(os.environ.get(k) for k in secret_names), 'root_managed_fixture_secrets_missing')
@@ -363,8 +276,7 @@ def main():
     derived = private / 'DerivedData'
     project = HERE / 'Harness/AriNativeHarness.xcodeproj'
     # Build environment excludes fixture secrets and all TEST_RUNNER_ variables.
-    clean_env = {k: v for k, v in os.environ.items()
-                 if k not in secret_names and not k.startswith('TEST_RUNNER_')}
+    clean_env = clean_native_environment(os.environ)
     destination = 'platform=iOS Simulator,id=' + args.owned_simulator_udid
     try:
         private_xcode(['xcodebuild', '-quiet', 'build-for-testing', '-project', str(project),
@@ -386,7 +298,9 @@ def main():
     test_env = dict(clean_env)
     for key in secret_names:
         test_env['TEST_RUNNER_' + key] = os.environ[key]
-    test_env.update({'TEST_RUNNER_ARI_CANDIDATE_READY': 'true',
+    report_anchor = datetime.now(timezone.utc).date().isoformat()
+    test_env.update({'TEST_RUNNER_ARI_CAPTURE_ANCHOR':report_anchor,
+                     'TEST_RUNNER_ARI_CANDIDATE_READY': 'true',
                      'TEST_RUNNER_ARI_PINNED_SOURCE': spec['sourceCommit'],
                      'TEST_RUNNER_ARI_ALLOW_PROVIDER_PROBE': 'true' if allow_provider else 'false'})
     try:
@@ -395,31 +309,34 @@ def main():
                        '-resultBundlePath', str(private/'Private.xcresult')],
                       private/'harness-test.log', test_env, 600, phase='harness_test')
     except HarnessCommandFailure as error:
-        counts = failed_test_summary(private, clean_env, error)
-        publish_failure_diagnostic(error, temp_root, args.owned_simulator_udid, runner_bundle, owned_state, counts)
+        publish_failure_diagnostic(error, temp_root, args.owned_simulator_udid, runner_bundle, owned_state)
         raise
     runner_data = Path(command(['xcrun', 'simctl', 'get_app_container', args.owned_simulator_udid,
                                 runner_bundle, 'data'], phase='metadata_harness_data_container')).resolve()
     captures = runner_data / 'Documents/AriPassedCaptures'
-    proof = json.loads((captures/'proof.json').read_text())
+    proof = sanitize_proof(json.loads((captures/'proof.json').read_text()),spec['sourceCommit'],report_anchor)
     require(proof.get('status') == 'PASS_NORMAL_UI_BOUNDED_CORE', 'UI_proof_not_final_pass')
     require(proof.get('sourceCommit') == spec['sourceCommit'], 'UI_proof_source_mismatch')
     require(set(proof.get('captures', [])) == ALLOWED_CAPTURES, 'capture_allowlist_mismatch')
     public = temp_root / 'ari-native-xctest-public'
     require(not public.exists(), 'public_output_must_be_fresh')
-    public.mkdir(mode=0o700)
+    export_staging = private/'PassedExportStaging'
+    export_staging.mkdir(mode=0o700)
     exported = []
     for name in sorted(ALLOWED_CAPTURES):
         data = (captures/name).read_bytes()
-        require(data[:8] == b'\x89PNG\r\n\x1a\n', 'non_PNG_capture')
-        require(list(struct.unpack('>II', data[16:24])) == spec['expectedPngSize'], 'capture_size_mismatch')
-        (public/name).write_bytes(data)
+        validate_native_png(data,spec['expectedPngSize'])
+        (export_staging/name).write_bytes(data)
         exported.append({'file': name, 'sha256': hashlib.sha256(data).hexdigest()})
-    (public/'proof.json').write_text(json.dumps(proof, indent=2)+'\n')
+    (export_staging/'proof.json').write_text(json.dumps(proof, indent=2)+'\n')
     provenance = {'sourceCommit': spec['sourceCommit'], 'archiveSha256': spec['archiveSha256'],
                   'runtimeVersion': spec['runtimeVersion'], 'captures': exported,
+                  'workflowSourceCommit': os.environ.get('GITHUB_SHA'),
+                  'toolchainInventorySha256': spec.get('toolchainInventorySha256'),
+                  'runnerLabel': spec.get('runnerLabel'),
                   'rawXcresultAndLogsUploaded': False, 'harnessBuildDoesNotRebuildAri': True}
-    (public/'provenance.json').write_text(json.dumps(provenance, indent=2)+'\n')
+    (export_staging/'provenance.json').write_text(json.dumps(provenance, indent=2)+'\n')
+    os.replace(export_staging,public) # Atomic publish only after ALL three native PNG validations.
     print(json.dumps({'status': 'PASS_BOUNDED_NATIVE_XCTEST', 'publicOutput': str(public),
                       'sourceCommit': spec['sourceCommit'], 'captureCount': len(exported),
                       'lowConfidence': proof.get('nativeLowConfidence')}))
@@ -428,7 +345,7 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except Stop as error:
+    except (Stop, ExportError) as error:
         print(json.dumps({'status': 'STOP', 'reason': str(error)}))
         raise SystemExit(2)
     except Exception:
