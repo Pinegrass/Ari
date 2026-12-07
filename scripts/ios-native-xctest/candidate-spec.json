@@ -1,6 +1,6 @@
 {
   "status": "READY",
-  "reason": "Fresh standard public ARM macos-26 inventory47880914451: arm64/Xcode26.6 build17F113/iOS26.5. Exact iPhone17ProMax name+ID still requires in-job catalog match before create. No boot/UI claim from inventory.",
+  "reason": "Fresh ARM inventory26.6/iOS26.5; medium17Pro exact catalog and native1206x2622 guards. Verified Accountant route replaces unreachable Home weekly shortcut; one fictional AI permission allowed, no saves.",
   "sourceCommit": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac",
   "archiveSha256": "593b66a0f9f682f7b2ab43fca6b72e7839de500f0ca9bdffa8d445c542e30078",
   "bundleIdentifier": "com.pinegrass.ari",
@@ -20,8 +20,8 @@
   "xcodeDeveloperDir": "/Applications/Xcode_26.6.app/Contents/Developer",
   "expectedXcodeVersionPrefix": "Xcode 26.6",
   "expectedPngSize": [
-    1320,
-    2868
+    1206,
+    2622
   ],
   "allowProviderProbe": true,
   "providerProbeAuthorization": "root-approved-one-fictional-request",
@@ -31,7 +31,7 @@
   "archiveBytes": 46934592,
   "appDirectory": "AriAcceptance.app",
   "simulatorRuntimeVersion": "26.5",
-  "simulatorDeviceName": "iPhone 17 Pro Max",
+  "simulatorDeviceName": "iPhone 17 Pro",
   "runtimeMode": "file:fingerprint",
   "runtimeFingerprintRelativePath": "EXUpdates.bundle/fingerprint",
   "archiveBuildId": "5060eeba-985c-4cf8-ba86-71818b1d89c0",
@@ -41,7 +41,7 @@
   "infoPlistSha256": "c01d30eb07999bb2262c8bf811362d05264fe38ab4d6c59ed0f868cd5e59d1da",
   "runtimeFingerprintSha256": "1ba9a74c9d8f2163a132a8561aa377a6c6b7030762af5fdfd51ccba990340f23",
   "independentStaticReceiptSha256": "460b4b3d69f8a7e7541ecc5c37fee67b4e655f8b363b1ab4ff13c0de02d654fd",
-  "providerProbeStatus": "ROOT_VERIFIED_CORRECTED_STAGING_356EF0E_LIVE_API_200_1078MS",
+  "providerProbeStatus": "ROOT_APPROVED_ONE_FICTIONAL_REQUEST_PRIOR_MAX_RUN_FAILED_BEFORE_AI",
   "nativeHarnessCompiled": false,
   "nativeUiAcceptance": "NOT_EXERCISED_ARM",
   "expectedStagingBackendRevision": "356ef0ec51f3f4b0c3df46151f78c327e9ef150b",
@@ -54,7 +54,7 @@
   "runnerLabel": "macos-26",
   "expectedXcodeBuildVersion": "17F113",
   "simulatorRuntimeIdentifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
-  "simulatorDeviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max",
+  "simulatorDeviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
   "deviceAvailabilityEvidence": "REQUIRED_IN_JOB_EXACT_CATALOG_LOOKUP_NOT_ASSUMED_FROM_PARTIAL_INVENTORY",
   "expectedPngEvidence": "EXPECTED_NATIVE_HARD_GATE_NOT_OBSERVED_FROM_THIS_JOB",
   "toolchainInventorySha256": "7b0aecee9768c5826a3e70f9c6ea9a9a71375bde30ce32e96db5dca9c6effcfe"

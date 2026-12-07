@@ -83,7 +83,9 @@ final class ExistingAriUITests: XCTestCase {
         }
     }
 
-    private func tap(_ label: String, swipes: Int = 0) throws {
+    private enum KnownVerticalScreen { case accountant, more }
+
+    private func tap(_ label: String, swipes: Int = 0, knownVerticalScreen: KnownVerticalScreen? = nil) throws {
         for attempt in 0...swipes {
             for element in elements(label).allElementsBoundByIndex where element.exists && element.isHittable {
                 element.tap()
@@ -94,8 +96,20 @@ final class ExistingAriUITests: XCTestCase {
                     $0.exists && $0.isHittable && $0.descendants(matching:.any)
                         .matching(NSPredicate(format:"label == %@",label)).count > 0
                 }
-                guard containers.count == 1 else { throw Failure.step(.expected_action_not_hittable) }
-                containers[0].swipeUp()
+                if containers.count == 1 {
+                    containers[0].swipeUp()
+                } else if knownVerticalScreen != nil {
+                    // Only explicitly scoped Accountant/More routes may recover clipped AX labels.
+                    // Never scroll an authentication screen, a horizontal list or an ambiguous tree.
+                    guard ari.secureTextFields.count == 0 && !exists("Continue with Ari") else {
+                        throw Failure.step(.expected_action_not_hittable)
+                    }
+                    let vertical = ari.scrollViews.allElementsBoundByIndex.filter {
+                        $0.exists && $0.isHittable && $0.frame.height > $0.frame.width
+                    }
+                    guard vertical.count == 1 else { throw Failure.step(.expected_action_not_hittable) }
+                    vertical[0].swipeUp()
+                } else { throw Failure.step(.expected_action_not_hittable) }
             }
         }
         throw Failure.step(.expected_action_not_hittable)
@@ -298,7 +312,8 @@ final class ExistingAriUITests: XCTestCase {
 
     private func inspectReports() throws {
         diagnosticStage = .reports_weekly
-        try tap("Weekly →",swipes:5)
+        try tap("Accountant")
+        try tap("Daily to yearly reviews",swipes:8,knownVerticalScreen:.accountant)
         try wait("Money reports")
         let weekly = try waitSettledReport(monthly:false)
         try capturePassedCore("02-weekly.png",marker:"Recorded net cash flow",monthly:false)
@@ -329,6 +344,7 @@ final class ExistingAriUITests: XCTestCase {
                                  "monthly":["start":monthly.0,"end":monthly.1,"selectedAndSettled":true]] as [String:[String:Any]]
         diagnosticStage = .reports_return
         try tap("Go back")
+        try tap("Home")
         try assertHome()
         casePassed("weeklyMonthlyReadonlyScreens")
     }
@@ -434,7 +450,7 @@ final class ExistingAriUITests: XCTestCase {
             casePassed("coldRetainedSession")
             diagnosticStage = .logout
             try tap("More")
-            try tap("Sign Out",swipes:12)
+            try tap("Sign Out",swipes:12,knownVerticalScreen:.more)
             let confirmation = ari.alerts.firstMatch
             guard confirmation.waitForExistence(timeout:10), confirmation.buttons["Sign Out"].isHittable else {
                 throw Failure.step(.logout_confirmation_missing)
