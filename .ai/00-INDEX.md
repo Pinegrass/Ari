@@ -1,7 +1,16 @@
 # Ari continuity index
 
-Read20-CURRENT-STATE.md,60-HANDOFF.md,tasks/WORLDWIDE-CANDIDATE-CHECKPOINT.md andSTATE.yaml, then actual Git status. Current mobile checkout is C:/Users/Augustus Rex/.codex/worktrees/ari-global-android/Ari. Backend D:/Codex/Worktrees/ari-backend-p0-review; full web D:/Codex/Worktrees/ari-web-auth-review; public web C:/Users/Augustus Rex/.codex/worktrees/ari-public-web-polish/ari-web-auth-review; legacy bridge/tooling D:/Codex/Worktrees/ari-android-product-20260911. Nested/other historical checkouts are not automatically authoritative.
+Read current release information in this order:
 
-New local work/artifacts D:/Codex; never retired OneDrive/Documents/ChatGPT. User wants IAB dashboards and free worldwide release, six languages, reports, provider signup and existing-password access. NoSMTP. Personal phone is active under senior_device_qa only. Current full worldwide release is NOT public.
+1. [Current state](20-CURRENT-STATE.md)
+2. [Handoff](60-HANDOFF.md)
+3. [Active work](tasks/ACTIVE.md)
+4. [Machine-readable state](STATE.yaml)
 
-Product10-PRODUCT.md; architecture30-ARCHITECTURE.md; decisions40-DECISIONS.md; roadmap50-ROADMAP.md; developmentreferences in guides/. Current receipts are attributed in checkpoint and D:/Codex/Artifacts/Ari/2026-12-05. Stale earlier startup packs are archived, not current release proof.
+Use their dated receipts and the actual verified repository state. [WORLDWIDE-CANDIDATE-CHECKPOINT](tasks/WORLDWIDE-CANDIDATE-CHECKPOINT.md) is a preserved **6 December historical snapshot**, not authoritative current release state or a cold-start checklist. Preserve its evidence; do not rewrite history to match later outcomes.
+
+Android 1.3.0 (78) is PUBLIC in the approved worldwide scope, mainland China excluded. iOS 1.3.0 (11) is UNSUBMITTED in the last verified Apple draft; current native acceptance and cleanup are tracked in the files above. Phone controls are ENDED. The user selected cloud tests only; browser UI is DEFERRED, no repeat reopen request. Any resumed browser work uses IAB only. Root owns cloud/store/Git operations; Git author and committer must use dev@pinegrass.in.
+
+New work/artifacts belong in D:/Codex. Never recreate the retired OneDrive/Documents/ChatGPT workspace. Mobile: C:/Users/Augustus Rex/.codex/worktrees/ari-global-android/Ari. Backend: D:/Codex/Worktrees/ari-backend-p0-review. Public web: C:/Users/Augustus Rex/.codex/worktrees/ari-public-web-polish/ari-web-auth-review. Other or historical checkouts require explicit current provenance.
+
+References: [Product](10-PRODUCT.md), [Architecture](30-ARCHITECTURE.md), [Decisions](40-DECISIONS.md), [Roadmap](50-ROADMAP.md), and guides/. Ari remains free, with native EN/HI/ES/FR/PT-BR/AR and web EN/HI, Google/Apple new accounts and existing-password access. No SMTP change. Current release receipts are linked by the state/handoff, not fixed to an old artifact date.
