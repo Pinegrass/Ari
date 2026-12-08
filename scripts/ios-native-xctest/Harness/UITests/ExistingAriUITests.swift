@@ -11,16 +11,71 @@ final class ExistingAriUITests: XCTestCase {
     private var password = ""
     private var reportAnchor = ""
     private var providerAllows = 0
+    private let springboard = XCUIApplication(bundleIdentifier:"com.apple.springboard")
+    private var passwordDeclinedLogins = Set<Int>()
+    private var currentLoginGeneration = 0
+    private var unexpectedSystemInterruption = false
     private var credentialProgress: [String:Any] = ["schema":1,"phase":0,"emailExpectedLength":0,"emailActualLength":0,"emailPrefixLength":0,"passwordExpectedLength":0,"passwordActualLength":0,"passwordPrefixLength":0,"emailPrefixMatches":false,"emailExactMatches":false,"retryUsed":false,"passwordStarted":false]
 
     private enum SafeStage: String { case setup, launch, initial_login, home_capture, reports, ai_entry, cold_retained, logout, cold_signed_out, relogin, final_proof, initial_onboarding, initial_provider_screen, initial_email_fields, initial_submit, initial_home_wait, relogin_onboarding, relogin_provider_screen, relogin_email_fields, relogin_submit, relogin_home_wait, reports_weekly, reports_monthly, reports_return, ai_editor, ai_decline, ai_allow, ai_response, ai_manual_exit }
-    private enum SafeStep: String { case keyboard_not_ready, AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
+    private enum SafeStep: String { case unknown_system_prompt, password_prompt_still_present, password_decline_limit, keyboard_not_ready, AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
     private enum Failure: Error { case step(SafeStep) }
     private var reportDiagnostic: [String:Any] = [:]
     private enum CaptureGuardReason: String { case KNOWN_POSTAUTH_CONTEXT_MISSING, NOT_ATTEMPTED, INITIAL_AUTH_NOT_VERIFIED, AUTH_OR_FOREGROUND_GUARD_REJECTED, REPORT_HEADER_MISSING, OWNED_EMAIL_IN_PRIVATE_SNAPSHOT, CAPTURE_PRIVACY_BEFORE_PASSED, CAPTURE_PRIVACY_BOTH_PASSED, PNG_WRITTEN }
     private var testBodyEntered = false
     private var ownThrowRecorded = false
     private var diagnosticStage: SafeStage = .setup { didSet { writeStageProgress() } }
+
+    private func savePasswordSignature(_ root: XCUIElement) -> Bool {
+        root.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).count == 1
+            && root.buttons.matching(NSPredicate(format:"label == %@","Not Now")).count == 1
+            && root.buttons.matching(NSPredicate(format:"label == %@","Save")).count == 1
+    }
+
+    private func declineExactSavePassword(_ root: XCUIElement) throws {
+        let phase = currentLoginGeneration == 0 ? "initial" : "relogin"
+        let checks = (proof["credentialChecks"] as? [String:[String:Bool]])?[phase] ?? [:]
+        guard checks.count == 5, checks.values.allSatisfy({$0}), ari.secureTextFields.count == 0,
+              savePasswordSignature(root) else { throw Failure.step(.unknown_system_prompt) }
+        guard passwordDeclinedLogins.count < 2, !passwordDeclinedLogins.contains(currentLoginGeneration) else {
+            throw Failure.step(.password_decline_limit)
+        }
+        let decline = root.buttons.matching(NSPredicate(format:"label == %@","Not Now")).firstMatch
+        guard decline.isHittable else { throw Failure.step(.password_prompt_still_present) }
+        passwordDeclinedLogins.insert(currentLoginGeneration) // Reserve BEFORE the ambiguous native action; never retry.
+        proof["passwordSaveDeclines"] = passwordDeclinedLogins.count
+        decline.tap() // The ONLY system button action; NEVER Save, Allow or credentials.
+        let title = root.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch
+        guard title.waitForNonExistence(timeout:5) else { throw Failure.step(.password_prompt_still_present) }
+    }
+
+    private func assertNoSavePasswordPrompt() throws {
+        guard !unexpectedSystemInterruption,
+              !ari.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch.exists,
+              !springboard.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch.exists,
+              springboard.alerts.count == 0 else { throw Failure.step(.password_prompt_still_present) }
+    }
+
+    private func dismissKnownSavePasswordIfPresent() throws {
+        for root in [ari,springboard] {
+            if savePasswordSignature(root) { try declineExactSavePassword(root) }
+        }
+        try assertNoSavePasswordPrompt()
+    }
+
+    private func recordUnknownSystemInterruption() {
+        unexpectedSystemInterruption = true
+        ownThrowRecorded = true
+        writeStageProgress()
+        let directory = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
+            .appendingPathComponent("AriSafeDiagnostic",isDirectory:true)
+        do {
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+            let safe: [String:Any] = ["schema":1,"stage":diagnosticStage.rawValue,"step":"unknown_system_prompt"]
+            try JSONSerialization.data(withJSONObject:safe,options:[.sortedKeys])
+                .write(to:directory.appendingPathComponent("failure.json"),options:.atomic)
+        } catch { /* No system hierarchy or values. */ }
+    }
 
     private func writeStageProgress() {
         let directory = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
@@ -110,6 +165,7 @@ final class ExistingAriUITests: XCTestCase {
             throw Failure.step(.capture_privacy_guard)
         }
         func guardedMarkers() throws -> [String:Bool] {
+            try assertNoSavePasswordPrompt()
             guard !email.isEmpty, ari.state == .runningForeground, ari.alerts.count == 0,
                   ari.secureTextFields.count == 0, !exists("Continue with Ari"),
                   !ari.textFields.matching(NSPredicate(format:"label == %@ OR placeholderValue == %@", "Email", "you@example.com")).firstMatch.exists else {
@@ -158,6 +214,17 @@ final class ExistingAriUITests: XCTestCase {
         diagnosticStage = .setup // Persist before environment validation or any UI action.
         do {
             continueAfterFailure = false
+            addUIInterruptionMonitor(withDescription:"Decline only owned QA Save Password prompt") { [weak self] interruption in
+                guard let self = self else { return false }
+                if self.savePasswordSignature(interruption) {
+                    do { try self.declineExactSavePassword(interruption); return true }
+                    catch { self.recordUnknownSystemInterruption(); XCTFail("scoped_password_prompt_decline_failed"); return true }
+                }
+                // Fail the test with no action. Do not fall through to XCTest's implicit default-button handler.
+                self.recordUnknownSystemInterruption()
+                XCTFail("unrecognized_system_interruption_stopped")
+                return true
+            }
             let env = ProcessInfo.processInfo.environment
             guard env["ARI_CANDIDATE_READY"] == "true",
                   let email = env["ARI_QA_EMAIL"], !email.isEmpty,
@@ -176,6 +243,8 @@ final class ExistingAriUITests: XCTestCase {
             reportAnchor = anchor
             proof["reportAnchorISO"] = anchor
             proof["credentialChecks"] = [String:[String:Bool]]()
+            proof["passwordSaveDeclines"] = 0
+            proof["passwordPromptAbsentAtCaptures"] = false
             proof["providerAllowActions"] = 0
             proof["nativeAIResult"] = "NOT_EXERCISED"
             proof["passwordActualContentsVerified"] = false
@@ -247,6 +316,7 @@ final class ExistingAriUITests: XCTestCase {
     private func assertHome() throws {
         try wait("Home", seconds: 45)
         try wait("More")
+        try dismissKnownSavePasswordIfPresent()
         guard !exists("Continue with Ari"), !exists("Something went wrong"),
               ari.secureTextFields.count == 0 else { throw Failure.step(.home_not_authenticated) }
     }
@@ -270,7 +340,9 @@ final class ExistingAriUITests: XCTestCase {
     }
 
     private func capturePassedCore(_ name: String, marker: String, monthly: Bool? = nil) throws {
+        try dismissKnownSavePasswordIfPresent()
         func guardCapture() throws {
+            try assertNoSavePasswordPrompt()
             try wait(marker)
             guard ari.state == .runningForeground, ari.alerts.count == 0,
                   ari.secureTextFields.count == 0,
@@ -286,6 +358,7 @@ final class ExistingAriUITests: XCTestCase {
         try FileManager.default.createDirectory(at:output,withIntermediateDirectories:true)
         try data.write(to:output.appendingPathComponent(name),options:.atomic)
         captures.append(name)
+        proof["passwordPromptAbsentAtCaptures"] = true
         try writeProof()
     }
 
@@ -432,6 +505,7 @@ final class ExistingAriUITests: XCTestCase {
         // A fresh install first shows the ordinary local onboarding demo.
         // Wait for its real UI rather than racing asynchronous startup.
         let isRelogin = diagnosticStage == .relogin
+        currentLoginGeneration = isRelogin ? 1 : 0
         diagnosticStage = isRelogin ? .relogin_onboarding : .initial_onboarding
         let deadline = Date().addingTimeInterval(45)
         var skippedDemo = false
@@ -534,6 +608,7 @@ final class ExistingAriUITests: XCTestCase {
     private func tapAccountantReportTool() throws {
         // Source row is a role=button with this explicit accessibility label, never its Text child.
         for attempt in 0...8 {
+            try dismissKnownSavePasswordIfPresent()
             guard exists("Ari Accountant"), ari.secureTextFields.count == 0, !exists("Continue with Ari") else {
                 throw Failure.step(.expected_action_not_hittable)
             }
@@ -562,6 +637,7 @@ final class ExistingAriUITests: XCTestCase {
 
     private func inspectReports() throws {
         diagnosticStage = .reports_weekly
+        try dismissKnownSavePasswordIfPresent()
         try tap("Accountant")
         try wait("Ari Accountant")
         try tapAccountantReportTool()
@@ -600,6 +676,27 @@ final class ExistingAriUITests: XCTestCase {
         casePassed("weeklyMonthlyReadonlyScreens")
     }
 
+    private func enterFictionalDescription(_ description: XCUIElement) throws {
+        let text = "Coffee 4.25" // Fixed PUBLIC fictional input only, never account credentials.
+        let deadline = Date().addingTimeInterval(30) // Shared across all characters, no retry/reset.
+        description.tap()
+        try waitForOwnedKeyboard(until:deadline)
+        let chars = Array(text)
+        for index in chars.indices {
+            guard Date() < deadline else { throw Failure.step(.AI_description_mismatch) }
+            description.typeText(String(chars[index]))
+            var prefixMatches = false
+            for _ in 0..<3 {
+                guard Date() < deadline else { break }
+                let current = description.value as? String ?? ""
+                prefixMatches = current == String(text.prefix(index+1))
+                if prefixMatches { break }
+                Thread.sleep(forTimeInterval:0.15)
+            }
+            guard prefixMatches else { throw Failure.step(.AI_description_mismatch) }
+        }
+    }
+
     private func inspectAIEntryWithoutSaving() throws {
         diagnosticStage = .ai_editor
         try tap("Add entry")
@@ -608,8 +705,7 @@ final class ExistingAriUITests: XCTestCase {
         let description = ari.textFields.matching(NSPredicate(format: "placeholderValue == %@", "e.g. groceries, auto, electricity")).firstMatch
         guard description.waitForExistence(timeout: 15) else { throw Failure.step(.entry_editor_missing) }
         guard description.isEnabled && description.isHittable else { throw Failure.step(.entry_editor_missing) }
-        description.tap()
-        description.typeText("Coffee 4.25")
+        try enterFictionalDescription(description)
         guard (description.value as? String) == "Coffee 4.25" else { throw Failure.step(.AI_description_mismatch) }
         diagnosticStage = .ai_decline
         try tap("Suggest with AI", swipes: 3)

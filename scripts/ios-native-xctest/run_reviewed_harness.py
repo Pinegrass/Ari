@@ -50,7 +50,7 @@ METADATA_PHASES = frozenset({
 })
 XCODE_PHASES = frozenset({'harness_build', 'harness_test'})
 SAFE_SWIFT_STAGES = frozenset(['setup', 'launch', 'initial_login', 'home_capture', 'reports', 'ai_entry', 'cold_retained', 'logout', 'cold_signed_out', 'relogin', 'final_proof', 'initial_onboarding', 'initial_provider_screen', 'initial_email_fields', 'initial_submit', 'initial_home_wait', 'relogin_onboarding', 'relogin_provider_screen', 'relogin_email_fields', 'relogin_submit', 'relogin_home_wait', 'reports_weekly', 'reports_monthly', 'reports_return', 'ai_editor', 'ai_decline', 'ai_allow', 'ai_response', 'ai_manual_exit'])
-SAFE_SWIFT_STEPS = frozenset(['keyboard_not_ready','AI_action_did_not_become_usable', 'AI_entry_did_not_return_control', 'capture_privacy_guard', 'credential_fields_missing', 'entry_editor_missing', 'expected_action_not_hittable', 'expected_screen_missing', 'fictional_fixture_namespace_mismatch', 'home_not_authenticated', 'low_confidence_edit_exit_failed', 'manual_draft_amount_not_preserved', 'permission_did_not_close', 'runner_configuration_missing', 'unexpected_native_AI_alert', 'unexpected_preexisting_session', 'credential_field_not_hittable', 'credential_fields_not_empty', 'email_value_mismatch', 'password_mask_mismatch', 'login_scroll_container_missing', 'report_anchor_changed', 'report_period_not_settled', 'logout_confirmation_missing', 'AI_description_mismatch', 'AI_category_type_missing', 'non_step_error'])
+SAFE_SWIFT_STEPS = frozenset(['unknown_system_prompt','password_prompt_still_present','password_decline_limit','keyboard_not_ready','AI_action_did_not_become_usable', 'AI_entry_did_not_return_control', 'capture_privacy_guard', 'credential_fields_missing', 'entry_editor_missing', 'expected_action_not_hittable', 'expected_screen_missing', 'fictional_fixture_namespace_mismatch', 'home_not_authenticated', 'low_confidence_edit_exit_failed', 'manual_draft_amount_not_preserved', 'permission_did_not_close', 'runner_configuration_missing', 'unexpected_native_AI_alert', 'unexpected_preexisting_session', 'credential_field_not_hittable', 'credential_fields_not_empty', 'email_value_mismatch', 'password_mask_mismatch', 'login_scroll_container_missing', 'report_anchor_changed', 'report_period_not_settled', 'logout_confirmation_missing', 'AI_description_mismatch', 'AI_category_type_missing', 'non_step_error'])
 OWNED_RUNNER_BUNDLE = 'com.pinegrass.ari.qa.uitests.xctrunner'
 
 
@@ -388,7 +388,7 @@ def main():
         private_xcode(['xcodebuild', '-quiet', 'test-without-building', '-xctestrun', str(plans[0]),
                        '-destination', destination, '-parallel-testing-enabled', 'NO',
                        '-resultBundlePath', str(private/'Private.xcresult')],
-                      private/'harness-test.log', test_env, 600, phase='harness_test')
+                      private/'harness-test.log', test_env, 1200, phase='harness_test')
     except HarnessCommandFailure as error:
         publish_failure_diagnostic(error, temp_root, args.owned_simulator_udid, runner_bundle, owned_state, spec, private/'harness-test.log')
         raise
@@ -418,6 +418,7 @@ def main():
                   'rawXcresultAndLogsUploaded': False, 'harnessBuildDoesNotRebuildAri': True}
     (export_staging/'provenance.json').write_text(json.dumps(provenance, indent=2)+'\n')
     os.replace(export_staging,public) # Atomic publish only after ALL three native PNG validations.
+    require(proof.get('aiSuggestionPassed') is True, 'positive_AI_required_for_full_acceptance')
     print(json.dumps({'status': 'PASS_BOUNDED_NATIVE_XCTEST', 'publicOutput': str(public),
                       'sourceCommit': spec['sourceCommit'], 'captureCount': len(exported),
                       'lowConfidence': proof.get('nativeLowConfidence')}))

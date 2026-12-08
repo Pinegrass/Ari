@@ -1,0 +1,59 @@
+name: Ari free public native full native acceptance v11 from existing artifact
+on:
+  push:
+    branches: [codex/ari-ios-free-native-full-v11]
+permissions:
+  contents: read
+concurrency:
+  group: ari-ios-free-native-full-v11
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: github.repository == 'Pinegrass/Ari' && github.ref == 'refs/heads/codex/ari-ios-free-native-full-v11' && github.event.repository.private == false && github.actor == 'dev-pinegrass'
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - name: Read reviewed isolated branch without retained Git credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify exact public standard free context and reviewed helper hashes
+        run: python3 scripts/ios-native-xctest/verify_free_context.py
+      - name: Verify install existing app only on fresh exact-catalog owned simulator
+        timeout-minutes: 10
+        run: python3 scripts/ios-native-xctest/prepare_native.py prepare
+      - name: Normal native fixture login reports one AI action logout and relogin
+        timeout-minutes: 30
+        env:
+          ARI_QA_EMAIL: ${{ secrets.ARI_IOS_DIAGNOSTIC_EMAIL }}
+          ARI_QA_PASSWORD: ${{ secrets.ARI_IOS_DIAGNOSTIC_PASSWORD }}
+        run: |
+          set +x
+          python3 scripts/ios-native-xctest/run_reviewed_harness.py \
+            --spec scripts/ios-native-xctest/candidate-spec.json \
+            --archive "$ARI_REVIEWED_SIM_ARCHIVE" \
+            --owned-simulator-udid "$ARI_OWNED_SIMULATOR_UDID"
+      - name: Delete only this job owned simulator even on failure
+        if: always()
+        timeout-minutes: 3
+        run: python3 scripts/ios-native-xctest/prepare_native.py cleanup
+      - name: Upload ONLY final validated native captures and safe projected proof
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ari-ios-free-native-passed-core-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ari-native-xctest-public/01-home.png
+            ${{ runner.temp }}/ari-native-xctest-public/02-weekly.png
+            ${{ runner.temp }}/ari-native-xctest-public/03-monthly.png
+            ${{ runner.temp }}/ari-native-xctest-public/proof.json
+            ${{ runner.temp }}/ari-native-xctest-public/provenance.json
+            ${{ runner.temp }}/ari-native-xctest-diagnostics/diagnostic.json
+            ${{ runner.temp }}/ari-native-xctest-partial/01-home.png
+            ${{ runner.temp }}/ari-native-xctest-partial/failure.png
+            ${{ runner.temp }}/ari-native-xctest-partial/partial-proof.json
+          if-no-files-found: ignore
+          include-hidden-files: false
+          retention-days: 1
