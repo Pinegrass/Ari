@@ -7,8 +7,8 @@
   "scripts/ios-native-xctest/prepare_native.py": "55dd3ca9caa490f7fcc502666ef6542d4b3b7bac6d56a7371e59a8f9c610f69b",
   "scripts/ios-native-xctest/run_reviewed_harness.py": "0fddf99a18811517655ed8ff2cec5f643297b0971946c5989b4346fd5040ecfe",
   "scripts/ios-native-xctest/safe_export.py": "b597dcf8d340b9e545cee66902d851279b9fab040be3440886273f0ca8a5e917",
-  "scripts/ios-native-xctest/verify_free_context.py": "7fd94ece842f9ce8414abd85cb6ddf723d9c654e726aa92198142b2dd7362717",
+  "scripts/ios-native-xctest/verify_free_context.py": "7af3bfe2f2f61d55536bd42f023ebaea1cfb59613d129df0fc33c886f6c0d980",
   "scripts/ios-native-xctest/installed_macho.py": "c45dd6d14bebaa8df049f3fc440c9985383b6d5ec73c2318915113612eea3528",
-  ".github/workflows/ios-free-gha-arm-medium-final.yml": "293375319f30be9fcc3ec0706ee2559e02b53f00c43eb6a7dc2aa7887b48706b",
-  "scripts/ios-native-xctest/partial_failure_export.py": "99b0015e81a9aed0e2fc8fd6030cd6f7b0d08ef6722139b0d753e4fdb387b5bf"
+  "scripts/ios-native-xctest/partial_failure_export.py": "99b0015e81a9aed0e2fc8fd6030cd6f7b0d08ef6722139b0d753e4fdb387b5bf",
+  ".github/workflows/ios-free-diagnostic-v5.yml": "589d2cd73ed77445f191e3069733272e5b05989070c588c3f0ca2cc20017fed9"
 }
