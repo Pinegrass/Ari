@@ -1,7 +1,7 @@
 {
   "project": "Ari",
   "updated_at": "2026-12-08",
-  "checkpoint_scope": "CURRENT_V8_PROVIDER_OFF_ACTIVE_V7_KNOWN_PREPASSWORD_FAIL_V6_UNKNOWN_PROGRESS",
+  "checkpoint_scope": "CURRENT_V9_ACTIVE_V8_NORMAL_LOGIN_HOME_PARTIAL_REPORT_HEADER_PROVEN",
   "release_status": "ANDROID_PUBLIC_IOS_DRAFT_UNSUBMITTED",
   "pricing": "free",
   "github_actor": "dev-pinegrass",
@@ -151,7 +151,10 @@
     "retained_pending_diagnostic_and_after_ui_verification": true,
     "retained_for_current_v7_diagnostic": false,
     "retained_during_v7_diagnostic": true,
-    "retained_for_current_v8_diagnostic": true
+    "retained_for_current_v8_diagnostic": false,
+    "retained_during_v8_diagnostic": true,
+    "retained_pending_final_preservation_and_next_diagnostic": true,
+    "retained_for_current_v9_diagnostic": true
   },
   "prior_medium_run": {
     "source": "7370fe887b5cd69f937d16b3d7f6c790fcf3dc46",
@@ -235,18 +238,19 @@
     }
   },
   "root_finalization_pending": {
-    "current_v8_terminal_and_safe_progress": null,
-    "native_complete_reports_and_auth_retention": null,
+    "accepted_weekly_and_monthly_native_reports": null,
+    "complete_auth_retention_and_native_acceptance": null,
     "positive_native_ai": null,
-    "required_core_png_review_and_provenance": null,
+    "new_core_images_review_and_store_use": null,
     "retained_fixture_after_ui_full_record_preservation": null,
     "retained_fixture_cleanup": null,
     "diagnostic_ci_secret_removal": null,
+    "deferred_browser_ui_resume_and_asc_reverification": null,
     "apple_review_or_submission": null,
-    "deferred_browser_ui_resume_and_asc_reverification": null
+    "current_v9_terminal_and_safe_diagnostics": null
   },
   "evidence_authority": "Local safe receipts hashed in evidence-index.json; current job/zero-job manual observation and store checkpoints supplied by root; no cloud reads or credentials read by this continuity task",
-  "latest_result_authority": "V7terminal safe outcome and both-backend read-only date-only health verified locally. Current V8 source/run50guards/providerOFFbudgets and IAB04:25 empty inventory supplied by root. No agent cloud/browser/credential query. Latest user steering defers browser UI/no repeat reopen request; V8preparePASS/native harness step running04:31:38UTC supplied by root.",
+  "latest_result_authority": "V8 safe terminal outcome verified locally; root supplied Home233012B/full1206x2622/SHA+CRC+decode+visual review and no activejob, V9 offlineplan. CommittedV10 doc947 source root supplied, current file hashes independently match. No agent Git/cloud/browser/credential query. Latest V9publication/source/run53guards/providerOFF from root; local Home asset hash and IHDR bytes independently match, not Apple upload.",
   "prior_v5_terminal_run": {
     "source": "907d847c553c2ba6ea946d39906eb7930518b264",
     "base_tooling_source": "b0725fda679956fbbd3777be4b62d8a3fee7880e",
@@ -383,7 +387,9 @@
     "baseDocCommit_role": "HISTORICAL_DOCUMENT_CHECKPOINT_ONLY_NOT_CURRENT_REPOSITORY_HEAD",
     "applied_v8_receipt": "D:/Codex/Artifacts/Ari/2026-12-08/applied-continuity-v8/applied-checkpoint.json",
     "v9_source_snapshot": "CURRENT_DIRTY_APPLIED_V8_UNCOMMITTED_AT_V9_CREATION",
-    "original18bea_file_hashes_obsolete_at_v9": true
+    "original18bea_file_hashes_obsolete_at_v9": true,
+    "committed_v10_checkpoint_root_supplied": "9472153e5217a9a03bd059f6c76f636c19af8672",
+    "committed_v10_checkpoint_role": "HISTORICAL_DOCUMENT_SOURCE_FOR_THIS_SNAPSHOT_NOT_FUTURE_CURRENT_HEAD_ASSERTION"
   },
   "prior_v7_terminal_run": {
     "source": "4fb08db181afac5bddd3508244a627cfcf1ac94c",
@@ -453,12 +459,12 @@
     "safe_outcome_path": "D:/Codex/Artifacts/Ari/2026-12-08/ios-free-gha-diagnostic-v7/free-run-47984804410-outcome.json",
     "safe_outcome_sha256": "5468741267007e27576a50fad7c38f8f6d4923c5ee02dd32cebcdfbaf358c3d8"
   },
-  "current_v8_run": {
+  "prior_v8_terminal_run": {
     "source": "ea449bf983194777bcb074db3964a0de09bfb785",
     "branch": "codex/ari-ios-free-diagnostic-v8",
     "trigger": "PUSH_ONLY",
     "run_id": 47986494274,
-    "status": "IN_PROGRESS_ROOT_CHECKPOINT",
+    "status": "TERMINAL_FAIL",
     "publication": "PUBLISHED_VERIFIED_ROOT",
     "author_and_committer": "dev@pinegrass.in",
     "offline_guards_passed": 50,
@@ -471,16 +477,156 @@
     "overall_budget_changed": false,
     "provider_mode": "OFF",
     "maximum_allow_budget": 0,
-    "actual_phase": "NATIVE_HARNESS_STEP_RUNNING_ROOT_OBSERVED",
-    "terminal_result": null,
-    "actual_native_progress": null,
-    "actual_provider_allow_count": null,
-    "public_pngs": null,
+    "actual_phase": "HARNESS_TEST_TERMINAL",
+    "terminal_result": "FAIL",
+    "actual_native_progress": "NORMAL_LOGIN_AND_HOME_AND_MONEY_REPORTS_HEADER_PROVEN_REPORT_PERIOD_NOT_SETTLED",
+    "actual_provider_allow_count": 0,
+    "public_pngs": 1,
     "app_code_changed": false,
     "native_rebuild": false,
     "native_full_acceptance": false,
     "positive_ai_proof": false,
     "prepare": "PASS",
-    "phase_observed_utc": "2026-12-08T04:31:38Z"
+    "prior_running_checkpoint": {
+      "status": "IN_PROGRESS_ROOT_CHECKPOINT",
+      "actual_phase": "NATIVE_HARNESS_STEP_RUNNING_ROOT_OBSERVED",
+      "phase_observed_utc": "2026-12-08T04:31:38Z",
+      "prepare": "PASS"
+    },
+    "run_attempt": 1,
+    "partial_pngs": 1,
+    "full_core_pngs": 0,
+    "prepare_installed_parser": "PASS",
+    "harness_build_seconds": 75.98,
+    "harness_test_seconds": 594.187,
+    "harness_test_exit": 65,
+    "safe_diagnostic": {
+      "schema": 1,
+      "phase": "harness_test",
+      "outcome": "failed",
+      "nativeDiagnosticState": "VALID",
+      "uiStage": "reports_weekly",
+      "uiStep": "report_period_not_settled",
+      "credentialProgress": {
+        "emailActualLength": 56,
+        "emailExactMatches": true,
+        "emailExpectedLength": 56,
+        "emailPrefixLength": 56,
+        "emailPrefixMatches": true,
+        "passwordActualLength": 38,
+        "passwordExpectedLength": 38,
+        "passwordPrefixLength": 38,
+        "passwordStarted": true,
+        "phase": 8,
+        "retryUsed": false,
+        "schema": 1
+      },
+      "privateTestSession": {
+        "classification": "NO_MATCHED_SESSION_EVIDENCE",
+        "ownedMethodStarted": false,
+        "ownedMethodFailed": false,
+        "ownedMethodPassed": false,
+        "runnerLaunchFailureText": false,
+        "testProcessCrashText": false,
+        "testingCancelledText": false,
+        "testSummaryFailedText": true
+      },
+      "stageProgress": {
+        "ownThrowRecorded": true,
+        "schema": 1,
+        "stage": "reports_weekly",
+        "testBodyEntered": true
+      }
+    },
+    "normal_ui_login": "PASS_ALL5_CREDENTIAL_CHECKS",
+    "money_reports_header": "REACHED_BEFORE_REPORT_SETTLE_FAILURE",
+    "weekly_report_acceptance": "NOT_PROVEN",
+    "monthly_report_acceptance": "NOT_PROVEN",
+    "failure_screen_png": "NOT_EXPORTED_REASON_UNKNOWN",
+    "owned_simulator_cleanup": "PASS_ONLY_THIS_JOB_DEVICE_DELETED",
+    "partial_proof": {
+      "schema": 1,
+      "status": "PARTIAL_NOT_RELEASE_ACCEPTED",
+      "sourceCommit": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac",
+      "initialCredentialChecksPassed": true,
+      "normalFixtureEmailLogin": "PASS",
+      "releaseAccepted": false,
+      "captures": [
+        {
+          "file": "01-home.png",
+          "sha256": "15ede07037142bd31619638bdd5b7ae8049ad6c512a30414402771025de025f0"
+        }
+      ]
+    },
+    "safe_outcome_path": "D:/Codex/Artifacts/Ari/2026-12-08/ios-free-gha-diagnostic-v8/free-run-47986494274-outcome.json",
+    "safe_outcome_sha256": "857e1153356a8edf03dfd4a153b183df0f3b7f2f46e2fd793993306937081697"
+  },
+  "native_partial_home_proof": {
+    "status": "PARTIAL_NOT_RELEASE_ACCEPTED",
+    "source_native_app": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac",
+    "run_id": 47986494274,
+    "file": "01-home.png",
+    "sha256": "15ede07037142bd31619638bdd5b7ae8049ad6c512a30414402771025de025f0",
+    "bytes": 233012,
+    "pixels": [
+      1206,
+      2622
+    ],
+    "root_viewed": true,
+    "root_sha_crc_full_decode": "PASS",
+    "root_visual_validation_authority": "ROOT_CHECKPOINT_NOT_REPEATED_BY_THIS_AGENT",
+    "complete_release_accepted": false,
+    "store_upload_accepted": false,
+    "local_store_asset": {
+      "path": "D:/Codex/Artifacts/Ari/2026-12-08/ios-store-assets/02-ari-home-iphone-1206x2622.png",
+      "sha256": "15ede07037142bd31619638bdd5b7ae8049ad6c512a30414402771025de025f0",
+      "bytes": 233012,
+      "pixels": [
+        1206,
+        2622
+      ],
+      "hash_identity_verified_by_this_agent": true,
+      "provenance": "LOCAL_ONLY_ROOT_PREPARED",
+      "apple_upload": "NOT_UPLOADED",
+      "store_acceptance": false
+    }
+  },
+  "v9_prepublication_plan": {
+    "version": "V9",
+    "status": "OFFLINE_PREPARATION_NOT_PUBLISHED_NOT_RUN",
+    "plan": "FIXED_PREDICATES_SINGLE_PRIVATE_DEBUGDESCRIPTION_MEMORY_ONLY_OWNED_EMAIL_CASE_INSENSITIVE",
+    "failure_ax_scan_replacement": "ONE_PRIVATE_MEMORY_ONLY_READ_INSTEAD_OF_O_N_SCAN",
+    "raw_debug_description_persisted_or_exported": false,
+    "privacy_header_native_png_guards": "SAME_OR_STRICTER",
+    "app_route_or_date_fix": false,
+    "app_code_changed": false,
+    "native_rebuild": false,
+    "source": null,
+    "branch": null,
+    "run_id": null
+  },
+  "current_v9_run": {
+    "source": "9e95ce634afb88534e562f76da79266d883c2fa4",
+    "branch": "codex/ari-ios-free-diagnostic-v9",
+    "run_id": 47989402314,
+    "status": "IN_PROGRESS_ROOT_CHECKPOINT",
+    "publication": "PUBLISHED_VERIFIED_ROOT",
+    "author_and_committer": "dev@pinegrass.in",
+    "offline_guards_passed": 53,
+    "provider_mode": "OFF",
+    "maximum_allow_budget": 0,
+    "private_ax_snapshot": "MEMORY_ONLY_NO_RAW_EXPORT",
+    "fixed_report_diagnostic_boolean_count": 15,
+    "capture_guard_reasons": "FIXED_ENUM_ONLY",
+    "privacy_guards": "SAME_OR_STRICTER",
+    "app_typing_settle_date_and_overall600_unchanged": true,
+    "app_code_changed": false,
+    "actual_phase": null,
+    "terminal_result": null,
+    "actual_native_progress": null,
+    "actual_provider_allow_count": null,
+    "public_pngs": null,
+    "native_full_acceptance": false,
+    "positive_ai_proof": false
   }
 }
