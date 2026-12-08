@@ -17,7 +17,7 @@ final class ExistingAriUITests: XCTestCase {
     private enum SafeStep: String { case keyboard_not_ready, AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
     private enum Failure: Error { case step(SafeStep) }
     private var reportDiagnostic: [String:Any] = [:]
-    private enum CaptureGuardReason: String { case NOT_ATTEMPTED, INITIAL_AUTH_NOT_VERIFIED, AUTH_OR_FOREGROUND_GUARD_REJECTED, REPORT_HEADER_MISSING, OWNED_EMAIL_IN_PRIVATE_SNAPSHOT, CAPTURE_PRIVACY_BEFORE_PASSED, CAPTURE_PRIVACY_BOTH_PASSED, PNG_WRITTEN }
+    private enum CaptureGuardReason: String { case KNOWN_POSTAUTH_CONTEXT_MISSING, NOT_ATTEMPTED, INITIAL_AUTH_NOT_VERIFIED, AUTH_OR_FOREGROUND_GUARD_REJECTED, REPORT_HEADER_MISSING, OWNED_EMAIL_IN_PRIVATE_SNAPSHOT, CAPTURE_PRIVACY_BEFORE_PASSED, CAPTURE_PRIVACY_BOTH_PASSED, PNG_WRITTEN }
     private var testBodyEntered = false
     private var ownThrowRecorded = false
     private var diagnosticStage: SafeStage = .setup { didSet { writeStageProgress() } }
@@ -85,13 +85,17 @@ final class ExistingAriUITests: XCTestCase {
         let range = ari.staticTexts.matching(NSPredicate(format:"label ==[c] %@",expected?.2 ?? "__NO_EXPECTED_RANGE__")).firstMatch
         let weeklyExists = weekly.exists, monthlyExists = monthly.exists, rangeExists = range.exists
         let activityPresent = ari.activityIndicators.count > 0
+        let dailyTool = ari.buttons.matching(NSPredicate(format:"label == %@","Daily to yearly reviews")).firstMatch
+        let dailyToolExists = dailyTool.exists
         let flags: [String:Bool] = ["weeklyExists":weeklyExists,"weeklySelected":weeklyExists && weekly.isSelected,
             "monthlyExists":monthlyExists,"monthlySelected":monthlyExists && monthly.isSelected,"expectedRangeKnown":expected != nil,
             "expectedRangeExists":rangeExists,"expectedRangeHittable":rangeExists && range.isHittable,
             "netExists":exists("Recorded net cash flow"),"buildingExists":exists("Building your report…"),
             "unavailableExists":exists("Report unavailable"),"activityPresent":activityPresent,
             "moneyReportsExists":exists("Money reports"),"somethingWentWrongExists":exists("Something went wrong"),
-            "tryAgainExists":exists("Try again") || exists("Try Again"),"uiLoading":activityPresent]
+            "tryAgainExists":exists("Try again") || exists("Try Again"),"uiLoading":activityPresent,
+            "accountantHeaderExists":exists("Ari Accountant"),"homeContextExists":exists("Home") && exists("More"),
+            "dailyToolExists":dailyToolExists,"dailyToolHittable":dailyToolExists && dailyTool.isHittable]
         reportDiagnostic = ["schema":1,"sourceCommit":"e48d5d8c8c65a1d7fed1f3719b01f949753f62ac","reportPredicates":flags]
         try persistReportDiagnostic(directory,reason:.NOT_ATTEMPTED)
     }
@@ -112,8 +116,11 @@ final class ExistingAriUITests: XCTestCase {
                 try persistReportDiagnostic(directory,reason:.AUTH_OR_FOREGROUND_GUARD_REJECTED)
                 throw Failure.step(.capture_privacy_guard)
             }
-            guard exists("Money reports") else {
-                try persistReportDiagnostic(directory,reason:.REPORT_HEADER_MISSING)
+            let accountantHeader = exists("Ari Accountant")
+            let moneyReportsHeader = exists("Money reports")
+            let homeContext = exists("Home") && exists("More")
+            guard accountantHeader || moneyReportsHeader || homeContext else {
+                try persistReportDiagnostic(directory,reason:.KNOWN_POSTAUTH_CONTEXT_MISSING)
                 throw Failure.step(.capture_privacy_guard)
             }
             // ONE private AX tree snapshot replaces O(n) remote label/value calls.
@@ -127,7 +134,8 @@ final class ExistingAriUITests: XCTestCase {
             return ["home":present("Home"), "accountant":present("Ari Accountant") || present("Accountant"),
                     "dailyTool":present("Daily to yearly reviews"), "moneyReports":present("Money reports"),
                     "somethingWentWrong":present("Something went wrong"), "tryAgain":present("Try again") || present("Try Again"),
-                    "unavailable":present("Report unavailable"), "continueAri":present("Continue with Ari")]
+                    "unavailable":present("Report unavailable"), "continueAri":present("Continue with Ari"),
+                    "accountantHeader":accountantHeader,"homeContext":homeContext]
 
         }
         let before = try guardedMarkers()
@@ -523,10 +531,40 @@ final class ExistingAriUITests: XCTestCase {
         throw Failure.step(.report_period_not_settled)
     }
 
+    private func tapAccountantReportTool() throws {
+        // Source row is a role=button with this explicit accessibility label, never its Text child.
+        for attempt in 0...8 {
+            guard exists("Ari Accountant"), ari.secureTextFields.count == 0, !exists("Continue with Ari") else {
+                throw Failure.step(.expected_action_not_hittable)
+            }
+            let scrolls = ari.scrollViews.allElementsBoundByIndex.filter {
+                $0.exists && $0.isHittable && $0.frame.height > $0.frame.width
+            }
+            guard scrolls.count == 1 else { throw Failure.step(.expected_action_not_hittable) }
+            let scroll = scrolls[0]
+            let viewport = scroll.frame.intersection(ari.frame)
+            guard !viewport.isEmpty && !viewport.isNull else { throw Failure.step(.expected_action_not_hittable) }
+            let buttons = ari.buttons.matching(NSPredicate(format:"label == %@","Daily to yearly reviews"))
+            guard buttons.count <= 1 else { throw Failure.step(.expected_action_not_hittable) }
+            if buttons.count == 1 {
+                let button = buttons.firstMatch
+                let frame = button.frame
+                if button.exists && button.isHittable && frame.width > 0 && frame.height > 0 && viewport.contains(frame) {
+                    button.tap()
+                    return
+                }
+            }
+            guard attempt < 8 else { break }
+            scroll.swipeUp()
+        }
+        throw Failure.step(.expected_action_not_hittable)
+    }
+
     private func inspectReports() throws {
         diagnosticStage = .reports_weekly
         try tap("Accountant")
-        try tap("Daily to yearly reviews",swipes:8,knownVerticalScreen:.accountant)
+        try wait("Ari Accountant")
+        try tapAccountantReportTool()
         try wait("Money reports")
         let weekly = try waitSettledReport(monthly:false)
         try capturePassedCore("02-weekly.png",marker:"Recorded net cash flow",monthly:false)

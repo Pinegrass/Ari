@@ -3,8 +3,8 @@ import hashlib,json,os,shutil,tempfile
 from pathlib import Path
 from safe_export import CHECKS,ALLOWED_KEYS,CAPTURES,ExportError,ensure,validate_native_png
 SOURCE='e48d5d8c8c65a1d7fed1f3719b01f949753f62ac'
-REPORT_PREDICATES={'weeklyExists','weeklySelected','monthlyExists','monthlySelected','expectedRangeKnown','expectedRangeExists','expectedRangeHittable','netExists','buildingExists','unavailableExists','activityPresent','moneyReportsExists','somethingWentWrongExists','tryAgainExists','uiLoading'}
-MARKERS={'home','accountant','dailyTool','moneyReports','somethingWentWrong','tryAgain','unavailable','continueAri'}
+REPORT_PREDICATES={'weeklyExists','weeklySelected','monthlyExists','monthlySelected','expectedRangeKnown','expectedRangeExists','expectedRangeHittable','netExists','buildingExists','unavailableExists','activityPresent','moneyReportsExists','somethingWentWrongExists','tryAgainExists','uiLoading','accountantHeaderExists','homeContextExists','dailyToolExists','dailyToolHittable'}
+MARKERS={'home','accountant','dailyTool','moneyReports','somethingWentWrong','tryAgain','unavailable','continueAri','accountantHeader','homeContext'}
 
 def initial_auth(proof,source):
  ensure(source==SOURCE and type(proof)is dict and set(proof)<=ALLOWED_KEYS,'partial_proof_keys_or_source')
@@ -27,10 +27,10 @@ def capture_evidence(value):
   markers=value[key]
   ensure(type(markers)is dict and set(markers)==MARKERS and all(type(v)is bool for v in markers.values()) and markers['continueAri']is False,'partial_marker_projection')
  ensure(type(value['reportPredicates'])is dict and set(value['reportPredicates'])==REPORT_PREDICATES and all(type(v)is bool for v in value['reportPredicates'].values()),'partial_report_predicate_projection')
- ensure(value['markersBefore']['moneyReports']is True and value['markersAfter']['moneyReports']is True,'partial_report_header_required')
+ ensure(all(any(value[k][name]is True for name in ('moneyReports','accountantHeader','homeContext'))for k in ('markersBefore','markersAfter')),'partial_known_postauth_context_required')
  return {k:value[k]for k in keys}
 
-CAPTURE_GUARD_REASONS={'NOT_ATTEMPTED','INITIAL_AUTH_NOT_VERIFIED','AUTH_OR_FOREGROUND_GUARD_REJECTED','REPORT_HEADER_MISSING','OWNED_EMAIL_IN_PRIVATE_SNAPSHOT','CAPTURE_PRIVACY_BEFORE_PASSED','CAPTURE_PRIVACY_BOTH_PASSED','PNG_WRITTEN'}
+CAPTURE_GUARD_REASONS={'KNOWN_POSTAUTH_CONTEXT_MISSING','NOT_ATTEMPTED','INITIAL_AUTH_NOT_VERIFIED','AUTH_OR_FOREGROUND_GUARD_REJECTED','REPORT_HEADER_MISSING','OWNED_EMAIL_IN_PRIVATE_SNAPSHOT','CAPTURE_PRIVACY_BEFORE_PASSED','CAPTURE_PRIVACY_BOTH_PASSED','PNG_WRITTEN'}
 def validate_report_diagnostic(value):
  ensure(type(value)is dict and set(value)=={'schema','sourceCommit','reportPredicates','captureGuardFailureReason'},'report_diagnostic_keys')
  ensure(type(value['schema'])is int and value['schema']==1 and value['sourceCommit']==SOURCE,'report_diagnostic_source')

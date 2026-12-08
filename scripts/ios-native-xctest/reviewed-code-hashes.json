@@ -3,12 +3,12 @@
   "scripts/ios-native-xctest/Harness/AriNativeHarness.xcodeproj/project.pbxproj": "1f0fc1dfe804275d85fee97943b9f36cbf3e5c72501d23a694956701de38fc18",
   "scripts/ios-native-xctest/Harness/AriNativeHarness.xcodeproj/xcshareddata/xcschemes/AriNativeHarness.xcscheme": "3fd58aa153dbb17ce16bbcf5ac10594edeaaa1ec99af36dd5c45d3001867130c",
   "scripts/ios-native-xctest/Harness/Host/AppDelegate.swift": "29b1ab177dc18953c006b600a399f14bcbc342475e6d45daca579c4d54d8a7c6",
-  "scripts/ios-native-xctest/Harness/UITests/ExistingAriUITests.swift": "5a1259c0a18f06141d775b3fc7f6027604ba6fa6c56b4cb406e9bca81db94f3e",
+  "scripts/ios-native-xctest/Harness/UITests/ExistingAriUITests.swift": "857ebbfee00165aed2344c11579e2cc965570f1c827c42168b8dd7c49f920ec1",
   "scripts/ios-native-xctest/prepare_native.py": "55dd3ca9caa490f7fcc502666ef6542d4b3b7bac6d56a7371e59a8f9c610f69b",
   "scripts/ios-native-xctest/run_reviewed_harness.py": "1312474c41380111b24f817c47f0c2ec4fa7e68b9373075774492a0aeb60c045",
   "scripts/ios-native-xctest/safe_export.py": "b597dcf8d340b9e545cee66902d851279b9fab040be3440886273f0ca8a5e917",
-  "scripts/ios-native-xctest/verify_free_context.py": "27cd76169583e5360d9f15d7b5bee9ad77fbd9893e6b598251e3be690b7c041c",
+  "scripts/ios-native-xctest/verify_free_context.py": "8b0af49b82110da00f9a9ee12179ab6e4958f09725229955c4ed2e33590d8bce",
   "scripts/ios-native-xctest/installed_macho.py": "c45dd6d14bebaa8df049f3fc440c9985383b6d5ec73c2318915113612eea3528",
-  "scripts/ios-native-xctest/partial_failure_export.py": "1085ee47677bf929d1a9c9d44fcb33bddae3a1c332b848e5fe4502c9920b6466",
-  ".github/workflows/ios-free-diagnostic-v9.yml": "c87b0efafb40345a032785b2e7888023a86fbd28f19c78f9c2311b8522d31b46"
+  "scripts/ios-native-xctest/partial_failure_export.py": "be431981c9d107ffc4b67a07fa21a4fa041f6e0651c18ccdb3ae8c6e1fe29927",
+  ".github/workflows/ios-free-diagnostic-v10.yml": "cd0611532ce8d5c8f8de27b71121a7cef333852b9ebf144f52cb75f9dd6cc786"
 }
