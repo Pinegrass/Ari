@@ -22,7 +22,7 @@ import time
 HERE = Path(__file__).resolve().parent
 from safe_export import ExportError, clean_native_environment, sanitize_proof, validate_native_png
 from installed_macho import InstalledMachOError, inspect_installed_macho
-from partial_failure_export import export_partial
+from partial_failure_export import export_partial, fixed_read
 ALLOWED_CAPTURES = {'01-home.png', '02-weekly.png', '03-monthly.png'}
 
 
@@ -188,6 +188,17 @@ def read_owned_runner_diagnostic(udid, runner_bundle, expected_state):
     return validate_swift_diagnostic(json.loads(raw))
 
 
+CREDENTIAL_INTS = {'phase','emailExpectedLength','emailActualLength','emailPrefixLength','passwordExpectedLength','passwordActualLength','passwordPrefixLength'}
+CREDENTIAL_BOOLS = {'emailPrefixMatches','emailExactMatches','retryUsed','passwordStarted'}
+
+def validate_credential_progress(value):
+    require(type(value)is dict and set(value)=={'schema'}|CREDENTIAL_INTS|CREDENTIAL_BOOLS,'credential_diagnostic_keys')
+    require(type(value['schema'])is int and value['schema']==1,'credential_diagnostic_schema')
+    require(all(type(value[k])is int and 0<=value[k]<=256 for k in CREDENTIAL_INTS) and value['phase']<=8,'credential_diagnostic_bounds')
+    require(all(type(value[k])is bool for k in CREDENTIAL_BOOLS),'credential_diagnostic_booleans')
+    return {k:value[k]for k in sorted(value)}
+
+
 def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned_state=None, spec=None):
     # Failure diagnostics never create or populate the passed-PNG directory.
     require(type(error) is HarnessCommandFailure and error.phase in XCODE_PHASES,
@@ -209,6 +220,12 @@ def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned
             export_partial(root,temp_root/'ari-native-xctest-partial',spec)
         except (Stop, ExportError, OSError, ValueError, TypeError, KeyError):
             pass # No raw data or failed privacy artifact is published.
+    if error.phase == 'harness_test':
+        try:
+            root = owned_runner_root(udid, runner_bundle, owned_state)
+            payload['credentialProgress'] = validate_credential_progress(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/credential-progress.json',2048)))
+        except (Stop, OSError, ValueError, TypeError, KeyError):
+            pass
     destination = temp_root/'ari-native-xctest-diagnostics'
     try:
         require(not destination.exists(), 'safe_diagnostic_output_must_be_fresh')

@@ -11,6 +11,7 @@ final class ExistingAriUITests: XCTestCase {
     private var password = ""
     private var reportAnchor = ""
     private var providerAllows = 0
+    private var credentialProgress: [String:Any] = ["schema":1,"phase":0,"emailExpectedLength":0,"emailActualLength":0,"emailPrefixLength":0,"passwordExpectedLength":0,"passwordActualLength":0,"passwordPrefixLength":0,"emailPrefixMatches":false,"emailExactMatches":false,"retryUsed":false,"passwordStarted":false]
 
     private enum SafeStage: String { case setup, launch, initial_login, home_capture, reports, ai_entry, cold_retained, logout, cold_signed_out, relogin, final_proof, initial_onboarding, initial_provider_screen, initial_email_fields, initial_submit, initial_home_wait, relogin_onboarding, relogin_provider_screen, relogin_email_fields, relogin_submit, relogin_home_wait, reports_weekly, reports_monthly, reports_return, ai_editor, ai_decline, ai_allow, ai_response, ai_manual_exit }
     private enum SafeStep: String { case AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
@@ -29,6 +30,8 @@ final class ExistingAriUITests: XCTestCase {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let data = try JSONSerialization.data(withJSONObject: safe, options: [.sortedKeys])
             try data.write(to: directory.appendingPathComponent("failure.json"), options: .atomic)
+            try JSONSerialization.data(withJSONObject:credentialProgress,options:[.sortedKeys])
+                .write(to:directory.appendingPathComponent("credential-progress.json"),options:.atomic)
             try captureSafeFailure(directory)
         } catch {
             // No error bodies, UI hierarchy, values, screenshots or credentials.
@@ -243,6 +246,87 @@ final class ExistingAriUITests: XCTestCase {
         proof["credentialChecks"] = checks
     }
 
+    private func emailValue(_ address: XCUIElement) -> String {
+        let value = address.value as? String ?? ""
+        return value == "you@example.com" ? "" : value
+    }
+
+    private func updateCredentialProgress(_ address: XCUIElement, _ secret: XCUIElement, phase: Int,
+                                          emailPrefix: Int, passwordPrefix: Int) {
+        let current = emailValue(address)
+        let secure = secret.value as? String ?? ""
+        credentialProgress["phase"] = phase
+        credentialProgress["emailExpectedLength"] = min(email.count,256)
+        credentialProgress["emailActualLength"] = min(current.count,256)
+        credentialProgress["emailPrefixLength"] = min(emailPrefix,256)
+        credentialProgress["passwordExpectedLength"] = min(password.count,256)
+        credentialProgress["passwordActualLength"] = min(secure == "Your password" ? 0 : secure.count,256)
+        credentialProgress["passwordPrefixLength"] = min(passwordPrefix,256)
+        credentialProgress["emailPrefixMatches"] = current == String(email.prefix(emailPrefix))
+        credentialProgress["emailExactMatches"] = current == email
+        credentialProgress["passwordStarted"] = passwordPrefix > 0
+    }
+
+    private func settleEmail(_ address: XCUIElement, _ secret: XCUIElement, prefix: Int, phase: Int) -> Bool {
+        for _ in 0..<10 {
+            updateCredentialProgress(address,secret,phase:phase,emailPrefix:prefix,passwordPrefix:0)
+            if emailValue(address) == String(email.prefix(prefix)) { return true }
+            Thread.sleep(forTimeInterval:0.1)
+        }
+        return false
+    }
+
+    private func typeEmailChunks(_ address: XCUIElement, _ secret: XCUIElement) -> Bool {
+        address.tap()
+        Thread.sleep(forTimeInterval:0.2)
+        let chars = Array(email)
+        for start in stride(from:0,to:chars.count,by:3) {
+            let end = min(start+3,chars.count)
+            address.typeText(String(chars[start..<end]))
+            Thread.sleep(forTimeInterval:0.2)
+            if !settleEmail(address,secret,prefix:end,phase:2) { return false }
+        }
+        return true
+    }
+
+    private func enterOwnedEmail(_ address: XCUIElement, _ secret: XCUIElement) throws {
+        guard email.count <= 256, password.count <= 256 else { throw Failure.step(.runner_configuration_missing) }
+        updateCredentialProgress(address,secret,phase:1,emailPrefix:0,passwordPrefix:0)
+        if typeEmailChunks(address,secret) { return }
+        // Only ONE retry, BEFORE password or Sign In. Caret is still at end of the just-typed field.
+        guard address.exists, address.isEnabled, address.isHittable, ari.alerts.count == 0,
+              (secret.value as? String ?? "") == "" || (secret.value as? String) == "Your password",
+              emailValue(address).count <= 256 else { throw Failure.step(.email_value_mismatch) }
+        credentialProgress["retryUsed"] = true
+        let count = emailValue(address).count
+        if count > 0 { address.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:count)) }
+        guard settleEmail(address,secret,prefix:0,phase:3), emailValue(address).isEmpty else {
+            throw Failure.step(.email_value_mismatch)
+        }
+        guard typeEmailChunks(address,secret) else { throw Failure.step(.email_value_mismatch) }
+    }
+
+    private func enterOwnedPassword(_ secret: XCUIElement, address: XCUIElement) throws {
+        secret.tap() // Explicit native focus BEFORE typing private characters.
+        Thread.sleep(forTimeInterval:0.2)
+        let chars = Array(password)
+        for start in stride(from:0,to:chars.count,by:3) {
+            let end = min(start+3,chars.count)
+            secret.typeText(String(chars[start..<end]))
+            Thread.sleep(forTimeInterval:0.2)
+            var maskMatches = false
+            for _ in 0..<10 {
+                updateCredentialProgress(address,secret,phase:6,emailPrefix:email.count,passwordPrefix:end)
+                try assertOwnedEmail(address) // No password retry on wrong focus.
+                let value = secret.value as? String ?? ""
+                maskMatches = value == String(password.prefix(end)) || (value.count == end && value.allSatisfy { "•●*".contains($0) })
+                if maskMatches { break }
+                Thread.sleep(forTimeInterval:0.1)
+            }
+            guard maskMatches else { throw Failure.step(.password_mask_mismatch) }
+        }
+    }
+
     private func loginNormally() throws {
         // A fresh install first shows the ordinary local onboarding demo.
         // Wait for its real UI rather than racing asynchronous startup.
@@ -279,15 +363,14 @@ final class ExistingAriUITests: XCTestCase {
             throw Failure.step(.credential_fields_not_empty)
         }
         try makeLoginHittable(address,secret:secret)
-        address.tap()
-        address.typeText(email)
+        try enterOwnedEmail(address,secret)
         try assertOwnedEmail(address)
         recordCredentialCheck(pass,"afterEmailTyping")
         try makeLoginHittable(secret,secret:secret)
         try assertOwnedEmail(address)
         recordCredentialCheck(pass,"beforePasswordTyping")
-        secret.tap() // Explicit native focus BEFORE typing private characters.
-        secret.typeText(password)
+        updateCredentialProgress(address,secret,phase:5,emailPrefix:email.count,passwordPrefix:0)
+        try enterOwnedPassword(secret,address:address)
         try assertOwnedEmail(address) // Wrong focus must fail BEFORE any Sign In request.
         recordCredentialCheck(pass,"afterPasswordTyping")
         let secureValue = secret.value as? String ?? ""
@@ -302,6 +385,7 @@ final class ExistingAriUITests: XCTestCase {
         try makeLoginHittable(submit,secret:secret)
         try assertOwnedEmail(address)
         recordCredentialCheck(pass,"beforeSignIn")
+        updateCredentialProgress(address,secret,phase:8,emailPrefix:email.count,passwordPrefix:password.count)
         submit.tap()
         diagnosticStage = isRelogin ? .relogin_home_wait : .initial_home_wait
         try assertHome()
