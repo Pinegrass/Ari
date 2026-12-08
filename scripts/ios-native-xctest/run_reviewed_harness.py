@@ -199,7 +199,44 @@ def validate_credential_progress(value):
     return {k:value[k]for k in sorted(value)}
 
 
-def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned_state=None, spec=None):
+def safe_read_failure_reason(error):
+    if isinstance(error,FileNotFoundError):return 'FILE_MISSING'
+    if isinstance(error,json.JSONDecodeError):return 'JSON_MALFORMED'
+    if isinstance(error,HarnessCommandFailure):return 'METADATA_COMMAND_FAILED'
+    if isinstance(error,Stop):return 'SOURCE_VALIDATION_REJECTED'
+    if isinstance(error,OSError):return 'READ_OS_ERROR'
+    if isinstance(error,KeyError):return 'STRUCTURE_KEY_ERROR'
+    if isinstance(error,TypeError):return 'STRUCTURE_TYPE_ERROR'
+    return 'VALUE_REJECTED'
+
+
+def validate_stage_progress(value):
+    require(type(value)is dict and set(value)=={'schema','stage','testBodyEntered','ownThrowRecorded'},'stage_progress_keys')
+    require(type(value['schema'])is int and value['schema']==1 and type(value['stage'])is str and value['stage']in SAFE_SWIFT_STAGES,'stage_progress_enum')
+    require(type(value['testBodyEntered'])is bool and type(value['ownThrowRecorded'])is bool,'stage_progress_booleans')
+    return {k:value[k]for k in sorted(value)}
+
+
+def classify_private_test_log(path):
+    # Never return raw log bytes, lines, paths, exception messages or captures.
+    try:
+        require(path is not None and path.is_file()and not path.is_symlink()and path.stat().st_size<=4*1024*1024,'private_log_bound')
+        with path.open('rb')as stream:raw=stream.read(4*1024*1024+1)
+        require(len(raw)<=4*1024*1024,'private_log_bound')
+        text=raw.decode('utf8','replace')
+        flags={
+          'ownedMethodStarted':bool(re.search(r"Test Case[^\n]{0,200}ExistingAriUITests[^\n]{0,100}testExistingAppNormalUI[^\n]{0,20}started",text)),
+          'ownedMethodFailed':bool(re.search(r"Test Case[^\n]{0,200}ExistingAriUITests[^\n]{0,100}testExistingAppNormalUI[^\n]{0,20}failed",text)),
+          'ownedMethodPassed':bool(re.search(r"Test Case[^\n]{0,200}ExistingAriUITests[^\n]{0,100}testExistingAppNormalUI[^\n]{0,20}passed",text)),
+          'runnerLaunchFailureText':any(x in text for x in ('Failed to establish communication with the test runner','The test runner failed to initialize','Early unexpected exit, operation never finished bootstrapping','Failed to launch test runner')),
+          'testProcessCrashText':'Test runner crashed'in text or 'test runner process exited'in text,
+          'testingCancelledText':'Testing cancelled'in text,
+          'testSummaryFailedText':'Testing failed:'in text or '** TEST EXECUTE FAILED **'in text}
+        return {'classification':('RUNNER_LAUNCH_FAILURE_TEXT'if flags['runnerLaunchFailureText']else 'OWNED_METHOD_FAILED_TEXT'if flags['ownedMethodFailed']else 'OWNED_METHOD_PASSED_TEXT'if flags['ownedMethodPassed']else 'OWNED_METHOD_STARTED_TEXT'if flags['ownedMethodStarted']else 'NO_MATCHED_SESSION_EVIDENCE'),**flags}
+    except (Stop,OSError,ValueError,TypeError):return {'classification':'PRIVATE_LOG_UNAVAILABLE_OR_REJECTED'}
+
+
+def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned_state=None, spec=None, private_test_log=None):
     # Failure diagnostics never create or populate the passed-PNG directory.
     require(type(error) is HarnessCommandFailure and error.phase in XCODE_PHASES,
             'safe_diagnostic_wrong_failure_phase')
@@ -210,7 +247,8 @@ def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned
             safe = read_owned_runner_diagnostic(udid, runner_bundle, owned_state)
             payload.update({'nativeDiagnosticState': 'VALID',
                             'uiStage': safe['stage'], 'uiStep': safe['step']})
-        except (Stop, OSError, ValueError, TypeError, KeyError):
+        except (Stop, OSError, ValueError, TypeError, KeyError) as diagnostic_error:
+            payload['nativeDiagnosticUnavailableReason'] = safe_read_failure_reason(diagnostic_error)
             # Preserve the original typed test failure even if this bounded
             # diagnostic command/file is missing, malformed or times out.
             payload['nativeDiagnosticState'] = 'UNAVAILABLE_OR_REJECTED'
@@ -224,8 +262,16 @@ def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned
         try:
             root = owned_runner_root(udid, runner_bundle, owned_state)
             payload['credentialProgress'] = validate_credential_progress(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/credential-progress.json',2048)))
-        except (Stop, OSError, ValueError, TypeError, KeyError):
-            pass
+        except (Stop, OSError, ValueError, TypeError, KeyError) as credential_error:
+            payload['credentialProgressUnavailableReason'] = safe_read_failure_reason(credential_error)
+    if error.phase == 'harness_test':
+        payload['privateTestSession'] = classify_private_test_log(private_test_log)
+        try:
+            root = owned_runner_root(udid, runner_bundle, owned_state)
+            payload['stageProgress'] = validate_stage_progress(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/stage-progress.json',2048)))
+        except (Stop,OSError,ValueError,TypeError,KeyError) as progress_error:
+            payload['stageProgressState'] = 'NO_VALID_STAGE_RECEIPT'
+            payload['stageProgressUnavailableReason'] = safe_read_failure_reason(progress_error)
     destination = temp_root/'ari-native-xctest-diagnostics'
     try:
         require(not destination.exists(), 'safe_diagnostic_output_must_be_fresh')
@@ -338,7 +384,7 @@ def main():
                        '-resultBundlePath', str(private/'Private.xcresult')],
                       private/'harness-test.log', test_env, 600, phase='harness_test')
     except HarnessCommandFailure as error:
-        publish_failure_diagnostic(error, temp_root, args.owned_simulator_udid, runner_bundle, owned_state, spec)
+        publish_failure_diagnostic(error, temp_root, args.owned_simulator_udid, runner_bundle, owned_state, spec, private/'harness-test.log')
         raise
     runner_data = Path(command(['xcrun', 'simctl', 'get_app_container', args.owned_simulator_udid,
                                 runner_bundle, 'data'], phase='metadata_harness_data_container')).resolve()

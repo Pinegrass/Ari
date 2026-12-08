@@ -16,9 +16,35 @@ final class ExistingAriUITests: XCTestCase {
     private enum SafeStage: String { case setup, launch, initial_login, home_capture, reports, ai_entry, cold_retained, logout, cold_signed_out, relogin, final_proof, initial_onboarding, initial_provider_screen, initial_email_fields, initial_submit, initial_home_wait, relogin_onboarding, relogin_provider_screen, relogin_email_fields, relogin_submit, relogin_home_wait, reports_weekly, reports_monthly, reports_return, ai_editor, ai_decline, ai_allow, ai_response, ai_manual_exit }
     private enum SafeStep: String { case AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
     private enum Failure: Error { case step(SafeStep) }
-    private var diagnosticStage: SafeStage = .setup
+    private var testBodyEntered = false
+    private var ownThrowRecorded = false
+    private var diagnosticStage: SafeStage = .setup { didSet { writeStageProgress() } }
+
+    private func writeStageProgress() {
+        let directory = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
+            .appendingPathComponent("AriSafeDiagnostic",isDirectory:true)
+        let safe: [String:Any] = ["schema":1,"stage":diagnosticStage.rawValue,
+                                 "testBodyEntered":testBodyEntered,"ownThrowRecorded":ownThrowRecorded]
+        do {
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+            try JSONSerialization.data(withJSONObject:safe,options:[.sortedKeys])
+                .write(to:directory.appendingPathComponent("stage-progress.json"),options:.atomic)
+        } catch { /* No paths, errors, values or raw diagnostics. */ }
+    }
+
+    private func persistCredentialProgress() {
+        let directory = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
+            .appendingPathComponent("AriSafeDiagnostic",isDirectory:true)
+        do {
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+            try JSONSerialization.data(withJSONObject:credentialProgress,options:[.sortedKeys])
+                .write(to:directory.appendingPathComponent("credential-progress.json"),options:.atomic)
+        } catch { /* Numeric/Boolean projection only; no failure messages. */ }
+    }
 
     private func writeSafeFailure(_ error: Error) {
+        ownThrowRecorded = true
+        writeStageProgress()
         let step: SafeStep
         if let known = error as? Failure {
             switch known { case .step(let value): step = value }
@@ -76,6 +102,7 @@ final class ExistingAriUITests: XCTestCase {
     }
 
     override func setUpWithError() throws {
+        diagnosticStage = .setup // Persist before environment validation or any UI action.
         do {
             continueAfterFailure = false
             let env = ProcessInfo.processInfo.environment
@@ -265,6 +292,7 @@ final class ExistingAriUITests: XCTestCase {
         credentialProgress["emailPrefixMatches"] = current == String(email.prefix(emailPrefix))
         credentialProgress["emailExactMatches"] = current == email
         credentialProgress["passwordStarted"] = passwordPrefix > 0
+        persistCredentialProgress() // Survives XCTest API aborts that do not enter Swift catch.
     }
 
     private func settleEmail(_ address: XCUIElement, _ secret: XCUIElement, prefix: Int, phase: Int) -> Bool {
@@ -549,6 +577,8 @@ final class ExistingAriUITests: XCTestCase {
     }
 
     func testExistingAppNormalUI() throws {
+        testBodyEntered = true
+        writeStageProgress()
         do {
             // No matching Ari build exists in this harness or its target dependencies.
             diagnosticStage = .launch
