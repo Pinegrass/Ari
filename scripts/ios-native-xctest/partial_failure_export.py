@@ -3,6 +3,7 @@ import hashlib,json,os,shutil,tempfile
 from pathlib import Path
 from safe_export import CHECKS,ALLOWED_KEYS,CAPTURES,ExportError,ensure,validate_native_png
 SOURCE='e48d5d8c8c65a1d7fed1f3719b01f949753f62ac'
+REPORT_PREDICATES={'weeklyExists','weeklySelected','monthlyExists','monthlySelected','expectedRangeKnown','expectedRangeExists','expectedRangeHittable','netExists','buildingExists','unavailableExists','activityPresent','moneyReportsExists','somethingWentWrongExists','tryAgainExists','uiLoading'}
 MARKERS={'home','accountant','dailyTool','moneyReports','somethingWentWrong','tryAgain','unavailable','continueAri'}
 
 def initial_auth(proof,source):
@@ -18,14 +19,25 @@ def initial_auth(proof,source):
  return {'initialCredentialChecksPassed':True,'normalFixtureEmailLogin':'PASS'}
 
 def capture_evidence(value):
- keys={'schema','status','sourceCommit','initialAuthVerified','privacyBefore','privacyAfter','markersBefore','markersAfter'}
+ keys={'schema','status','sourceCommit','initialAuthVerified','privacyBefore','privacyAfter','markersBefore','markersAfter','reportPredicates'}
  ensure(type(value)is dict and set(value)==keys,'partial_capture_keys')
  ensure(type(value['schema'])is int and value['schema']==1 and value['status']=='PARTIAL_NOT_RELEASE_ACCEPTED' and value['sourceCommit']==SOURCE,'partial_capture_source_status')
  ensure(all(value[k]is True for k in ('initialAuthVerified','privacyBefore','privacyAfter')),'partial_capture_privacy_required')
  for key in ('markersBefore','markersAfter'):
   markers=value[key]
   ensure(type(markers)is dict and set(markers)==MARKERS and all(type(v)is bool for v in markers.values()) and markers['continueAri']is False,'partial_marker_projection')
+ ensure(type(value['reportPredicates'])is dict and set(value['reportPredicates'])==REPORT_PREDICATES and all(type(v)is bool for v in value['reportPredicates'].values()),'partial_report_predicate_projection')
+ ensure(value['markersBefore']['moneyReports']is True and value['markersAfter']['moneyReports']is True,'partial_report_header_required')
  return {k:value[k]for k in keys}
+
+CAPTURE_GUARD_REASONS={'NOT_ATTEMPTED','INITIAL_AUTH_NOT_VERIFIED','AUTH_OR_FOREGROUND_GUARD_REJECTED','REPORT_HEADER_MISSING','OWNED_EMAIL_IN_PRIVATE_SNAPSHOT','CAPTURE_PRIVACY_BEFORE_PASSED','CAPTURE_PRIVACY_BOTH_PASSED','PNG_WRITTEN'}
+def validate_report_diagnostic(value):
+ ensure(type(value)is dict and set(value)=={'schema','sourceCommit','reportPredicates','captureGuardFailureReason'},'report_diagnostic_keys')
+ ensure(type(value['schema'])is int and value['schema']==1 and value['sourceCommit']==SOURCE,'report_diagnostic_source')
+ ensure(type(value['captureGuardFailureReason'])is str and value['captureGuardFailureReason']in CAPTURE_GUARD_REASONS,'report_diagnostic_guard_enum')
+ ensure(type(value['reportPredicates'])is dict and set(value['reportPredicates'])==REPORT_PREDICATES and all(type(v)is bool for v in value['reportPredicates'].values()),'report_diagnostic_booleans')
+ return {k:value[k]for k in sorted(value)}
+
 
 def fixed_read(root,relative,limit):
  p=root/relative

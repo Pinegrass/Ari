@@ -22,7 +22,7 @@ import time
 HERE = Path(__file__).resolve().parent
 from safe_export import ExportError, clean_native_environment, sanitize_proof, validate_native_png
 from installed_macho import InstalledMachOError, inspect_installed_macho
-from partial_failure_export import export_partial, fixed_read
+from partial_failure_export import export_partial, fixed_read, validate_report_diagnostic
 ALLOWED_CAPTURES = {'01-home.png', '02-weekly.png', '03-monthly.png'}
 
 
@@ -272,6 +272,12 @@ def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned
         except (Stop,OSError,ValueError,TypeError,KeyError) as progress_error:
             payload['stageProgressState'] = 'NO_VALID_STAGE_RECEIPT'
             payload['stageProgressUnavailableReason'] = safe_read_failure_reason(progress_error)
+    if error.phase == 'harness_test':
+        try:
+            root = owned_runner_root(udid, runner_bundle, owned_state)
+            payload['reportDiagnostic'] = validate_report_diagnostic(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/report-diagnostic.json',4096)))
+        except (Stop,OSError,ValueError,TypeError,KeyError) as report_error:
+            payload['reportDiagnosticUnavailableReason'] = safe_read_failure_reason(report_error)
     destination = temp_root/'ari-native-xctest-diagnostics'
     try:
         require(not destination.exists(), 'safe_diagnostic_output_must_be_fresh')

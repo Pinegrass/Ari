@@ -1,7 +1,7 @@
 """Fail closed before native work unless the exact reviewed public free lane is running."""
 import hashlib,json,os,platform,re
 from pathlib import Path
-BRANCH='refs/heads/codex/ari-ios-free-diagnostic-v8'
+BRANCH='refs/heads/codex/ari-ios-free-diagnostic-v9'
 HERE=Path(__file__).resolve().parent
 
 def verify(env,repository,event,spec):

@@ -16,6 +16,8 @@ final class ExistingAriUITests: XCTestCase {
     private enum SafeStage: String { case setup, launch, initial_login, home_capture, reports, ai_entry, cold_retained, logout, cold_signed_out, relogin, final_proof, initial_onboarding, initial_provider_screen, initial_email_fields, initial_submit, initial_home_wait, relogin_onboarding, relogin_provider_screen, relogin_email_fields, relogin_submit, relogin_home_wait, reports_weekly, reports_monthly, reports_return, ai_editor, ai_decline, ai_allow, ai_response, ai_manual_exit }
     private enum SafeStep: String { case keyboard_not_ready, AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
     private enum Failure: Error { case step(SafeStep) }
+    private var reportDiagnostic: [String:Any] = [:]
+    private enum CaptureGuardReason: String { case NOT_ATTEMPTED, INITIAL_AUTH_NOT_VERIFIED, AUTH_OR_FOREGROUND_GUARD_REJECTED, REPORT_HEADER_MISSING, OWNED_EMAIL_IN_PRIVATE_SNAPSHOT, CAPTURE_PRIVACY_BEFORE_PASSED, CAPTURE_PRIVACY_BOTH_PASSED, PNG_WRITTEN }
     private var testBodyEntered = false
     private var ownThrowRecorded = false
     private var diagnosticStage: SafeStage = .setup { didSet { writeStageProgress() } }
@@ -58,6 +60,9 @@ final class ExistingAriUITests: XCTestCase {
             try data.write(to: directory.appendingPathComponent("failure.json"), options: .atomic)
             try JSONSerialization.data(withJSONObject:credentialProgress,options:[.sortedKeys])
                 .write(to:directory.appendingPathComponent("credential-progress.json"),options:.atomic)
+            if diagnosticStage == .reports_weekly || diagnosticStage == .reports_monthly || diagnosticStage == .reports_return {
+                try writeReportDiagnostic(directory)
+            }
             try captureSafeFailure(directory)
         } catch {
             // No error bodies, UI hierarchy, values, screenshots or credentials.
@@ -66,39 +71,79 @@ final class ExistingAriUITests: XCTestCase {
     }
 
 
+    private func persistReportDiagnostic(_ directory: URL, reason: CaptureGuardReason) throws {
+        guard !reportDiagnostic.isEmpty else { return }
+        reportDiagnostic["captureGuardFailureReason"] = reason.rawValue
+        try JSONSerialization.data(withJSONObject:reportDiagnostic,options:[.sortedKeys])
+            .write(to:directory.appendingPathComponent("report-diagnostic.json"),options:.atomic)
+    }
+
+    private func writeReportDiagnostic(_ directory: URL) throws {
+        let weekly = ari.buttons.matching(NSPredicate(format:"label == %@","Weekly")).firstMatch
+        let monthly = ari.buttons.matching(NSPredicate(format:"label == %@","Monthly")).firstMatch
+        let expected = try? reportRange(monthly:diagnosticStage == .reports_monthly)
+        let range = ari.staticTexts.matching(NSPredicate(format:"label ==[c] %@",expected?.2 ?? "__NO_EXPECTED_RANGE__")).firstMatch
+        let weeklyExists = weekly.exists, monthlyExists = monthly.exists, rangeExists = range.exists
+        let activityPresent = ari.activityIndicators.count > 0
+        let flags: [String:Bool] = ["weeklyExists":weeklyExists,"weeklySelected":weeklyExists && weekly.isSelected,
+            "monthlyExists":monthlyExists,"monthlySelected":monthlyExists && monthly.isSelected,"expectedRangeKnown":expected != nil,
+            "expectedRangeExists":rangeExists,"expectedRangeHittable":rangeExists && range.isHittable,
+            "netExists":exists("Recorded net cash flow"),"buildingExists":exists("Building your report…"),
+            "unavailableExists":exists("Report unavailable"),"activityPresent":activityPresent,
+            "moneyReportsExists":exists("Money reports"),"somethingWentWrongExists":exists("Something went wrong"),
+            "tryAgainExists":exists("Try again") || exists("Try Again"),"uiLoading":activityPresent]
+        reportDiagnostic = ["schema":1,"sourceCommit":"e48d5d8c8c65a1d7fed1f3719b01f949753f62ac","reportPredicates":flags]
+        try persistReportDiagnostic(directory,reason:.NOT_ATTEMPTED)
+    }
+
     private func captureSafeFailure(_ directory: URL) throws {
         let required = ["afterEmailTyping", "beforePasswordTyping", "afterPasswordTyping", "passwordMaskedLengthMatches", "beforeSignIn"]
         let checks = (proof["credentialChecks"] as? [String:[String:Bool]])?["initial"] ?? [:]
         guard checks.count == required.count, required.allSatisfy({ checks[$0] == true }),
               (proof["cases"] as? [String:String])?["normalFixtureEmailLogin"] == "PASS",
               (proof["sourceCommit"] as? String) == "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac" else {
+            try persistReportDiagnostic(directory,reason:.INITIAL_AUTH_NOT_VERIFIED)
             throw Failure.step(.capture_privacy_guard)
         }
         func guardedMarkers() throws -> [String:Bool] {
             guard !email.isEmpty, ari.state == .runningForeground, ari.alerts.count == 0,
                   ari.secureTextFields.count == 0, !exists("Continue with Ari"),
                   !ari.textFields.matching(NSPredicate(format:"label == %@ OR placeholderValue == %@", "Email", "you@example.com")).firstMatch.exists else {
+                try persistReportDiagnostic(directory,reason:.AUTH_OR_FOREGROUND_GUARD_REJECTED)
                 throw Failure.step(.capture_privacy_guard)
             }
-            for element in ari.descendants(matching:.any).allElementsBoundByIndex {
-                if element.label.contains(email) || (element.value as? String)?.contains(email) == true {
-                    throw Failure.step(.capture_privacy_guard)
-                }
+            guard exists("Money reports") else {
+                try persistReportDiagnostic(directory,reason:.REPORT_HEADER_MISSING)
+                throw Failure.step(.capture_privacy_guard)
             }
-            return ["home":exists("Home"), "accountant":exists("Ari Accountant") || exists("Accountant"),
-                    "dailyTool":exists("Daily to yearly reviews"), "moneyReports":exists("Money reports"),
-                    "somethingWentWrong":exists("Something went wrong"), "tryAgain":exists("Try again") || exists("Try Again"),
-                    "unavailable":exists("Report unavailable"), "continueAri":exists("Continue with Ari")]
+            // ONE private AX tree snapshot replaces O(n) remote label/value calls.
+            // Never persist, print, assert, attach or export this hierarchy string.
+            let privateSnapshot = ari.debugDescription
+            guard privateSnapshot.range(of:email,options:.caseInsensitive) == nil else {
+                try persistReportDiagnostic(directory,reason:.OWNED_EMAIL_IN_PRIVATE_SNAPSHOT)
+                throw Failure.step(.capture_privacy_guard)
+            }
+            func present(_ text: String) -> Bool { privateSnapshot.contains(text) }
+            return ["home":present("Home"), "accountant":present("Ari Accountant") || present("Accountant"),
+                    "dailyTool":present("Daily to yearly reviews"), "moneyReports":present("Money reports"),
+                    "somethingWentWrong":present("Something went wrong"), "tryAgain":present("Try again") || present("Try Again"),
+                    "unavailable":present("Report unavailable"), "continueAri":present("Continue with Ari")]
+
         }
         let before = try guardedMarkers()
+        try persistReportDiagnostic(directory,reason:.CAPTURE_PRIVACY_BEFORE_PASSED)
+        let reportPredicates = reportDiagnostic["reportPredicates"] as? [String:Bool] ?? [:]
         let data = XCUIScreen.main.screenshot().pngRepresentation
         let after = try guardedMarkers()
+        try persistReportDiagnostic(directory,reason:.CAPTURE_PRIVACY_BOTH_PASSED)
         let evidence: [String:Any] = ["schema":1,"status":"PARTIAL_NOT_RELEASE_ACCEPTED",
             "sourceCommit":"e48d5d8c8c65a1d7fed1f3719b01f949753f62ac", "initialAuthVerified":true,
-            "privacyBefore":true,"privacyAfter":true,"markersBefore":before,"markersAfter":after]
+            "privacyBefore":true,"privacyAfter":true,"markersBefore":before,"markersAfter":after,
+            "reportPredicates":reportPredicates]
         try data.write(to:directory.appendingPathComponent("failure.png"),options:.atomic)
         try JSONSerialization.data(withJSONObject:evidence,options:[.sortedKeys])
             .write(to:directory.appendingPathComponent("capture-evidence.json"),options:.atomic)
+        try persistReportDiagnostic(directory,reason:.PNG_WRITTEN)
     }
 
     override func setUpWithError() throws {
