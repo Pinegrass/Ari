@@ -1,7 +1,7 @@
 {
   "project": "Ari",
   "updated_at": "2026-12-08",
-  "checkpoint_scope": "CURRENT_FULL_V16_PREPARE_V15_BOTH_TERMINAL_LAUNCH_WINDOW_UNKNOWN",
+  "checkpoint_scope": "CLOUD_BOUNDED_NATIVE_PASS_IOS_STORE_PENDING",
   "release_status": "ANDROID_PUBLIC_IOS_DRAFT_UNSUBMITTED",
   "pricing": "free",
   "github_actor": "dev-pinegrass",
@@ -40,8 +40,8 @@
     "build": 11,
     "testflight": "APPROVED",
     "owner_reported_hang_gone": true,
-    "native_positive_ai_after_backend356_verified": false,
-    "app_store_status": "READY_FOR_REVIEW_DRAFT_UNSUBMITTED",
+    "native_positive_ai_after_backend356_verified": true,
+    "app_store_status": "LAST_VERIFIED_READY_FOR_REVIEW_DRAFT_UNSUBMITTED",
     "submit_clicked": false,
     "content_rights_own": "SAVED_YES",
     "accepted_intro_images": 1,
@@ -60,7 +60,11 @@
     "release_mode": "MANUAL",
     "asc_state_basis": "LAST_VERIFIED_PRIOR_TO_IAB_FAILURE_NOT_FRESH_REQUERY",
     "apple_authenticated_prior_checkpoint": true,
-    "submit_available_last_verified": true
+    "submit_available_last_verified": true,
+    "native_positive_ai_verification_scope": "BOUNDED_STAGING_CANDIDATE_SAME_SOURCE_LINEAGE_NOT_EXACT_PRODUCTION11",
+    "exact_production11_binary_acceptance": false,
+    "fresh_google_apple_oauth_exercised_this_run": false,
+    "final_screenshot_manifest": "D:\\Codex\\Artifacts\\Ari\\2026-12-08\\ios-store-assets-final-v17\\app-store-screenshot-set.json"
   },
   "immutable_native_app": {
     "source": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac",
@@ -74,7 +78,7 @@
     "app_rebuilt_for_diagnostic_v5": false,
     "native_hbc_info_expo_fingerprint_cpu_platform7_gates": "RETAINED"
   },
-  "active_physical_native_workflows": 1,
+  "active_physical_native_workflows": 0,
   "stalled_manual_run": {
     "source": "b0725fda679956fbbd3777be4b62d8a3fee7880e",
     "run_id": 47900040873,
@@ -121,50 +125,22 @@
     "old_retained_job_snapshot_can_authenticate_retired_account": false
   },
   "active_fixture": {
-    "purpose": "ios-free-gha-diagnostic-20261208-v5",
-    "status": "ACTIVE_OWNED_FICTIONAL_STAGING_ONLY",
-    "nonce_distinct_from_retired_fixture": true,
-    "country": "AU",
-    "currency": "AUD",
-    "timezone": "UTC",
-    "counts": {
+    "status": "NONE_ACTIVE",
+    "last_purpose": "ios-free-gha-diagnostic-20261208-v5",
+    "financial_full_record_hashes_preserved": true,
+    "final_counts": {
       "transactions": 6,
       "budgets": 2,
       "goals": 2
     },
-    "before_ui": "PASS",
-    "before_ui_at_utc": "2026-12-08T03:28:19.368715+00:00",
-    "backend_revision": "356ef0ec51f3f4b0c3df46151f78c327e9ef150b",
-    "temporary_secret_names": [
-      "ARI_IOS_DIAGNOSTIC_EMAIL",
-      "ARI_IOS_DIAGNOSTIC_PASSWORD"
-    ],
-    "temporary_secrets": "STAGED",
-    "after_ui_full_record_hash_preservation": null,
-    "admin404_after_cleanup": null,
-    "owned_rows_remaining_after_cleanup": null,
-    "checked_owned_columns_after_cleanup": null,
-    "secret_removal_verified": null,
-    "vault_credentials_read_by_continuity_agent": false,
-    "after_ui_comparison_or_cleanup_verified": false,
-    "retained_for_current_v6_test": false,
-    "retained_pending_diagnostic_and_after_ui_verification": true,
-    "retained_for_current_v7_diagnostic": false,
-    "retained_during_v7_diagnostic": true,
-    "retained_for_current_v8_diagnostic": false,
-    "retained_during_v8_diagnostic": true,
-    "retained_pending_final_preservation_and_next_diagnostic": true,
-    "retained_for_current_v9_diagnostic": false,
-    "retained_during_v9_and_v10_diagnostics": true,
-    "retained_for_current_full_v11": false,
-    "retained_during_full_v11": true,
-    "retained_for_current_full_v12": false,
-    "retained_during_full_v12_and_v13": true,
-    "retained_for_current_full_v14": false,
-    "retained_during_full_v14": true,
-    "retained_for_current_full_v15": false,
-    "retained_during_V15_both_attempts": true,
-    "retained_for_current_full_v16": true
+    "account_deleted": true,
+    "admin404": true,
+    "owned_rows_remaining": 0,
+    "checked_ownership_columns": 49,
+    "temporary_secrets": "ABSENT_VERIFIED",
+    "vault": "ABSENT_VERIFIED",
+    "production_reviewer_untouched": true,
+    "receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-08\\ios-free-diagnostic-owned-v5\\fixture-cleanup-safe.json"
   },
   "prior_medium_run": {
     "source": "7370fe887b5cd69f937d16b3d7f6c790fcf3dc46",
@@ -245,6 +221,22 @@
         "maintenance": false
       },
       "nativeUiAcceptance": false
+    },
+    "backend_readonly_health_latest": {
+      "observedAtUtc": "2026-12-08T10:33:09.321405+00:00",
+      "readOnly": true,
+      "production": {
+        "status": "healthy",
+        "revision": "356ef0ec51f3f4b0c3df46151f78c327e9ef150b",
+        "maintenance": false
+      },
+      "staging": {
+        "status": "healthy",
+        "revision": "356ef0ec51f3f4b0c3df46151f78c327e9ef150b",
+        "maintenance": false
+      },
+      "nativeUiOrAIProof": false,
+      "appleSubmitted": false
     }
   },
   "root_finalization_pending": {
@@ -2772,6 +2764,256 @@
       "raw_UI_descriptions_userInfo_attachments_crash_parsing": false,
       "official_XCTest_expectation_domain_proves_launcher_cause": false,
       "other_private_launch_domains": "OTHER_NO_CAUSE_CLAIM"
+    },
+    "historical_checkpoint": true
+  },
+  "historical_cloud_checkpoints": {
+    "before_v17_closeout": {
+      "active_fixture": {
+        "purpose": "ios-free-gha-diagnostic-20261208-v5",
+        "status": "ACTIVE_OWNED_FICTIONAL_STAGING_ONLY",
+        "nonce_distinct_from_retired_fixture": true,
+        "country": "AU",
+        "currency": "AUD",
+        "timezone": "UTC",
+        "counts": {
+          "transactions": 6,
+          "budgets": 2,
+          "goals": 2
+        },
+        "before_ui": "PASS",
+        "before_ui_at_utc": "2026-12-08T03:28:19.368715+00:00",
+        "backend_revision": "356ef0ec51f3f4b0c3df46151f78c327e9ef150b",
+        "temporary_secret_names": [
+          "ARI_IOS_DIAGNOSTIC_EMAIL",
+          "ARI_IOS_DIAGNOSTIC_PASSWORD"
+        ],
+        "temporary_secrets": "STAGED",
+        "after_ui_full_record_hash_preservation": null,
+        "admin404_after_cleanup": null,
+        "owned_rows_remaining_after_cleanup": null,
+        "checked_owned_columns_after_cleanup": null,
+        "secret_removal_verified": null,
+        "vault_credentials_read_by_continuity_agent": false,
+        "after_ui_comparison_or_cleanup_verified": false,
+        "retained_for_current_v6_test": false,
+        "retained_pending_diagnostic_and_after_ui_verification": true,
+        "retained_for_current_v7_diagnostic": false,
+        "retained_during_v7_diagnostic": true,
+        "retained_for_current_v8_diagnostic": false,
+        "retained_during_v8_diagnostic": true,
+        "retained_pending_final_preservation_and_next_diagnostic": true,
+        "retained_for_current_v9_diagnostic": false,
+        "retained_during_v9_and_v10_diagnostics": true,
+        "retained_for_current_full_v11": false,
+        "retained_during_full_v11": true,
+        "retained_for_current_full_v12": false,
+        "retained_during_full_v12_and_v13": true,
+        "retained_for_current_full_v14": false,
+        "retained_during_full_v14": true,
+        "retained_for_current_full_v15": false,
+        "retained_during_V15_both_attempts": true,
+        "retained_for_current_full_v16": true
+      },
+      "current_full_v16_run": {
+        "source": "d4012ca87500ac7a954f0db787a8a3f8b0f95737",
+        "branch": "codex/ari-ios-free-native-full-v16",
+        "run_id": 48012011456,
+        "status": "IN_PROGRESS_ROOT_CHECKPOINT",
+        "publication": "PUBLISHED_VERIFIED_ROOT",
+        "author_and_committer": "dev@pinegrass.in",
+        "offline_guards_passed": 85,
+        "runner_route": "STANDARD_PUBLIC_GITHUB_FREE",
+        "system_password_prompt_contract": {
+          "exact_save_password_signature_required": true,
+          "only_action": "NOT_NOW",
+          "max_per_login": 1,
+          "max_total": 2,
+          "unknown_prompt": "STOP",
+          "absence_guards_required": true,
+          "save_or_credential_or_autofill_setting_changes": false
+        },
+        "native_app_unchanged": true,
+        "field_budgets_seconds": {
+          "email": 75,
+          "password": 60
+        },
+        "report_settle_seconds": 35,
+        "full_test_seconds": 1200,
+        "workflow_ui_step_minutes": 30,
+        "workflow_job_minutes": 45,
+        "new_paid_eas_authorization": false,
+        "paid_eas_timecaps_changed": false,
+        "ai_contract": {
+          "existing_authorized_fictional_input": "Coffee",
+          "manual_amount": 4.25,
+          "max_allow_actions": 1,
+          "input_entry": "PER_CHARACTER_30S_BOUND_ROOT_REVIEWED",
+          "save_financial_record": false,
+          "required_valid_native_core_pngs": 3,
+          "aiSuggestionPassed_must_be_true_after_pngs": true,
+          "otherwise_job_fails": true
+        },
+        "actual_phase": "PREPARE_ROOT_OBSERVED",
+        "terminal_result": null,
+        "actual_native_progress": null,
+        "actual_provider_allow_count": null,
+        "aiSuggestionPassed": null,
+        "public_pngs": null,
+        "native_full_acceptance": false,
+        "fixture_cleanup": null,
+        "entry_screen_mount_wait": true,
+        "keypad_note_controls": "ALLOWLISTED_ROLE_ONLY",
+        "owned_scroll_contract": {
+          "unique_owned_scroll_required": true,
+          "full_viewport": true,
+          "maximum_directional_swipes": 6
+        },
+        "fixed_AI_progress_boolean_count": 8,
+        "report_case_range_checkpoint_persisted": true,
+        "partial_three_png_export_contract": {
+          "strict_report_cases_required": true,
+          "UTC_ranges_required": true,
+          "initial_five_auth_checks_required": true,
+          "exact_source_required": true,
+          "CRC_and_native_validation_required": true,
+          "invalid_failure_image_isolated": true,
+          "earlier_validated_assets_not_suppressed": true,
+          "releaseAccepted": false
+        },
+        "full_safe_export_byte_unchanged": true,
+        "job_id_root_supplied": 147291947203,
+        "capture_prompt_boundary": {
+          "exact_existing_Save_signature_NotNow_at": "FINAL_PRE_CAPTURE_AFTER_MARKER_REPORT_SETTLE",
+          "POST": "STRICT_READ_ONLY_REJECTING",
+          "already_reserved_login_disappear_settle_max_seconds": 3,
+          "already_reserved_login_second_tap": false,
+          "first_trigger_boolean_count": 17,
+          "first_trigger_counter_count": 5,
+          "raw_values_or_images_in_diagnostic": false
+        },
+        "QuickPath_contract": {
+          "byte_exact_V13": true,
+          "exact_observed_tutorial_message_only": true,
+          "unique_Continue_required": true,
+          "fictional_DESCRIPTION_only": true,
+          "initial_auth_note_no_credentials_context_required": true,
+          "maximum_total": 1,
+          "reservation_persisted_before_tap": true,
+          "shared_typing_budget_seconds": 30,
+          "final_proof_audited_boolean_count": 8,
+          "actual_handling_proven": false
+        },
+        "signed_out_root_contract": {
+          "accepted_exact_roots": [
+            "AUTHNAVIGATOR_INITIAL_SPLASH_LANDING",
+            "PROVIDER_ROOT"
+          ],
+          "authenticated_Home_More_editor_credential_forms_rejected": true,
+          "foreground_required": true,
+          "no_alerts_required": true,
+          "stable_snapshots_required": 2,
+          "existing_timeout_seconds": 30,
+          "repeat_after_cold_restart": true,
+          "then_normal_relogin": true,
+          "fixed_diagnostic_boolean_count": 18,
+          "phase_only_no_values": true
+        },
+        "AI_and_cold_retained_checkpoint_before_logout": true,
+        "strict_partial_AI_projection": {
+          "exact_source_required": true,
+          "external_report_anchor_required": true,
+          "exact_actual_native_Allow_required": 1,
+          "relevant_cases_required": true,
+          "result_specific_feedback_required": true,
+          "QuickPath_audit_required": true,
+          "always_partial": true,
+          "releaseAccepted": false,
+          "unknown_not_checkpointed": "UNKNOWN",
+          "graceful_failure_positive": false,
+          "native_Allow_not_HTTP_count": true
+        },
+        "positive_AI_gate_byte_unchanged": true,
+        "full_nine_case_gate_byte_unchanged": true,
+        "actual_HTTP_request_count": "NOT_INSTRUMENTED",
+        "run_attempt": 1,
+        "native_compile_validation": "PENDING",
+        "native_feature_validation": "PENDING",
+        "launch_issue_diagnostic_contract": {
+          "unchanged_launch_site_count": 3,
+          "launchReturned_before_each": "RESET_FALSE_AND_PERSIST_IMMEDIATELY_BEFORE",
+          "launchReturned_after_each": "SET_TRUE_AND_PERSIST_IMMEDIATELY_AFTER_RETURN",
+          "intervening_UI": false,
+          "additional_launch_or_retry": false,
+          "record_issue": "NONISOLATED_ALWAYS_SUPER",
+          "first_failure_sink": "LOCK_PROTECTED_SENDABLE_FIXED_FIELDS_ONLY",
+          "issue_type_and_domain": "FIXED_ALLOWLISTED_ENUMS_ONLY",
+          "numeric_code": "POSIX_0_THROUGH_255_ONLY",
+          "owned_fixed_projection_max_bytes": 2048,
+          "raw_UI_descriptions_userInfo_attachments_crash_parsing": false,
+          "official_XCTest_expectation_domain_proves_launcher_cause": false,
+          "other_private_launch_domains": "OTHER_NO_CAUSE_CLAIM"
+        }
+      }
     }
-  }
+  },
+  "authoritative_current_native_checkpoint": "current_full_v17_run",
+  "historical_current_keys_note": "Older current_* objects are preserved historical checkpoints; current_full_v17_run and cloud_native_closeout are authoritative.",
+  "current_full_v17_run": {
+    "source": "a6d6caadeb7deaa6d872bdc1cc193c5ab5208473",
+    "run_id": 48040291467,
+    "run_attempt": 1,
+    "status": "SUCCESS_BOUNDED_STAGING_NATIVE_SCENARIO",
+    "offline_guards_passed": 89,
+    "native_compile_seconds": 68.571,
+    "native_test_seconds": 506.513,
+    "native_test_exit": 0,
+    "cases_passed": 10,
+    "aiSuggestionPassed": true,
+    "nativeAIResult": "HIGH_CONFIDENCE_VISIBLE_CATEGORY_TYPE",
+    "nativeProviderAllowActions": 1,
+    "providerHttpRequests": "NOT_INSTRUMENTED",
+    "quickPathContinueActions": 1,
+    "passwordSaveDeclines": 2,
+    "original_native_images": 3,
+    "owned_simulator_deleted": true,
+    "exactProduction11BinaryAcceptance": false,
+    "freshGoogleAppleOAuth": "NOT_EXERCISED",
+    "capture_recovery_counter_on_success": "NOT_EXPORTED",
+    "closeout_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-08\\ios-free-gha-native-full-v17\\cloud-native-closeout.json"
+  },
+  "cloud_native_closeout": {
+    "closedAtUtc": "2026-12-08T10:48:02.084786+00:00",
+    "status": "CLOUD_NATIVE_CHECKS_PASS_TEST_FIXTURE_AND_SECRETS_CLEAN",
+    "runId": 48040291467,
+    "workflowSource": "a6d6caadeb7deaa6d872bdc1cc193c5ab5208473",
+    "boundedStagingNativeScenario": "PASS",
+    "nativeAIResult": "HIGH_CONFIDENCE_VISIBLE_CATEGORY_TYPE",
+    "nativeProviderAllowActions": 1,
+    "providerHttpRequests": "NOT_INSTRUMENTED",
+    "recordedCasesPassed": 10,
+    "nativeImagesVerifiedAndVisuallyReviewed": 3,
+    "financialRecordsPreserved": true,
+    "financialCounts": {
+      "/transactions": 6,
+      "/budgets": 2,
+      "/savings-goals": 2
+    },
+    "ownedStagingAccountDeleted": true,
+    "admin404": true,
+    "ownedRowsRemaining": 0,
+    "checkedColumns": 49,
+    "temporaryCiSecretsAbsent": true,
+    "privateFixtureVaultAbsent": true,
+    "productionReviewerAccountTouched": false,
+    "finalOriginalScreenshotSet": "D:\\Codex\\Artifacts\\Ari\\2026-12-08\\ios-store-assets-final-v17\\app-store-screenshot-set.json",
+    "finalScreenshotManifestSha256": "403bd4203463b37b361979ad39f8071fc74d58fb0799f327d9b4cb0099f46d42",
+    "exactProduction11BinaryAcceptance": false,
+    "freshGoogleAppleOAuth": "NOT_EXERCISED_THIS_SCENARIO",
+    "appleSubmitted": false,
+    "browserUi": "DEFERRED_USER_CLOUD_TESTS_ONLY",
+    "newPaidSessions": 0,
+    "otaPublished": false
+  },
+  "browser_ui_status": "DEFERRED_BY_USER_CONTINUE_CLOUD_TESTS_ONLY_NO_REOPEN_REQUEST"
 }
