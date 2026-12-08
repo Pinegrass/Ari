@@ -74,6 +74,16 @@ def validate_ai_editor_progress(value):
  return {k:value[k]for k in sorted(value)}
 
 
+PASSWORD_GUARD_BOOLS={'triggerUnexpectedInterruption','triggerAriTitlePresent','triggerSpringboardTitlePresent','ariTitlePresent','springboardTitlePresent','ariNotNowUnique','ariNotNowHittable','ariSaveUnique','ariSaveHittable','ariExactSignature','springboardNotNowUnique','springboardNotNowHittable','springboardSaveUnique','springboardSaveHittable','springboardExactSignature','currentLoginReserved','controlSnapshotObserved'}
+PASSWORD_GUARD_BOUNDS={'triggerSpringboardAlertCount':16,'currentLoginGeneration':1,'declinesReserved':2,'ariAlertCount':16,'springboardAlertCount':16}
+def validate_password_guard_diagnostic(value):
+ ensure(type(value)is dict and set(value)=={'schema'}|PASSWORD_GUARD_BOOLS|set(PASSWORD_GUARD_BOUNDS),'password_guard_keys')
+ ensure(type(value['schema'])is int and value['schema']==1,'password_guard_schema')
+ ensure(all(type(value[k])is bool for k in PASSWORD_GUARD_BOOLS),'password_guard_booleans')
+ ensure(all(type(value[k])is int and 0<=value[k]<=limit for k,limit in PASSWORD_GUARD_BOUNDS.items()),'password_guard_counters')
+ return {k:value[k]for k in sorted(value)}
+
+
 def export_partial(root,destination,spec,expected_anchor=None):
  proof=json.loads(fixed_read(root,'Documents/AriPassedCaptures/proof.json',65536))
  auth=initial_auth(proof,spec['sourceCommit'])

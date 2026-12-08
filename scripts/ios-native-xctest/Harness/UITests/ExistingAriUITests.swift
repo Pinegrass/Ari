@@ -60,23 +60,75 @@ final class ExistingAriUITests: XCTestCase {
         let checks = (proof["credentialChecks"] as? [String:[String:Bool]])?[phase] ?? [:]
         guard checks.count == 5, checks.values.allSatisfy({$0}), ari.secureTextFields.count == 0,
               savePasswordSignature(root) else { throw Failure.step(.unknown_system_prompt) }
-        guard passwordDeclinedLogins.count < 2, !passwordDeclinedLogins.contains(currentLoginGeneration) else {
+        if passwordDeclinedLogins.contains(currentLoginGeneration) {
+            // Already reserved: allow only bounded disappearance settling, NEVER another action.
+            let title = root.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch
+            guard title.waitForNonExistence(timeout:3) else {
+                persistPasswordGuardDiagnostic()
+                throw Failure.step(.password_decline_limit)
+            }
+            return
+        }
+        guard passwordDeclinedLogins.count < 2 else {
+            persistPasswordGuardDiagnostic()
             throw Failure.step(.password_decline_limit)
         }
         let decline = root.buttons.matching(NSPredicate(format:"label == %@","Not Now")).firstMatch
-        guard decline.isHittable else { throw Failure.step(.password_prompt_still_present) }
+        guard decline.isHittable else { persistPasswordGuardDiagnostic(); throw Failure.step(.password_prompt_still_present) }
         passwordDeclinedLogins.insert(currentLoginGeneration) // Reserve BEFORE the ambiguous native action; never retry.
         proof["passwordSaveDeclines"] = passwordDeclinedLogins.count
         decline.tap() // The ONLY system button action; NEVER Save, Allow or credentials.
         let title = root.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch
-        guard title.waitForNonExistence(timeout:5) else { throw Failure.step(.password_prompt_still_present) }
+        guard title.waitForNonExistence(timeout:5) else { persistPasswordGuardDiagnostic(); throw Failure.step(.password_prompt_still_present) }
+    }
+
+    private func persistPasswordGuardDiagnostic(triggerAriTitle: Bool? = nil, triggerSpringboardTitle: Bool? = nil, triggerAlerts: Int? = nil) {
+        let directory = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
+            .appendingPathComponent("AriSafeDiagnostic",isDirectory:true)
+        let receipt = directory.appendingPathComponent("password-guard-diagnostic.json")
+        if FileManager.default.fileExists(atPath:receipt.path) { return } // Keep the FIRST triggering observations.
+        let ariTitle = triggerAriTitle ?? ari.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch.exists
+        let systemTitle = triggerSpringboardTitle ?? springboard.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch.exists
+        let systemAlerts = triggerAlerts ?? springboard.alerts.count
+        var safe: [String:Any] = ["schema":1,"triggerUnexpectedInterruption":unexpectedSystemInterruption,
+            "triggerAriTitlePresent":ariTitle,"triggerSpringboardTitlePresent":systemTitle,"triggerSpringboardAlertCount":min(systemAlerts,16),
+            "ariTitlePresent":ariTitle,"springboardTitlePresent":systemTitle,"ariNotNowUnique":false,"ariNotNowHittable":false,"ariSaveUnique":false,"ariSaveHittable":false,"ariExactSignature":false,
+            "springboardNotNowUnique":false,"springboardNotNowHittable":false,"springboardSaveUnique":false,"springboardSaveHittable":false,"springboardExactSignature":false,
+            "currentLoginReserved":passwordDeclinedLogins.contains(currentLoginGeneration),"currentLoginGeneration":currentLoginGeneration,
+            "declinesReserved":passwordDeclinedLogins.count,"ariAlertCount":0,"springboardAlertCount":min(systemAlerts,16),"controlSnapshotObserved":false]
+        func persist() {
+            do {
+                try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+                try JSONSerialization.data(withJSONObject:safe,options:[.sortedKeys])
+                    .write(to:directory.appendingPathComponent("password-guard-diagnostic.json"),options:.atomic)
+            } catch { /* No labels, values, paths or raw errors. */ }
+        }
+        persist() // Trigger/counter receipt survives even if later AX control inspection aborts.
+        for (prefix,root) in [("ari",ari),("springboard",springboard)] {
+            let title = root.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch.exists
+            let notNow = root.buttons.matching(NSPredicate(format:"label == %@","Not Now"))
+            let save = root.buttons.matching(NSPredicate(format:"label == %@","Save"))
+            let notNowUnique = notNow.count == 1, saveUnique = save.count == 1
+            safe[prefix+"TitlePresent"] = title
+            safe[prefix+"NotNowUnique"] = notNowUnique
+            safe[prefix+"NotNowHittable"] = notNowUnique && notNow.firstMatch.isHittable
+            safe[prefix+"SaveUnique"] = saveUnique
+            safe[prefix+"SaveHittable"] = saveUnique && save.firstMatch.isHittable
+            safe[prefix+"ExactSignature"] = title && notNowUnique && saveUnique
+            safe[prefix+"AlertCount"] = min(root.alerts.count,16)
+        }
+        safe["controlSnapshotObserved"] = true
+        persist()
     }
 
     private func assertNoSavePasswordPrompt() throws {
-        guard !unexpectedSystemInterruption,
-              !ari.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch.exists,
-              !springboard.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch.exists,
-              springboard.alerts.count == 0 else { throw Failure.step(.password_prompt_still_present) }
+        let ariTitle = ari.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch.exists
+        let systemTitle = springboard.staticTexts.matching(NSPredicate(format:"label == %@","Save Password?")).firstMatch.exists
+        let systemAlerts = springboard.alerts.count
+        guard !unexpectedSystemInterruption, !ariTitle, !systemTitle, systemAlerts == 0 else {
+            persistPasswordGuardDiagnostic(triggerAriTitle:ariTitle,triggerSpringboardTitle:systemTitle,triggerAlerts:systemAlerts)
+            throw Failure.step(.password_prompt_still_present)
+        }
     }
 
     private func dismissKnownSavePasswordIfPresent() throws {
@@ -140,6 +192,7 @@ final class ExistingAriUITests: XCTestCase {
 
     private func recordUnknownSystemInterruption() {
         unexpectedSystemInterruption = true
+        persistPasswordGuardDiagnostic()
         ownThrowRecorded = true
         writeStageProgress()
         let directory = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
@@ -181,6 +234,9 @@ final class ExistingAriUITests: XCTestCase {
         if let known = error as? Failure {
             switch known { case .step(let value): step = value }
         } else { step = .non_step_error }
+        if diagnosticStage == .home_capture || step == .password_prompt_still_present || step == .password_decline_limit || step == .unknown_system_prompt {
+            persistPasswordGuardDiagnostic()
+        }
         let safe: [String: Any] = ["schema": 1, "stage": diagnosticStage.rawValue, "step": step.rawValue]
         let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("AriSafeDiagnostic", isDirectory: true)
@@ -424,10 +480,10 @@ final class ExistingAriUITests: XCTestCase {
     }
 
     private func capturePassedCore(_ name: String, marker: String, monthly: Bool? = nil) throws {
-        try dismissKnownSavePasswordIfPresent()
-        func guardCapture() throws {
-            try assertNoSavePasswordPrompt()
+        func guardCapture(allowKnownDecline: Bool) throws {
+            if !allowKnownDecline { try assertNoSavePasswordPrompt() } // Post-image is read-only/rejecting.
             try wait(marker)
+            if allowKnownDecline { try dismissKnownSavePasswordIfPresent() }
             guard ari.state == .runningForeground, ari.alerts.count == 0,
                   ari.secureTextFields.count == 0,
                   !ari.textFields.matching(NSPredicate(format:"placeholderValue == %@","you@example.com")).firstMatch.exists,
@@ -435,10 +491,13 @@ final class ExistingAriUITests: XCTestCase {
                 throw Failure.step(.capture_privacy_guard)
             }
             if let monthly = monthly { _ = try waitSettledReport(monthly:monthly) }
+            // Decline only at the PRE-image boundary, after marker/report settling.
+            if allowKnownDecline { try dismissKnownSavePasswordIfPresent() }
+            try assertNoSavePasswordPrompt()
         }
-        try guardCapture()
+        try guardCapture(allowKnownDecline:true)
         let data = XCUIScreen.main.screenshot().pngRepresentation
-        try guardCapture() // Reject a foreground/auth/period transition before any bytes are kept.
+        try guardCapture(allowKnownDecline:false) // Reject a foreground/auth/period transition before any bytes are kept.
         try FileManager.default.createDirectory(at:output,withIntermediateDirectories:true)
         try data.write(to:output.appendingPathComponent(name),options:.atomic)
         captures.append(name)
