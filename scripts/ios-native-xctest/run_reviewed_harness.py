@@ -22,7 +22,7 @@ import time
 HERE = Path(__file__).resolve().parent
 from safe_export import ExportError, clean_native_environment, sanitize_proof, validate_native_png
 from installed_macho import InstalledMachOError, inspect_installed_macho
-from partial_failure_export import export_partial, fixed_read, validate_report_diagnostic, validate_ai_editor_progress, validate_password_guard_diagnostic
+from partial_failure_export import export_partial, fixed_read, validate_report_diagnostic, validate_ai_editor_progress, validate_password_guard_diagnostic, validate_signed_out_diagnostic
 ALLOWED_CAPTURES = {'01-home.png', '02-weekly.png', '03-monthly.png'}
 
 
@@ -50,7 +50,7 @@ METADATA_PHASES = frozenset({
 })
 XCODE_PHASES = frozenset({'harness_build', 'harness_test'})
 SAFE_SWIFT_STAGES = frozenset(['setup', 'launch', 'initial_login', 'home_capture', 'reports', 'ai_entry', 'cold_retained', 'logout', 'cold_signed_out', 'relogin', 'final_proof', 'initial_onboarding', 'initial_provider_screen', 'initial_email_fields', 'initial_submit', 'initial_home_wait', 'relogin_onboarding', 'relogin_provider_screen', 'relogin_email_fields', 'relogin_submit', 'relogin_home_wait', 'reports_weekly', 'reports_monthly', 'reports_return', 'ai_editor', 'ai_decline', 'ai_allow', 'ai_response', 'ai_manual_exit'])
-SAFE_SWIFT_STEPS = frozenset(['quickpath_context_rejected','quickpath_tutorial_limit','quickpath_tutorial_still_present','unknown_system_prompt','password_prompt_still_present','password_decline_limit','keyboard_not_ready','AI_action_did_not_become_usable', 'AI_entry_did_not_return_control', 'capture_privacy_guard', 'credential_fields_missing', 'entry_editor_missing', 'expected_action_not_hittable', 'expected_screen_missing', 'fictional_fixture_namespace_mismatch', 'home_not_authenticated', 'low_confidence_edit_exit_failed', 'manual_draft_amount_not_preserved', 'permission_did_not_close', 'runner_configuration_missing', 'unexpected_native_AI_alert', 'unexpected_preexisting_session', 'credential_field_not_hittable', 'credential_fields_not_empty', 'email_value_mismatch', 'password_mask_mismatch', 'login_scroll_container_missing', 'report_anchor_changed', 'report_period_not_settled', 'logout_confirmation_missing', 'AI_description_mismatch', 'AI_category_type_missing', 'non_step_error'])
+SAFE_SWIFT_STEPS = frozenset(['signed_out_root_not_settled','quickpath_context_rejected','quickpath_tutorial_limit','quickpath_tutorial_still_present','unknown_system_prompt','password_prompt_still_present','password_decline_limit','keyboard_not_ready','AI_action_did_not_become_usable', 'AI_entry_did_not_return_control', 'capture_privacy_guard', 'credential_fields_missing', 'entry_editor_missing', 'expected_action_not_hittable', 'expected_screen_missing', 'fictional_fixture_namespace_mismatch', 'home_not_authenticated', 'low_confidence_edit_exit_failed', 'manual_draft_amount_not_preserved', 'permission_did_not_close', 'runner_configuration_missing', 'unexpected_native_AI_alert', 'unexpected_preexisting_session', 'credential_field_not_hittable', 'credential_fields_not_empty', 'email_value_mismatch', 'password_mask_mismatch', 'login_scroll_container_missing', 'report_anchor_changed', 'report_period_not_settled', 'logout_confirmation_missing', 'AI_description_mismatch', 'AI_category_type_missing', 'non_step_error'])
 OWNED_RUNNER_BUNDLE = 'com.pinegrass.ari.qa.uitests.xctrunner'
 
 
@@ -290,6 +290,12 @@ def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned
             payload['passwordGuardDiagnostic'] = validate_password_guard_diagnostic(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/password-guard-diagnostic.json',4096)))
         except (Stop,OSError,ValueError,TypeError,KeyError) as password_error:
             payload['passwordGuardDiagnosticUnavailableReason'] = safe_read_failure_reason(password_error)
+    if error.phase == 'harness_test':
+        try:
+            root = owned_runner_root(udid, runner_bundle, owned_state)
+            payload['signedOutDiagnostic'] = validate_signed_out_diagnostic(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/signed-out-diagnostic.json',4096)))
+        except (Stop,OSError,ValueError,TypeError,KeyError) as signed_out_error:
+            payload['signedOutDiagnosticUnavailableReason'] = safe_read_failure_reason(signed_out_error)
     destination = temp_root/'ari-native-xctest-diagnostics'
     try:
         require(not destination.exists(), 'safe_diagnostic_output_must_be_fresh')

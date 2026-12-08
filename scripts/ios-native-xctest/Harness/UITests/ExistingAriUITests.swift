@@ -21,7 +21,7 @@ final class ExistingAriUITests: XCTestCase {
     private var credentialProgress: [String:Any] = ["schema":1,"phase":0,"emailExpectedLength":0,"emailActualLength":0,"emailPrefixLength":0,"passwordExpectedLength":0,"passwordActualLength":0,"passwordPrefixLength":0,"emailPrefixMatches":false,"emailExactMatches":false,"retryUsed":false,"passwordStarted":false]
 
     private enum SafeStage: String { case setup, launch, initial_login, home_capture, reports, ai_entry, cold_retained, logout, cold_signed_out, relogin, final_proof, initial_onboarding, initial_provider_screen, initial_email_fields, initial_submit, initial_home_wait, relogin_onboarding, relogin_provider_screen, relogin_email_fields, relogin_submit, relogin_home_wait, reports_weekly, reports_monthly, reports_return, ai_editor, ai_decline, ai_allow, ai_response, ai_manual_exit }
-    private enum SafeStep: String { case quickpath_context_rejected, quickpath_tutorial_limit, quickpath_tutorial_still_present, unknown_system_prompt, password_prompt_still_present, password_decline_limit, keyboard_not_ready, AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
+    private enum SafeStep: String { case signed_out_root_not_settled, quickpath_context_rejected, quickpath_tutorial_limit, quickpath_tutorial_still_present, unknown_system_prompt, password_prompt_still_present, password_decline_limit, keyboard_not_ready, AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
     private enum Failure: Error { case step(SafeStep) }
     private var reportDiagnostic: [String:Any] = [:]
     private enum AIEditorStep: String { case NOT_STARTED, OPEN_ADD_ENTRY, WAIT_EDITOR, KEY_4, KEY_DECIMAL, KEY_2, KEY_5, ADD_NOTE, DESCRIPTION }
@@ -876,6 +876,48 @@ final class ExistingAriUITests: XCTestCase {
         throw Failure.step(.expected_action_not_hittable)
     }
 
+    private func waitSignedOutRoot(_ phase: String) throws {
+        guard phase == "POST_LOGOUT" || phase == "COLD_SIGNED_OUT" else { throw Failure.step(.runner_configuration_missing) }
+        let deadline = Date().addingTimeInterval(30)
+        var stable = 0
+        while Date() < deadline {
+            let existing = ari.buttons.matching(NSPredicate(format:"label == %@","I already have an account"))
+            let started = ari.buttons.matching(NSPredicate(format:"label == %@","Let’s Get Started"))
+            let existingUnique = existing.count == 1, startedUnique = started.count == 1
+            let landingButtonsHittable = existingUnique && startedUnique && existing.firstMatch.isHittable && started.firstMatch.isHittable
+            let providerEmail = ari.buttons.matching(NSPredicate(format:"label == %@","Existing email account? Sign in"))
+            let google = ari.buttons.matching(NSPredicate(format:"label == %@","Continue with Google"))
+            let providerButtonsHittable = providerEmail.count == 1 && google.count == 1 && providerEmail.firstMatch.isHittable && google.firstMatch.isHittable
+            let foreground = ari.state == .runningForeground
+            let home = exists("Home"), more = exists("More")
+            let editor = exists("Save entry") || exists("Update entry") || exists("New entry")
+            let secure = ari.secureTextFields.count > 0
+            let emailField = ari.textFields.matching(NSPredicate(format:"label == %@ OR placeholderValue == %@","Email","you@example.com")).firstMatch.exists
+            let ariAlert = ari.alerts.count > 0, systemAlert = springboard.alerts.count > 0
+            let ariWord = ari.staticTexts.matching(NSPredicate(format:"label == %@","Ari")).firstMatch.exists
+            let tagline = exists("Your Money, Your Future"), providerTitle = exists("Continue with Ari")
+            let clear = foreground && !home && !more && !editor && !secure && !emailField && !ariAlert && !systemAlert && !unexpectedSystemInterruption
+            let landing = clear && ariWord && tagline && landingButtonsHittable
+            let provider = clear && providerTitle && providerButtonsHittable
+            let flags: [String:Bool] = ["foreground":foreground,"ariWordExists":ariWord,"taglineExists":tagline,
+                "existingAccountButtonUnique":existingUnique,"getStartedButtonUnique":startedUnique,"landingButtonsHittable":landingButtonsHittable,
+                "providerTitleExists":providerTitle,"providerButtonsHittable":providerButtonsHittable,
+                "authenticatedHomeExists":home,"authenticatedMoreExists":more,"mainEditorExists":editor,"secureFieldExists":secure,"emailFieldExists":emailField,
+                "ariAlertPresent":ariAlert,"springboardAlertPresent":systemAlert,"unexpectedInterruption":unexpectedSystemInterruption,
+                "landingContractMatched":landing,"providerContractMatched":provider]
+            let directory = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0].appendingPathComponent("AriSafeDiagnostic",isDirectory:true)
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+            let safe: [String:Any] = ["schema":1,"phase":phase,"predicates":flags]
+            try JSONSerialization.data(withJSONObject:safe,options:[.sortedKeys]).write(to:directory.appendingPathComponent("signed-out-diagnostic.json"),options:.atomic)
+            if landing || provider {
+                stable += 1
+                if stable >= 2 { return }
+            } else { stable = 0 }
+            Thread.sleep(forTimeInterval:0.25)
+        }
+        throw Failure.step(.signed_out_root_not_settled)
+    }
+
     private func inspectAIEntryWithoutSaving() throws {
         diagnosticStage = .ai_editor
         beginAIEditorStep(.OPEN_ADD_ENTRY)
@@ -972,6 +1014,7 @@ final class ExistingAriUITests: XCTestCase {
         try tap("Cancel") // Leave Add entry; never press Save entry.
         try assertHome()
         casePassed("nativeAIEntryManualExitNoSave")
+        try writeProof() // Persist actual AI outcome/one-Allow/tutorial audit before any later failure.
     }
 
     func testExistingAppNormalUI() throws {
@@ -996,6 +1039,7 @@ final class ExistingAriUITests: XCTestCase {
             ari.launch()
             try assertHome()
             casePassed("coldRetainedSession")
+            try writeProof()
             diagnosticStage = .logout
             try tap("More")
             try tap("Sign Out",swipes:12,knownVerticalScreen:.more)
@@ -1004,12 +1048,13 @@ final class ExistingAriUITests: XCTestCase {
                 throw Failure.step(.logout_confirmation_missing)
             }
             confirmation.buttons["Sign Out"].tap() // One ordinary confirmation, no repeat.
-            try wait("Continue with Ari")
+            try waitSignedOutRoot("POST_LOGOUT")
             diagnosticStage = .cold_signed_out
             ari.terminate()
             ari.launch()
-            try wait("Continue with Ari")
+            try waitSignedOutRoot("COLD_SIGNED_OUT")
             casePassed("normalLogoutAndColdSignedOut")
+            try writeProof()
             diagnosticStage = .relogin
             try loginNormally()
             casePassed("sameFixtureRelogin")

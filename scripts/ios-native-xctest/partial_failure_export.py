@@ -2,7 +2,7 @@
 import hashlib,json,os,shutil,tempfile
 from datetime import date,timedelta
 from pathlib import Path
-from safe_export import CHECKS,ALLOWED_KEYS,CAPTURES,ExportError,ensure,validate_native_png
+from safe_export import CHECKS,ALLOWED_KEYS,CAPTURES,ExportError,ensure,validate_native_png,AI_RESULTS,LOW_RESULTS,REQUIRED_CASES,OPTIONAL_CASES
 SOURCE='e48d5d8c8c65a1d7fed1f3719b01f949753f62ac'
 REPORT_PREDICATES={'weeklyExists','weeklySelected','monthlyExists','monthlySelected','expectedRangeKnown','expectedRangeExists','expectedRangeHittable','netExists','buildingExists','unavailableExists','activityPresent','moneyReportsExists','somethingWentWrongExists','tryAgainExists','uiLoading','accountantHeaderExists','homeContextExists','dailyToolExists','dailyToolHittable'}
 MARKERS={'home','accountant','dailyTool','moneyReports','somethingWentWrong','tryAgain','unavailable','continueAri','accountantHeader','homeContext','editorContext'}
@@ -84,11 +84,45 @@ def validate_password_guard_diagnostic(value):
  return {k:value[k]for k in sorted(value)}
 
 
+SIGNED_OUT_FLAGS={'foreground','ariWordExists','taglineExists','existingAccountButtonUnique','getStartedButtonUnique','landingButtonsHittable','providerTitleExists','providerButtonsHittable','authenticatedHomeExists','authenticatedMoreExists','mainEditorExists','secureFieldExists','emailFieldExists','ariAlertPresent','springboardAlertPresent','unexpectedInterruption','landingContractMatched','providerContractMatched'}
+def validate_signed_out_diagnostic(value):
+ ensure(type(value)is dict and set(value)=={'schema','phase','predicates'} and type(value['schema'])is int and value['schema']==1,'signed_out_diagnostic_keys')
+ ensure(type(value['phase'])is str and value['phase']in {'POST_LOGOUT','COLD_SIGNED_OUT'},'signed_out_phase')
+ ensure(type(value['predicates'])is dict and set(value['predicates'])==SIGNED_OUT_FLAGS and all(type(v)is bool for v in value['predicates'].values()),'signed_out_booleans')
+ flags=value['predicates']
+ clear=flags['foreground']and not any(flags[k]for k in ('authenticatedHomeExists','authenticatedMoreExists','mainEditorExists','secureFieldExists','emailFieldExists','ariAlertPresent','springboardAlertPresent','unexpectedInterruption'))
+ landing=clear and flags['ariWordExists']and flags['taglineExists']and flags['existingAccountButtonUnique']and flags['getStartedButtonUnique']and flags['landingButtonsHittable']
+ provider=clear and flags['providerTitleExists']and flags['providerButtonsHittable']
+ ensure(flags['landingContractMatched']==landing and flags['providerContractMatched']==provider,'signed_out_contract_consistency')
+ return {k:value[k]for k in sorted(value)}
+
+def validate_partial_ai_checkpoint(proof,source,anchor):
+ validate_report_checkpoint(proof,source,anchor)
+ cases=proof['cases'];ensure(set(cases)<=REQUIRED_CASES|OPTIONAL_CASES and all(v=='PASS'for v in cases.values()),'partial_AI_case_scope');required={'nativeAIEntryPermissionDecline','manualAmount425PreservedWithoutSave','nativeAIEntryManualExitNoSave'}
+ ensure(required<=set(cases) and all(cases[k]=='PASS'for k in required),'partial_AI_cases_required')
+ ensure(type(proof.get('providerAllowActions'))is int and proof['providerAllowActions']==1 and proof.get('providerHttpRequestCount')=='NOT_INSTRUMENTED','partial_AI_allow_contract')
+ result=proof.get('nativeAIResult');low=proof.get('nativeLowConfidence')
+ ensure(type(result)is str and result in AI_RESULTS-{'NOT_EXERCISED'} and type(low)is str and low in LOW_RESULTS,'partial_AI_result_contract')
+ if result=='HIGH_CONFIDENCE_VISIBLE_CATEGORY_TYPE':
+  ensure(cases.get('nativeAIEntryHighConfidenceFeedback')=='PASS' and low=='NOT_EXERCISED_REAL_RESPONSE_WAS_NOT_LOW_CONFIDENCE','partial_AI_high_feedback')
+ elif result=='LOW_CONFIDENCE_EDIT_EXITED':
+  ensure(low=='PASS_REAL_RESPONSE_SHOWN_AND_EDIT_EXITED_CONFIRM_NOT_EXERCISED','partial_AI_low_feedback')
+ else:ensure(cases.get('nativeAIEntryFailureManualExit')=='PASS' and low=='NOT_EXERCISED_REQUEST_FAILED_OR_TIMED_OUT','partial_AI_failed_feedback')
+ ensure(type(proof.get('passwordSaveDeclines'))is int and 0<=proof['passwordSaveDeclines']<=2 and proof.get('passwordPromptAbsentAtCaptures')is True,'partial_AI_password_scope')
+ count=proof.get('quickPathContinueActions');context=proof.get('quickPathTutorialContext')
+ ensure(type(count)is int and 0<=count<=1,'partial_AI_quickpath_count')
+ if count==1:
+  keys={'descriptionPhaseVerified','noteEditorVerified','credentialFormsAbsent','initialLoginVerified','exactTutorialVerified','uniqueContinueVerified','fictionalPrefixVerified','actionReservedBeforeTap'}
+  ensure(type(context)is dict and set(context)==keys and all(v is True for v in context.values()),'partial_AI_quickpath_context')
+ else:ensure(context is None,'partial_AI_quickpath_context_without_action')
+ return {'status':'VALIDATED_PARTIAL_AI_NOT_RELEASE_ACCEPTED','providerAllowActions':1,'providerHttpRequestCount':'NOT_INSTRUMENTED','nativeAIResult':result,'nativeLowConfidence':low,'aiSuggestionPassed':result in {'HIGH_CONFIDENCE_VISIBLE_CATEGORY_TYPE','LOW_CONFIDENCE_EDIT_EXITED'},'relevantCases':{k:'PASS'for k in sorted(required)},'quickPathContinueActions':count,'quickPathTutorialContext':context,'passwordSaveDeclines':proof['passwordSaveDeclines'],'coldRetainedSession':'PASS'if cases.get('coldRetainedSession')=='PASS'else 'NOT_CHECKPOINTED'}
+
+
 def export_partial(root,destination,spec,expected_anchor=None):
  proof=json.loads(fixed_read(root,'Documents/AriPassedCaptures/proof.json',65536))
  auth=initial_auth(proof,spec['sourceCommit'])
  ensure(not destination.exists(),'partial_destination_must_be_fresh')
- images={};evidence=None;report_checkpoint=None;report_state='NOT_REQUESTED';failure_state='NOT_AVAILABLE'
+ images={};evidence=None;report_checkpoint=None;ai_checkpoint=None;ai_state='NOT_CHECKPOINTED';report_state='NOT_REQUESTED';failure_state='NOT_AVAILABLE'
  if '01-home.png'in proof['captures']:
   data=fixed_read(root,'Documents/AriPassedCaptures/01-home.png',32*1024*1024)
   validate_native_png(data,spec['expectedPngSize']);images['01-home.png']=data
@@ -107,11 +141,15 @@ def export_partial(root,destination,spec,expected_anchor=None):
   validate_native_png(data,spec['expectedPngSize']);images['failure.png']=data;evidence=candidate;failure_state='VALIDATED_FAILURE_IMAGE'
  except FileNotFoundError:pass
  except (ExportError,OSError,ValueError,TypeError,KeyError):failure_state='REJECTED_FAILURE_IMAGE'
+ if proof['cases'].get('nativeAIEntryManualExitNoSave')=='PASS':
+  try:ai_checkpoint=validate_partial_ai_checkpoint(proof,spec['sourceCommit'],expected_anchor);ai_state='VALIDATED_PARTIAL_AI'
+  except (ExportError,ValueError,TypeError,KeyError):ai_state='REJECTED_PARTIAL_AI'
  ensure(bool(images),'partial_no_guarded_images')
  payload={'schema':1,'status':'PARTIAL_NOT_RELEASE_ACCEPTED','sourceCommit':SOURCE,**auth,
-  'releaseAccepted':False,'reportCaptureState':report_state,'failureCaptureState':failure_state,'captures':[{'file':n,'sha256':hashlib.sha256(d).hexdigest()}for n,d in sorted(images.items())]}
+  'releaseAccepted':False,'reportCaptureState':report_state,'failureCaptureState':failure_state,'aiCheckpointState':ai_state,'captures':[{'file':n,'sha256':hashlib.sha256(d).hexdigest()}for n,d in sorted(images.items())]}
  if evidence is not None:payload['failureCapture']=evidence
  if report_checkpoint is not None:payload['reportCheckpoint']=report_checkpoint
+ if ai_checkpoint is not None:payload['aiCheckpoint']=ai_checkpoint
  staging=Path(tempfile.mkdtemp(prefix='partial-staging-',dir=destination.parent));os.chmod(staging,0o700)
  try:
   for name,data in images.items():(staging/name).write_bytes(data)
