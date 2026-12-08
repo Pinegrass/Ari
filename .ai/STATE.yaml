@@ -1,7 +1,7 @@
 {
   "project": "Ari",
   "updated_at": "2026-12-08",
-  "checkpoint_scope": "CURRENT_V9_ACTIVE_V8_NORMAL_LOGIN_HOME_PARTIAL_REPORT_HEADER_PROVEN",
+  "checkpoint_scope": "CURRENT_FULL_V11_ACTIVE_V10_SYSTEM_SAVE_PASSWORD_BLOCKER_CONFIRMED",
   "release_status": "ANDROID_PUBLIC_IOS_DRAFT_UNSUBMITTED",
   "pricing": "free",
   "github_actor": "dev-pinegrass",
@@ -154,7 +154,9 @@
     "retained_for_current_v8_diagnostic": false,
     "retained_during_v8_diagnostic": true,
     "retained_pending_final_preservation_and_next_diagnostic": true,
-    "retained_for_current_v9_diagnostic": true
+    "retained_for_current_v9_diagnostic": false,
+    "retained_during_v9_and_v10_diagnostics": true,
+    "retained_for_current_full_v11": true
   },
   "prior_medium_run": {
     "source": "7370fe887b5cd69f937d16b3d7f6c790fcf3dc46",
@@ -238,19 +240,19 @@
     }
   },
   "root_finalization_pending": {
+    "current_full_v11_terminal_and_safe_diagnostics": null,
     "accepted_weekly_and_monthly_native_reports": null,
     "complete_auth_retention_and_native_acceptance": null,
-    "positive_native_ai": null,
-    "new_core_images_review_and_store_use": null,
+    "authorized_one_aiSuggestionPassed_proof": null,
+    "three_core_pngs_hash_privacy_review": null,
     "retained_fixture_after_ui_full_record_preservation": null,
     "retained_fixture_cleanup": null,
     "diagnostic_ci_secret_removal": null,
     "deferred_browser_ui_resume_and_asc_reverification": null,
-    "apple_review_or_submission": null,
-    "current_v9_terminal_and_safe_diagnostics": null
+    "apple_review_or_submission": null
   },
   "evidence_authority": "Local safe receipts hashed in evidence-index.json; current job/zero-job manual observation and store checkpoints supplied by root; no cloud reads or credentials read by this continuity task",
-  "latest_result_authority": "V8 safe terminal outcome verified locally; root supplied Home233012B/full1206x2622/SHA+CRC+decode+visual review and no activejob, V9 offlineplan. CommittedV10 doc947 source root supplied, current file hashes independently match. No agent Git/cloud/browser/credential query. Latest V9publication/source/run53guards/providerOFF from root; local Home asset hash and IHDR bytes independently match, not Apple upload.",
+  "latest_result_authority": "V9/V10 safe local terminal outcomes and fresh same-fixture report API probe verified locally. Root/senior viewed V10 failure prompt; current FULLV11 source/run64guards/prompt+bounds/oneAI contract supplied by root. Current534 clean doc source root authority, current bytes independently match. No agent cloud/Git/browser/keys/provider actions.",
   "prior_v5_terminal_run": {
     "source": "907d847c553c2ba6ea946d39906eb7930518b264",
     "base_tooling_source": "b0725fda679956fbbd3777be4b62d8a3fee7880e",
@@ -389,7 +391,9 @@
     "v9_source_snapshot": "CURRENT_DIRTY_APPLIED_V8_UNCOMMITTED_AT_V9_CREATION",
     "original18bea_file_hashes_obsolete_at_v9": true,
     "committed_v10_checkpoint_root_supplied": "9472153e5217a9a03bd059f6c76f636c19af8672",
-    "committed_v10_checkpoint_role": "HISTORICAL_DOCUMENT_SOURCE_FOR_THIS_SNAPSHOT_NOT_FUTURE_CURRENT_HEAD_ASSERTION"
+    "committed_v10_checkpoint_role": "HISTORICAL_DOCUMENT_SOURCE_FOR_THIS_SNAPSHOT_NOT_FUTURE_CURRENT_HEAD_ASSERTION",
+    "committed_v11_checkpoint_root_supplied": "534a695e4f7516a0dbddb812c77ed1abc6003550",
+    "committed_v11_checkpoint_role": "HISTORICAL_SOURCE_DOCUMENT_CHECKPOINT_NOT_FUTURE_HEAD_ASSERTION"
   },
   "prior_v7_terminal_run": {
     "source": "4fb08db181afac5bddd3508244a627cfcf1ac94c",
@@ -605,28 +609,414 @@
     "branch": null,
     "run_id": null
   },
-  "current_v9_run": {
+  "prior_v9_terminal_run": {
     "source": "9e95ce634afb88534e562f76da79266d883c2fa4",
-    "branch": "codex/ari-ios-free-diagnostic-v9",
     "run_id": 47989402314,
+    "run_attempt": 1,
+    "status": "TERMINAL_FAIL",
+    "previous_running_checkpoint": {
+      "source": "9e95ce634afb88534e562f76da79266d883c2fa4",
+      "branch": "codex/ari-ios-free-diagnostic-v9",
+      "run_id": 47989402314,
+      "status": "IN_PROGRESS_ROOT_CHECKPOINT",
+      "publication": "PUBLISHED_VERIFIED_ROOT",
+      "author_and_committer": "dev@pinegrass.in",
+      "offline_guards_passed": 53,
+      "provider_mode": "OFF",
+      "maximum_allow_budget": 0,
+      "private_ax_snapshot": "MEMORY_ONLY_NO_RAW_EXPORT",
+      "fixed_report_diagnostic_boolean_count": 15,
+      "capture_guard_reasons": "FIXED_ENUM_ONLY",
+      "privacy_guards": "SAME_OR_STRICTER",
+      "app_typing_settle_date_and_overall600_unchanged": true,
+      "app_code_changed": false,
+      "actual_phase": null,
+      "terminal_result": null,
+      "actual_native_progress": null,
+      "actual_provider_allow_count": null,
+      "public_pngs": null,
+      "native_full_acceptance": false,
+      "positive_ai_proof": false
+    },
+    "safe_outcome": {
+      "repository": "Pinegrass/Ari",
+      "runId": 47989402314,
+      "runAttempt": 1,
+      "sourceCommit": "9e95ce634afb88534e562f76da79266d883c2fa4",
+      "conclusion": "failure",
+      "prepareAndInstalledCodeParser": "PASS",
+      "harnessBuildSeconds": 113.85,
+      "harnessTestSeconds": 266.393,
+      "harnessTestExit": 65,
+      "safeDiagnostic": {
+        "schema": 1,
+        "phase": "harness_test",
+        "outcome": "failed",
+        "nativeDiagnosticState": "VALID",
+        "uiStage": "reports_weekly",
+        "uiStep": "expected_action_not_hittable",
+        "credentialProgress": {
+          "emailActualLength": 56,
+          "emailExactMatches": true,
+          "emailExpectedLength": 56,
+          "emailPrefixLength": 56,
+          "emailPrefixMatches": true,
+          "passwordActualLength": 38,
+          "passwordExpectedLength": 38,
+          "passwordPrefixLength": 38,
+          "passwordStarted": true,
+          "phase": 8,
+          "retryUsed": false,
+          "schema": 1
+        },
+        "privateTestSession": {
+          "classification": "NO_MATCHED_SESSION_EVIDENCE",
+          "ownedMethodStarted": false,
+          "ownedMethodFailed": false,
+          "ownedMethodPassed": false,
+          "runnerLaunchFailureText": false,
+          "testProcessCrashText": false,
+          "testingCancelledText": false,
+          "testSummaryFailedText": true
+        },
+        "stageProgress": {
+          "ownThrowRecorded": true,
+          "schema": 1,
+          "stage": "reports_weekly",
+          "testBodyEntered": true
+        },
+        "reportDiagnostic": {
+          "captureGuardFailureReason": "REPORT_HEADER_MISSING",
+          "reportPredicates": {
+            "activityPresent": false,
+            "buildingExists": false,
+            "expectedRangeExists": false,
+            "expectedRangeHittable": false,
+            "expectedRangeKnown": true,
+            "moneyReportsExists": false,
+            "monthlyExists": false,
+            "monthlySelected": false,
+            "netExists": false,
+            "somethingWentWrongExists": false,
+            "tryAgainExists": false,
+            "uiLoading": false,
+            "unavailableExists": false,
+            "weeklyExists": false,
+            "weeklySelected": false
+          },
+          "schema": 1,
+          "sourceCommit": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac"
+        }
+      },
+      "partialProof": {
+        "schema": 1,
+        "status": "PARTIAL_NOT_RELEASE_ACCEPTED",
+        "sourceCommit": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac",
+        "initialCredentialChecksPassed": true,
+        "normalFixtureEmailLogin": "PASS",
+        "releaseAccepted": false,
+        "captures": [
+          {
+            "file": "01-home.png",
+            "sha256": "54b4e355a7ffe02f2c35047ab889366888a532eca2066fe401416e05feaaeab4"
+          }
+        ]
+      },
+      "normalUiLogin": "PASS_ALL5_CREDENTIAL_CHECKS",
+      "moneyReportsHeader": "NOT_VERIFIED_THIS_RUN_BEFORE_EXPECTED_ACTION_NOT_HITTABLE",
+      "earlierV8HeaderProof": "PRESERVED_NOT_REWRITTEN",
+      "weeklyReportAcceptance": "NOT_PROVEN",
+      "failureScreenPng": "WITHHELD_REPORT_HEADER_MISSING",
+      "genuineHomePng": "EXPORTED_VALIDATED_BY_RUNNER_NOT_ADDITIONAL_STORE_UPLOAD",
+      "providerAllowActions": 0,
+      "providerProbeEnabled": false,
+      "fullCorePngs": 0,
+      "partialPngs": 1,
+      "ownedSimulatorCleanup": "PASS_ONLY_THIS_JOB_DEVICE_DELETED",
+      "fixtureStatus": "ACTIVE_RETAINED_FOR_NEXT_DIAGNOSTIC",
+      "temporarySecrets": "STAGED",
+      "releaseAccepted": false,
+      "appleSubmitted": false
+    },
+    "safe_outcome_path": "D:/Codex/Artifacts/Ari/2026-12-08/ios-free-gha-diagnostic-v9/free-run-47989402314-outcome.json",
+    "safe_outcome_sha256": "04423b80fab17d56ee18fd971a3f7e68eeb6ce1516095e7228ea0bc047546fa1",
+    "cause": "NOT_ESTABLISHED_DO_NOT_RETROACTIVELY_ASSIGN_V10_PROMPT_CAUSE"
+  },
+  "prior_v10_terminal_run": {
+    "source": "8341ebb667e67fbc9adc5b890470e8e984fe17ec",
+    "branch_root_supplied": "codex/ari-ios-free-diagnostic-v10",
+    "run_id": 47991435892,
+    "run_attempt": 1,
+    "status": "TERMINAL_FAIL",
+    "offline_guards_root_supplied": 57,
+    "safe_outcome": {
+      "repository": "Pinegrass/Ari",
+      "runId": 47991435892,
+      "runAttempt": 1,
+      "sourceCommit": "8341ebb667e67fbc9adc5b890470e8e984fe17ec",
+      "conclusion": "failure",
+      "prepareAndInstalledCodeParser": "PASS",
+      "harnessBuildSeconds": 97.632,
+      "harnessTestSeconds": 422.934,
+      "harnessTestExit": 65,
+      "safeDiagnostic": {
+        "schema": 1,
+        "phase": "harness_test",
+        "outcome": "failed",
+        "nativeDiagnosticState": "VALID",
+        "uiStage": "reports_weekly",
+        "uiStep": "expected_action_not_hittable",
+        "credentialProgress": {
+          "emailActualLength": 56,
+          "emailExactMatches": true,
+          "emailExpectedLength": 56,
+          "emailPrefixLength": 56,
+          "emailPrefixMatches": true,
+          "passwordActualLength": 38,
+          "passwordExpectedLength": 38,
+          "passwordPrefixLength": 38,
+          "passwordStarted": true,
+          "phase": 8,
+          "retryUsed": false,
+          "schema": 1
+        },
+        "privateTestSession": {
+          "classification": "NO_MATCHED_SESSION_EVIDENCE",
+          "ownedMethodStarted": false,
+          "ownedMethodFailed": false,
+          "ownedMethodPassed": false,
+          "runnerLaunchFailureText": false,
+          "testProcessCrashText": false,
+          "testingCancelledText": false,
+          "testSummaryFailedText": true
+        },
+        "stageProgress": {
+          "ownThrowRecorded": true,
+          "schema": 1,
+          "stage": "reports_weekly",
+          "testBodyEntered": true
+        },
+        "reportDiagnostic": {
+          "captureGuardFailureReason": "PNG_WRITTEN",
+          "reportPredicates": {
+            "accountantHeaderExists": true,
+            "activityPresent": false,
+            "buildingExists": false,
+            "dailyToolExists": true,
+            "dailyToolHittable": false,
+            "expectedRangeExists": false,
+            "expectedRangeHittable": false,
+            "expectedRangeKnown": true,
+            "homeContextExists": true,
+            "moneyReportsExists": false,
+            "monthlyExists": false,
+            "monthlySelected": false,
+            "netExists": false,
+            "somethingWentWrongExists": false,
+            "tryAgainExists": false,
+            "uiLoading": false,
+            "unavailableExists": false,
+            "weeklyExists": false,
+            "weeklySelected": false
+          },
+          "schema": 1,
+          "sourceCommit": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac"
+        }
+      },
+      "partialProof": {
+        "schema": 1,
+        "status": "PARTIAL_NOT_RELEASE_ACCEPTED",
+        "sourceCommit": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac",
+        "initialCredentialChecksPassed": true,
+        "normalFixtureEmailLogin": "PASS",
+        "releaseAccepted": false,
+        "captures": [
+          {
+            "file": "01-home.png",
+            "sha256": "81820f2c035ed70769b87f581726d468de7d488c168f542835df54c6a28978a1"
+          },
+          {
+            "file": "failure.png",
+            "sha256": "28afd651f899b19bb82c2057d9518961e255e077e1b4ea14acb4613fa1ec109d"
+          }
+        ],
+        "failureCapture": {
+          "sourceCommit": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac",
+          "privacyBefore": true,
+          "initialAuthVerified": true,
+          "status": "PARTIAL_NOT_RELEASE_ACCEPTED",
+          "markersAfter": {
+            "accountant": true,
+            "accountantHeader": true,
+            "continueAri": false,
+            "dailyTool": true,
+            "home": true,
+            "homeContext": true,
+            "moneyReports": false,
+            "somethingWentWrong": false,
+            "tryAgain": false,
+            "unavailable": false
+          },
+          "markersBefore": {
+            "accountant": true,
+            "accountantHeader": true,
+            "continueAri": false,
+            "dailyTool": true,
+            "home": true,
+            "homeContext": true,
+            "moneyReports": false,
+            "somethingWentWrong": false,
+            "tryAgain": false,
+            "unavailable": false
+          },
+          "reportPredicates": {
+            "accountantHeaderExists": true,
+            "activityPresent": false,
+            "buildingExists": false,
+            "dailyToolExists": true,
+            "dailyToolHittable": false,
+            "expectedRangeExists": false,
+            "expectedRangeHittable": false,
+            "expectedRangeKnown": true,
+            "homeContextExists": true,
+            "moneyReportsExists": false,
+            "monthlyExists": false,
+            "monthlySelected": false,
+            "netExists": false,
+            "somethingWentWrongExists": false,
+            "tryAgainExists": false,
+            "uiLoading": false,
+            "unavailableExists": false,
+            "weeklyExists": false,
+            "weeklySelected": false
+          },
+          "privacyAfter": true,
+          "schema": 1
+        }
+      },
+      "normalUiLogin": "PASS_ALL5_CREDENTIAL_CHECKS",
+      "failureScreenRootViewed": true,
+      "observedBlocker": "IOS_SAVE_PASSWORD_SYSTEM_PROMPT_OVER_ACCOUNTANT",
+      "observedTitle": "Save Password?",
+      "observedButtons": [
+        "Not Now",
+        "Save"
+      ],
+      "passwordOrEmailVisibleInObservedPrompt": false,
+      "reportToolExists": true,
+      "reportToolHittable": false,
+      "appNavigationDefectEstablished": false,
+      "weeklyMonthlyAcceptance": "NOT_PROVEN",
+      "providerAllowActions": 0,
+      "providerProbeEnabled": false,
+      "fullCorePngs": 0,
+      "partialPngs": 2,
+      "ownedSimulatorCleanup": "PASS_ONLY_THIS_JOB_DEVICE_DELETED",
+      "fixtureStatus": "ACTIVE_RETAINED_FOR_NEXT_FULL_ATTEMPT",
+      "temporarySecrets": "STAGED",
+      "releaseAccepted": false,
+      "appleSubmitted": false
+    },
+    "safe_outcome_path": "D:/Codex/Artifacts/Ari/2026-12-08/ios-free-gha-diagnostic-v10/free-run-47991435892-outcome.json",
+    "safe_outcome_sha256": "53ba7f6e64203f5decea118a67f33465114219807fc6a4ccfbed01e12aade7f7",
+    "confirmed_blocker": "IOS_SAVE_PASSWORD_SYSTEM_PROMPT_OVER_ACCOUNTANT_THIS_ATTEMPT",
+    "failure_png_sha256": "28afd651f899b19bb82c2057d9518961e255e077e1b4ea14acb4613fa1ec109d",
+    "root_and_senior_viewed_root_authority": true,
+    "app_navigation_defect_established": false,
+    "earlierV8_period_failure_cause": "UNKNOWN_PRESERVED"
+  },
+  "current_full_v11_run": {
+    "source": "47371afa1bee6ea1ef01c74f1d039031c0a01016",
+    "branch": "codex/ari-ios-free-native-full-v11",
+    "run_id": 47994639774,
     "status": "IN_PROGRESS_ROOT_CHECKPOINT",
     "publication": "PUBLISHED_VERIFIED_ROOT",
     "author_and_committer": "dev@pinegrass.in",
-    "offline_guards_passed": 53,
-    "provider_mode": "OFF",
-    "maximum_allow_budget": 0,
-    "private_ax_snapshot": "MEMORY_ONLY_NO_RAW_EXPORT",
-    "fixed_report_diagnostic_boolean_count": 15,
-    "capture_guard_reasons": "FIXED_ENUM_ONLY",
-    "privacy_guards": "SAME_OR_STRICTER",
-    "app_typing_settle_date_and_overall600_unchanged": true,
-    "app_code_changed": false,
+    "offline_guards_passed": 64,
+    "runner_route": "STANDARD_PUBLIC_GITHUB_FREE",
+    "system_password_prompt_contract": {
+      "exact_save_password_signature_required": true,
+      "only_action": "NOT_NOW",
+      "max_per_login": 1,
+      "max_total": 2,
+      "unknown_prompt": "STOP",
+      "absence_guards_required": true,
+      "save_or_credential_or_autofill_setting_changes": false
+    },
+    "native_app_unchanged": true,
+    "field_budgets_seconds": {
+      "email": 75,
+      "password": 60
+    },
+    "report_settle_seconds": 35,
+    "full_test_seconds": 1200,
+    "workflow_ui_step_minutes": 30,
+    "workflow_job_minutes": 45,
+    "new_paid_eas_authorization": false,
+    "paid_eas_timecaps_changed": false,
+    "ai_contract": {
+      "existing_authorized_fictional_input": "Coffee",
+      "manual_amount": 4.25,
+      "max_allow_actions": 1,
+      "input_entry": "PER_CHARACTER_30S_BOUND_ROOT_REVIEWED",
+      "save_financial_record": false,
+      "required_valid_native_core_pngs": 3,
+      "aiSuggestionPassed_must_be_true_after_pngs": true,
+      "otherwise_job_fails": true
+    },
     "actual_phase": null,
     "terminal_result": null,
     "actual_native_progress": null,
     "actual_provider_allow_count": null,
+    "aiSuggestionPassed": null,
     "public_pngs": null,
     "native_full_acceptance": false,
-    "positive_ai_proof": false
+    "fixture_cleanup": null
+  },
+  "owned_report_api_probe_v9": {
+    "safe_outcome": {
+      "ownedFictionalStagingOnly": true,
+      "appAuthBypass": false,
+      "financialWrites": false,
+      "providerRequests": 0,
+      "checks": [
+        {
+          "period": "weekly",
+          "anchor": null,
+          "status": 200,
+          "currency": "AUD",
+          "currencyMinorUnit": 2,
+          "start": "2026-12-02",
+          "end": "2026-12-08",
+          "requiredArraysPresent": true,
+          "totalsFinite": true
+        },
+        {
+          "period": "monthly",
+          "anchor": null,
+          "status": 200,
+          "currency": "AUD",
+          "currencyMinorUnit": 2,
+          "start": "2026-12-01",
+          "end": "2026-12-08",
+          "requiredArraysPresent": true,
+          "totalsFinite": true
+        },
+        {
+          "period": "monthly",
+          "anchor": "2026-11-30",
+          "status": 200,
+          "currency": "AUD",
+          "currencyMinorUnit": 2,
+          "start": "2026-11-01",
+          "end": "2026-11-30",
+          "requiredArraysPresent": true,
+          "totalsFinite": true
+        }
+      ]
+    },
+    "safe_outcome_path": "D:/Codex/Artifacts/Ari/2026-12-08/owned-report-ui-gap-probe-v9-safe.json",
+    "safe_outcome_sha256": "9fe6f747d5df282b39f4ddfb81043c951f6f43330a3afb6c2b6dab67f0102460",
+    "native_ui_or_ai_acceptance_proof": false
   }
 }
