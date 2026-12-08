@@ -21,6 +21,26 @@ final class ExistingAriUITests: XCTestCase {
     private enum SafeStep: String { case unknown_system_prompt, password_prompt_still_present, password_decline_limit, keyboard_not_ready, AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
     private enum Failure: Error { case step(SafeStep) }
     private var reportDiagnostic: [String:Any] = [:]
+    private enum AIEditorStep: String { case NOT_STARTED, OPEN_ADD_ENTRY, WAIT_EDITOR, KEY_4, KEY_DECIMAL, KEY_2, KEY_5, ADD_NOTE, DESCRIPTION }
+    private var aiEditorStep: AIEditorStep = .NOT_STARTED
+    private var aiEditorFlags: [String:Bool] = ["saveEntryExists":false,"cancelExists":false,"targetExists":false,"targetHittable":false,"targetFullyContained":false,"uniqueVerticalScroll":false,"knownEditorContext":false,"snapshotObserved":false]
+
+    private func persistAIEditorProgress() {
+        let directory = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
+            .appendingPathComponent("AriSafeDiagnostic",isDirectory:true)
+        let safe: [String:Any] = ["schema":1,"step":aiEditorStep.rawValue,"predicates":aiEditorFlags]
+        do {
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+            try JSONSerialization.data(withJSONObject:safe,options:[.sortedKeys])
+                .write(to:directory.appendingPathComponent("ai-editor-progress.json"),options:.atomic)
+        } catch { /* No field values, labels or raw hierarchy. */ }
+    }
+
+    private func beginAIEditorStep(_ step: AIEditorStep) {
+        aiEditorStep = step
+        aiEditorFlags = aiEditorFlags.mapValues { _ in false }
+        persistAIEditorProgress() // Fixed substep is durable BEFORE its UI action.
+    }
     private enum CaptureGuardReason: String { case KNOWN_POSTAUTH_CONTEXT_MISSING, NOT_ATTEMPTED, INITIAL_AUTH_NOT_VERIFIED, AUTH_OR_FOREGROUND_GUARD_REJECTED, REPORT_HEADER_MISSING, OWNED_EMAIL_IN_PRIVATE_SNAPSHOT, CAPTURE_PRIVACY_BEFORE_PASSED, CAPTURE_PRIVACY_BOTH_PASSED, PNG_WRITTEN }
     private var testBodyEntered = false
     private var ownThrowRecorded = false
@@ -115,7 +135,7 @@ final class ExistingAriUITests: XCTestCase {
             try data.write(to: directory.appendingPathComponent("failure.json"), options: .atomic)
             try JSONSerialization.data(withJSONObject:credentialProgress,options:[.sortedKeys])
                 .write(to:directory.appendingPathComponent("credential-progress.json"),options:.atomic)
-            if diagnosticStage == .reports_weekly || diagnosticStage == .reports_monthly || diagnosticStage == .reports_return {
+            if diagnosticStage == .reports_weekly || diagnosticStage == .reports_monthly || diagnosticStage == .reports_return || diagnosticStage.rawValue.hasPrefix("ai_") {
                 try writeReportDiagnostic(directory)
             }
             try captureSafeFailure(directory)
@@ -175,7 +195,8 @@ final class ExistingAriUITests: XCTestCase {
             let accountantHeader = exists("Ari Accountant")
             let moneyReportsHeader = exists("Money reports")
             let homeContext = exists("Home") && exists("More")
-            guard accountantHeader || moneyReportsHeader || homeContext else {
+            let editorContext = ari.buttons.matching(NSPredicate(format:"label == %@","Save entry")).firstMatch.exists && exists("Cancel")
+            guard accountantHeader || moneyReportsHeader || homeContext || editorContext else {
                 try persistReportDiagnostic(directory,reason:.KNOWN_POSTAUTH_CONTEXT_MISSING)
                 throw Failure.step(.capture_privacy_guard)
             }
@@ -191,7 +212,7 @@ final class ExistingAriUITests: XCTestCase {
                     "dailyTool":present("Daily to yearly reviews"), "moneyReports":present("Money reports"),
                     "somethingWentWrong":present("Something went wrong"), "tryAgain":present("Try again") || present("Try Again"),
                     "unavailable":present("Report unavailable"), "continueAri":present("Continue with Ari"),
-                    "accountantHeader":accountantHeader,"homeContext":homeContext]
+                    "accountantHeader":accountantHeader,"homeContext":homeContext,"editorContext":editorContext]
 
         }
         let before = try guardedMarkers()
@@ -674,6 +695,7 @@ final class ExistingAriUITests: XCTestCase {
         try tap("Home")
         try assertHome()
         casePassed("weeklyMonthlyReadonlyScreens")
+        try writeProof() // Durable report/date checkpoint survives any later editor/test failure.
     }
 
     private func enterFictionalDescription(_ description: XCUIElement) throws {
@@ -697,11 +719,64 @@ final class ExistingAriUITests: XCTestCase {
         }
     }
 
+    private func tapOwnedEditorButton(_ label: String) throws {
+        guard Set(["4",".","2","5","Add a note"]).contains(label) else { throw Failure.step(.expected_action_not_hittable) }
+        for attempt in 0...6 {
+            try dismissKnownSavePasswordIfPresent()
+            let saveExists = ari.buttons.matching(NSPredicate(format:"label == %@","Save entry")).firstMatch.exists
+            let cancelExists = exists("Cancel")
+            guard saveExists, cancelExists, ari.secureTextFields.count == 0, !exists("Continue with Ari") else {
+                throw Failure.step(.entry_editor_missing)
+            }
+            let scrolls = ari.scrollViews.allElementsBoundByIndex.filter {
+                $0.exists && $0.isHittable && $0.frame.height > $0.frame.width
+                    && $0.buttons.matching(NSPredicate(format:"label == %@","Save entry")).count == 1
+            }
+            let buttons = ari.buttons.matching(NSPredicate(format:"label == %@",label))
+            guard buttons.count <= 1 else { throw Failure.step(.expected_action_not_hittable) }
+            let targetExists = buttons.count == 1
+            let target = buttons.firstMatch
+            let frame = targetExists ? target.frame : CGRect.zero
+            let viewport = scrolls.count == 1 ? scrolls[0].frame.intersection(ari.frame) : CGRect.zero
+            let contained = targetExists && !viewport.isEmpty && !viewport.isNull && frame.width > 0 && frame.height > 0 && viewport.contains(frame)
+            let hittable = targetExists && target.isHittable
+            aiEditorFlags = ["saveEntryExists":saveExists,"cancelExists":cancelExists,"targetExists":targetExists,
+                "targetHittable":hittable,"targetFullyContained":contained,"uniqueVerticalScroll":scrolls.count == 1,"knownEditorContext":true,"snapshotObserved":true]
+            persistAIEditorProgress()
+            guard scrolls.count == 1 else { throw Failure.step(.expected_action_not_hittable) }
+            if contained && hittable { target.tap(); return } // Exactly one tap, no replay on ambiguity.
+            guard attempt < 6 else { break }
+            if targetExists && frame.minY < viewport.minY { scrolls[0].swipeDown() }
+            else { scrolls[0].swipeUp() }
+        }
+        throw Failure.step(.expected_action_not_hittable)
+    }
+
     private func inspectAIEntryWithoutSaving() throws {
         diagnosticStage = .ai_editor
-        try tap("Add entry")
-        for key in ["4", ".", "2", "5"] { try tap(key) } // Unsaved fictional draft only.
-        try tap("Add a note")
+        beginAIEditorStep(.OPEN_ADD_ENTRY)
+        let addEntry = ari.buttons.matching(NSPredicate(format:"label == %@","Add entry")).firstMatch
+        let addEntryExists = addEntry.exists
+        let addEntryHittable = addEntryExists && addEntry.isHittable
+        aiEditorFlags["targetExists"] = addEntryExists
+        aiEditorFlags["targetHittable"] = addEntryHittable
+        aiEditorFlags["snapshotObserved"] = true
+        persistAIEditorProgress()
+        guard addEntryExists, addEntryHittable else { throw Failure.step(.expected_action_not_hittable) }
+        addEntry.tap()
+        beginAIEditorStep(.WAIT_EDITOR)
+        try wait("Save entry")
+        beginAIEditorStep(.KEY_4)
+        try tapOwnedEditorButton("4")
+        beginAIEditorStep(.KEY_DECIMAL)
+        try tapOwnedEditorButton(".")
+        beginAIEditorStep(.KEY_2)
+        try tapOwnedEditorButton("2")
+        beginAIEditorStep(.KEY_5)
+        try tapOwnedEditorButton("5")
+        beginAIEditorStep(.ADD_NOTE)
+        try tapOwnedEditorButton("Add a note")
+        beginAIEditorStep(.DESCRIPTION)
         let description = ari.textFields.matching(NSPredicate(format: "placeholderValue == %@", "e.g. groceries, auto, electricity")).firstMatch
         guard description.waitForExistence(timeout: 15) else { throw Failure.step(.entry_editor_missing) }
         guard description.isEnabled && description.isHittable else { throw Failure.step(.entry_editor_missing) }

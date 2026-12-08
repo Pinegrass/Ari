@@ -1,10 +1,11 @@
 """Failure-only projection. Never produces a release PASS or reads Ari's sandbox."""
 import hashlib,json,os,shutil,tempfile
+from datetime import date,timedelta
 from pathlib import Path
 from safe_export import CHECKS,ALLOWED_KEYS,CAPTURES,ExportError,ensure,validate_native_png
 SOURCE='e48d5d8c8c65a1d7fed1f3719b01f949753f62ac'
 REPORT_PREDICATES={'weeklyExists','weeklySelected','monthlyExists','monthlySelected','expectedRangeKnown','expectedRangeExists','expectedRangeHittable','netExists','buildingExists','unavailableExists','activityPresent','moneyReportsExists','somethingWentWrongExists','tryAgainExists','uiLoading','accountantHeaderExists','homeContextExists','dailyToolExists','dailyToolHittable'}
-MARKERS={'home','accountant','dailyTool','moneyReports','somethingWentWrong','tryAgain','unavailable','continueAri','accountantHeader','homeContext'}
+MARKERS={'home','accountant','dailyTool','moneyReports','somethingWentWrong','tryAgain','unavailable','continueAri','accountantHeader','homeContext','editorContext'}
 
 def initial_auth(proof,source):
  ensure(source==SOURCE and type(proof)is dict and set(proof)<=ALLOWED_KEYS,'partial_proof_keys_or_source')
@@ -27,7 +28,7 @@ def capture_evidence(value):
   markers=value[key]
   ensure(type(markers)is dict and set(markers)==MARKERS and all(type(v)is bool for v in markers.values()) and markers['continueAri']is False,'partial_marker_projection')
  ensure(type(value['reportPredicates'])is dict and set(value['reportPredicates'])==REPORT_PREDICATES and all(type(v)is bool for v in value['reportPredicates'].values()),'partial_report_predicate_projection')
- ensure(all(any(value[k][name]is True for name in ('moneyReports','accountantHeader','homeContext'))for k in ('markersBefore','markersAfter')),'partial_known_postauth_context_required')
+ ensure(all(any(value[k][name]is True for name in ('moneyReports','accountantHeader','homeContext','editorContext'))for k in ('markersBefore','markersAfter')),'partial_known_postauth_context_required')
  return {k:value[k]for k in keys}
 
 CAPTURE_GUARD_REASONS={'KNOWN_POSTAUTH_CONTEXT_MISSING','NOT_ATTEMPTED','INITIAL_AUTH_NOT_VERIFIED','AUTH_OR_FOREGROUND_GUARD_REJECTED','REPORT_HEADER_MISSING','OWNED_EMAIL_IN_PRIVATE_SNAPSHOT','CAPTURE_PRIVACY_BEFORE_PASSED','CAPTURE_PRIVACY_BOTH_PASSED','PNG_WRITTEN'}
@@ -48,23 +49,59 @@ def fixed_read(root,relative,limit):
  ensure(len(data)<=limit,'partial_owned_file_bound')
  return data
 
-def export_partial(root,destination,spec):
+def validate_report_checkpoint(proof,source,anchor):
+ initial_auth(proof,source)
+ ensure(type(anchor)is str and proof.get('reportAnchorISO')==anchor,'partial_report_external_anchor_required')
+ try:end=date.fromisoformat(anchor)
+ except (ValueError,TypeError):raise ExportError('partial_report_anchor_invalid')from None
+ ensure({'weeklyMonthlyReadonlyScreens','monthlyPreviousTodayRoundTrip'}<=set(proof['cases']) and all(proof['cases'][k]=='PASS'for k in ('weeklyMonthlyReadonlyScreens','monthlyPreviousTodayRoundTrip')),'partial_report_cases_required')
+ ensure(set(proof['captures'])==CAPTURES,'partial_all_prior_captures_required')
+ ranges=proof.get('reportRanges');expected={'weekly':end-timedelta(days=6),'monthly':end.replace(day=1)}
+ ensure(type(ranges)is dict and set(ranges)==set(expected),'partial_report_ranges_required')
+ for period,start in expected.items():
+  value=ranges[period]
+  ensure(type(value)is dict and set(value)=={'start','end','selectedAndSettled'} and value['start']==start.isoformat() and value['end']==anchor and value['selectedAndSettled']is True,'partial_report_range_mismatch')
+ previous=proof.get('previousMonthRange');previous_end=end.replace(day=1)-timedelta(days=1)
+ ensure(type(previous)is dict and set(previous)=={'start','end','selectedAndSettled'} and previous['start']==previous_end.replace(day=1).isoformat() and previous['end']==previous_end.isoformat() and previous['selectedAndSettled']is True,'partial_report_roundtrip_mismatch')
+ return {'reportAnchorISO':anchor,'reportRanges':ranges,'previousMonthRange':previous,'weeklyMonthlyReadonlyScreens':'PASS','monthlyPreviousTodayRoundTrip':'PASS'}
+
+AI_EDITOR_STEPS={'NOT_STARTED','OPEN_ADD_ENTRY','WAIT_EDITOR','KEY_4','KEY_DECIMAL','KEY_2','KEY_5','ADD_NOTE','DESCRIPTION'}
+AI_EDITOR_FLAGS={'saveEntryExists','cancelExists','targetExists','targetHittable','targetFullyContained','uniqueVerticalScroll','knownEditorContext','snapshotObserved'}
+def validate_ai_editor_progress(value):
+ ensure(type(value)is dict and set(value)=={'schema','step','predicates'} and type(value['schema'])is int and value['schema']==1,'ai_editor_progress_keys')
+ ensure(type(value['step'])is str and value['step']in AI_EDITOR_STEPS,'ai_editor_step_enum')
+ ensure(type(value['predicates'])is dict and set(value['predicates'])==AI_EDITOR_FLAGS and all(type(v)is bool for v in value['predicates'].values()),'ai_editor_predicate_bool')
+ return {k:value[k]for k in sorted(value)}
+
+
+def export_partial(root,destination,spec,expected_anchor=None):
  proof=json.loads(fixed_read(root,'Documents/AriPassedCaptures/proof.json',65536))
  auth=initial_auth(proof,spec['sourceCommit'])
  ensure(not destination.exists(),'partial_destination_must_be_fresh')
- images={};evidence=None
+ images={};evidence=None;report_checkpoint=None;report_state='NOT_REQUESTED';failure_state='NOT_AVAILABLE'
  if '01-home.png'in proof['captures']:
   data=fixed_read(root,'Documents/AriPassedCaptures/01-home.png',32*1024*1024)
   validate_native_png(data,spec['expectedPngSize']);images['01-home.png']=data
+ if any(name in proof['captures']for name in ('02-weekly.png','03-monthly.png')):
+  try:
+   checkpoint=validate_report_checkpoint(proof,spec['sourceCommit'],expected_anchor)
+   prior={}
+   for name in ('02-weekly.png','03-monthly.png'):
+    data=fixed_read(root,'Documents/AriPassedCaptures/'+name,32*1024*1024)
+    validate_native_png(data,spec['expectedPngSize']);prior[name]=data
+   images.update(prior);report_checkpoint=checkpoint;report_state='VALIDATED_PRIOR_REPORTS'
+  except (ExportError,OSError,ValueError,TypeError,KeyError):report_state='REJECTED_PRIOR_REPORTS'
  try:
-  evidence=capture_evidence(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/capture-evidence.json',4096)))
+  candidate=capture_evidence(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/capture-evidence.json',4096)))
   data=fixed_read(root,'Documents/AriSafeDiagnostic/failure.png',32*1024*1024)
-  validate_native_png(data,spec['expectedPngSize']);images['failure.png']=data
+  validate_native_png(data,spec['expectedPngSize']);images['failure.png']=data;evidence=candidate;failure_state='VALIDATED_FAILURE_IMAGE'
  except FileNotFoundError:pass
+ except (ExportError,OSError,ValueError,TypeError,KeyError):failure_state='REJECTED_FAILURE_IMAGE'
  ensure(bool(images),'partial_no_guarded_images')
  payload={'schema':1,'status':'PARTIAL_NOT_RELEASE_ACCEPTED','sourceCommit':SOURCE,**auth,
-  'releaseAccepted':False,'captures':[{'file':n,'sha256':hashlib.sha256(d).hexdigest()}for n,d in sorted(images.items())]}
+  'releaseAccepted':False,'reportCaptureState':report_state,'failureCaptureState':failure_state,'captures':[{'file':n,'sha256':hashlib.sha256(d).hexdigest()}for n,d in sorted(images.items())]}
  if evidence is not None:payload['failureCapture']=evidence
+ if report_checkpoint is not None:payload['reportCheckpoint']=report_checkpoint
  staging=Path(tempfile.mkdtemp(prefix='partial-staging-',dir=destination.parent));os.chmod(staging,0o700)
  try:
   for name,data in images.items():(staging/name).write_bytes(data)

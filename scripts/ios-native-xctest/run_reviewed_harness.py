@@ -22,7 +22,7 @@ import time
 HERE = Path(__file__).resolve().parent
 from safe_export import ExportError, clean_native_environment, sanitize_proof, validate_native_png
 from installed_macho import InstalledMachOError, inspect_installed_macho
-from partial_failure_export import export_partial, fixed_read, validate_report_diagnostic
+from partial_failure_export import export_partial, fixed_read, validate_report_diagnostic, validate_ai_editor_progress
 ALLOWED_CAPTURES = {'01-home.png', '02-weekly.png', '03-monthly.png'}
 
 
@@ -236,7 +236,7 @@ def classify_private_test_log(path):
     except (Stop,OSError,ValueError,TypeError):return {'classification':'PRIVATE_LOG_UNAVAILABLE_OR_REJECTED'}
 
 
-def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned_state=None, spec=None, private_test_log=None):
+def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned_state=None, spec=None, private_test_log=None, capture_anchor=None):
     # Failure diagnostics never create or populate the passed-PNG directory.
     require(type(error) is HarnessCommandFailure and error.phase in XCODE_PHASES,
             'safe_diagnostic_wrong_failure_phase')
@@ -255,7 +255,7 @@ def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned
     if error.phase == 'harness_test' and spec is not None:
         try:
             root = owned_runner_root(udid, runner_bundle, owned_state)
-            export_partial(root,temp_root/'ari-native-xctest-partial',spec)
+            export_partial(root,temp_root/'ari-native-xctest-partial',spec,expected_anchor=capture_anchor)
         except (Stop, ExportError, OSError, ValueError, TypeError, KeyError):
             pass # No raw data or failed privacy artifact is published.
     if error.phase == 'harness_test':
@@ -278,6 +278,12 @@ def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned
             payload['reportDiagnostic'] = validate_report_diagnostic(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/report-diagnostic.json',4096)))
         except (Stop,OSError,ValueError,TypeError,KeyError) as report_error:
             payload['reportDiagnosticUnavailableReason'] = safe_read_failure_reason(report_error)
+    if error.phase == 'harness_test':
+        try:
+            root = owned_runner_root(udid, runner_bundle, owned_state)
+            payload['aiEditorProgress'] = validate_ai_editor_progress(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/ai-editor-progress.json',2048)))
+        except (Stop,OSError,ValueError,TypeError,KeyError) as editor_error:
+            payload['aiEditorProgressUnavailableReason'] = safe_read_failure_reason(editor_error)
     destination = temp_root/'ari-native-xctest-diagnostics'
     try:
         require(not destination.exists(), 'safe_diagnostic_output_must_be_fresh')
@@ -390,7 +396,7 @@ def main():
                        '-resultBundlePath', str(private/'Private.xcresult')],
                       private/'harness-test.log', test_env, 1200, phase='harness_test')
     except HarnessCommandFailure as error:
-        publish_failure_diagnostic(error, temp_root, args.owned_simulator_udid, runner_bundle, owned_state, spec, private/'harness-test.log')
+        publish_failure_diagnostic(error, temp_root, args.owned_simulator_udid, runner_bundle, owned_state, spec, private/'harness-test.log', report_anchor)
         raise
     runner_data = Path(command(['xcrun', 'simctl', 'get_app_container', args.owned_simulator_udid,
                                 runner_bundle, 'data'], phase='metadata_harness_data_container')).resolve()
