@@ -11,7 +11,7 @@ OPTIONAL_CASES={'nativeAIEntryHighConfidenceFeedback','nativeAIEntryFailureManua
 CHECKS={'afterEmailTyping','beforePasswordTyping','afterPasswordTyping','passwordMaskedLengthMatches','beforeSignIn'}
 ALLOWED_KEYS={'schema','status','sourceCommit','captures','cases','financialSaveOrConsentPreferenceActions',
  'freshGoogleAppleOAuth','nativeLowConfidence','providerAllowAtUtc','providerAllowActions','providerHttpRequestCount',
- 'nativeAIResult','credentialChecks','passwordActualContentsVerified','reportAnchorISO','reportRanges','previousMonthRange','passwordSaveDeclines','passwordPromptAbsentAtCaptures'}
+ 'nativeAIResult','credentialChecks','passwordActualContentsVerified','reportAnchorISO','reportRanges','previousMonthRange','passwordSaveDeclines','passwordPromptAbsentAtCaptures','quickPathContinueActions','quickPathTutorialContext'}
 AI_RESULTS={'NOT_EXERCISED','HIGH_CONFIDENCE_VISIBLE_CATEGORY_TYPE','LOW_CONFIDENCE_EDIT_EXITED','REQUEST_FAILED_MANUAL_EXIT'}
 LOW_RESULTS={'NOT_EXERCISED','PASS_REAL_RESPONSE_SHOWN_AND_EDIT_EXITED_CONFIRM_NOT_EXERCISED',
  'NOT_EXERCISED_REAL_RESPONSE_WAS_NOT_LOW_CONFIDENCE','NOT_EXERCISED_REQUEST_FAILED_OR_TIMED_OUT'}
@@ -35,6 +35,12 @@ def sanitize_proof(proof,source,anchor):
  ensure(type(proof.get('captures'))is list and len(proof['captures'])==3 and set(proof['captures'])==CAPTURES,'proof_capture_allowlist')
  ensure(proof.get('financialSaveOrConsentPreferenceActions')is False and proof.get('passwordActualContentsVerified')is False,'proof_scope_mismatch')
  ensure(proof.get('freshGoogleAppleOAuth')=='NOT_EXERCISED','proof_OAuth_scope_mismatch')
+ ensure(type(proof.get('quickPathContinueActions'))is int and 0<=proof['quickPathContinueActions']<=1,'proof_quickpath_continue_budget')
+ context=proof.get('quickPathTutorialContext')
+ if proof['quickPathContinueActions']==1:
+  keys={'descriptionPhaseVerified','noteEditorVerified','credentialFormsAbsent','initialLoginVerified','exactTutorialVerified','uniqueContinueVerified','fictionalPrefixVerified','actionReservedBeforeTap'}
+  ensure(type(context)is dict and set(context)==keys and all(v is True for v in context.values()),'proof_quickpath_context_required')
+ else:ensure(context is None,'proof_quickpath_context_without_action')
  ensure(type(proof.get('passwordSaveDeclines'))is int and 0<=proof['passwordSaveDeclines']<=2 and proof.get('passwordPromptAbsentAtCaptures')is True,'proof_system_password_prompt_scope')
  cases=proof.get('cases')
  ensure(type(cases)is dict and REQUIRED_CASES<=set(cases)<=REQUIRED_CASES|OPTIONAL_CASES
@@ -72,6 +78,7 @@ def sanitize_proof(proof,source,anchor):
  # Reconstruct exact safe fields. No native values, addresses, passwords, raw
  # labels, UI hierarchy, process environment or xcresult attachments can pass.
  return {'schema':1,'status':proof['status'],'sourceCommit':source,'captures':sorted(CAPTURES),'cases':cases,
+  'quickPathContinueActions':proof['quickPathContinueActions'],'quickPathTutorialContext':context,
   'passwordSaveDeclines':proof['passwordSaveDeclines'],'passwordPromptAbsentAtCaptures':True,
   'credentialChecks':checks,'passwordActualContentsVerified':False,'reportAnchorISO':anchor,'reportRanges':ranges,'previousMonthRange':previous,
   'financialSaveOrConsentPreferenceActions':False,'freshGoogleAppleOAuth':'NOT_EXERCISED',

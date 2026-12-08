@@ -11,6 +11,9 @@ final class ExistingAriUITests: XCTestCase {
     private var password = ""
     private var reportAnchor = ""
     private var providerAllows = 0
+    private let quickPathMessage = "Speed up your typing by sliding your finger across the letters to compose a word."
+    private var quickPathContinueActions = 0
+    private var fictionalDescriptionDeadline: Date?
     private let springboard = XCUIApplication(bundleIdentifier:"com.apple.springboard")
     private var passwordDeclinedLogins = Set<Int>()
     private var currentLoginGeneration = 0
@@ -18,7 +21,7 @@ final class ExistingAriUITests: XCTestCase {
     private var credentialProgress: [String:Any] = ["schema":1,"phase":0,"emailExpectedLength":0,"emailActualLength":0,"emailPrefixLength":0,"passwordExpectedLength":0,"passwordActualLength":0,"passwordPrefixLength":0,"emailPrefixMatches":false,"emailExactMatches":false,"retryUsed":false,"passwordStarted":false]
 
     private enum SafeStage: String { case setup, launch, initial_login, home_capture, reports, ai_entry, cold_retained, logout, cold_signed_out, relogin, final_proof, initial_onboarding, initial_provider_screen, initial_email_fields, initial_submit, initial_home_wait, relogin_onboarding, relogin_provider_screen, relogin_email_fields, relogin_submit, relogin_home_wait, reports_weekly, reports_monthly, reports_return, ai_editor, ai_decline, ai_allow, ai_response, ai_manual_exit }
-    private enum SafeStep: String { case unknown_system_prompt, password_prompt_still_present, password_decline_limit, keyboard_not_ready, AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
+    private enum SafeStep: String { case quickpath_context_rejected, quickpath_tutorial_limit, quickpath_tutorial_still_present, unknown_system_prompt, password_prompt_still_present, password_decline_limit, keyboard_not_ready, AI_action_did_not_become_usable, AI_entry_did_not_return_control, capture_privacy_guard, credential_fields_missing, entry_editor_missing, expected_action_not_hittable, expected_screen_missing, fictional_fixture_namespace_mismatch, home_not_authenticated, low_confidence_edit_exit_failed, manual_draft_amount_not_preserved, permission_did_not_close, runner_configuration_missing, unexpected_native_AI_alert, unexpected_preexisting_session, credential_field_not_hittable, credential_fields_not_empty, email_value_mismatch, password_mask_mismatch, login_scroll_container_missing, report_anchor_changed, report_period_not_settled, logout_confirmation_missing, AI_description_mismatch, AI_category_type_missing, non_step_error }
     private enum Failure: Error { case step(SafeStep) }
     private var reportDiagnostic: [String:Any] = [:]
     private enum AIEditorStep: String { case NOT_STARTED, OPEN_ADD_ENTRY, WAIT_EDITOR, KEY_4, KEY_DECIMAL, KEY_2, KEY_5, ADD_NOTE, DESCRIPTION }
@@ -81,6 +84,58 @@ final class ExistingAriUITests: XCTestCase {
             if savePasswordSignature(root) { try declineExactSavePassword(root) }
         }
         try assertNoSavePasswordPrompt()
+    }
+
+    private func quickPathSignature(_ root: XCUIElement) -> Bool {
+        root.staticTexts.matching(NSPredicate(format:"label == %@",quickPathMessage)).count == 1
+            && root.buttons.matching(NSPredicate(format:"label == %@","Continue")).count == 1
+    }
+
+    private func handleExactQuickPath(_ root: XCUIElement, until deadline: Date) throws {
+        let description = ari.textFields.matching(NSPredicate(format:"placeholderValue == %@","e.g. groceries, auto, electricity"))
+        let checks = (proof["credentialChecks"] as? [String:[String:Bool]])?["initial"] ?? [:]
+        guard diagnosticStage == .ai_editor, aiEditorStep == .DESCRIPTION, Date() < deadline,
+              fictionalDescriptionDeadline == deadline, ari.state == .runningForeground,
+              exists("What was this for?"), description.count == 1, description.firstMatch.isEnabled,
+              ari.secureTextFields.count == 0,
+              !ari.textFields.matching(NSPredicate(format:"label == %@ OR placeholderValue == %@","Email","you@example.com")).firstMatch.exists,
+              checks.count == 5, checks.values.allSatisfy({$0}),
+              (proof["cases"] as? [String:String])?["normalFixtureEmailLogin"] == "PASS",
+              quickPathSignature(root) else { throw Failure.step(.quickpath_context_rejected) }
+        let noteValue = description.firstMatch.value as? String ?? ""
+        let fictionalPrefix = noteValue == "e.g. groceries, auto, electricity" ? "" : noteValue
+        guard "Coffee 4.25".hasPrefix(fictionalPrefix) else { throw Failure.step(.quickpath_context_rejected) }
+        guard quickPathContinueActions == 0 else { throw Failure.step(.quickpath_tutorial_limit) }
+        let proceed = root.buttons.matching(NSPredicate(format:"label == %@","Continue")).firstMatch
+        guard proceed.isHittable else { throw Failure.step(.quickpath_tutorial_still_present) }
+        quickPathContinueActions = 1 // Reserve BEFORE the single native action; no retry/replay.
+        proof["quickPathContinueActions"] = 1
+        proof["quickPathTutorialContext"] = ["descriptionPhaseVerified":true,"noteEditorVerified":true,
+            "credentialFormsAbsent":true,"initialLoginVerified":true,"exactTutorialVerified":true,
+            "uniqueContinueVerified":true,"fictionalPrefixVerified":true,"actionReservedBeforeTap":true]
+        try writeProof()
+        proceed.tap() // Only this exact first-use tutorial, never AutoFill or a generic Continue.
+        let message = root.staticTexts.matching(NSPredicate(format:"label == %@",quickPathMessage)).firstMatch
+        guard message.waitForNonExistence(timeout:min(5,max(0,deadline.timeIntervalSinceNow))) else {
+            throw Failure.step(.quickpath_tutorial_still_present)
+        }
+    }
+
+    private func dismissExactQuickPathIfPresent(until deadline: Date) throws {
+        for root in [ari,springboard] {
+            if quickPathSignature(root) { try handleExactQuickPath(root,until:deadline) }
+        }
+    }
+
+    private func waitForFictionalDescriptionKeyboard(until deadline: Date) throws {
+        let keyboard = ari.keyboards.firstMatch
+        for _ in 0..<3 {
+            guard Date() < deadline else { throw Failure.step(.keyboard_not_ready) }
+            try dismissExactQuickPathIfPresent(until:deadline)
+            if keyboard.waitForExistence(timeout:min(2,max(0,deadline.timeIntervalSinceNow))) && keyboard.isHittable { return }
+            Thread.sleep(forTimeInterval:0.1)
+        }
+        throw Failure.step(.keyboard_not_ready)
     }
 
     private func recordUnknownSystemInterruption() {
@@ -237,6 +292,13 @@ final class ExistingAriUITests: XCTestCase {
             continueAfterFailure = false
             addUIInterruptionMonitor(withDescription:"Decline only owned QA Save Password prompt") { [weak self] interruption in
                 guard let self = self else { return false }
+                if self.quickPathSignature(interruption) {
+                    do {
+                        guard let deadline = self.fictionalDescriptionDeadline else { throw Failure.step(.quickpath_context_rejected) }
+                        try self.handleExactQuickPath(interruption,until:deadline)
+                        return true
+                    } catch { self.recordUnknownSystemInterruption(); XCTFail("scoped_quickpath_tutorial_failed"); return true }
+                }
                 if self.savePasswordSignature(interruption) {
                     do { try self.declineExactSavePassword(interruption); return true }
                     catch { self.recordUnknownSystemInterruption(); XCTFail("scoped_password_prompt_decline_failed"); return true }
@@ -264,6 +326,7 @@ final class ExistingAriUITests: XCTestCase {
             reportAnchor = anchor
             proof["reportAnchorISO"] = anchor
             proof["credentialChecks"] = [String:[String:Bool]]()
+            proof["quickPathContinueActions"] = 0
             proof["passwordSaveDeclines"] = 0
             proof["passwordPromptAbsentAtCaptures"] = false
             proof["providerAllowActions"] = 0
@@ -700,9 +763,11 @@ final class ExistingAriUITests: XCTestCase {
 
     private func enterFictionalDescription(_ description: XCUIElement) throws {
         let text = "Coffee 4.25" // Fixed PUBLIC fictional input only, never account credentials.
-        let deadline = Date().addingTimeInterval(30) // Shared across all characters, no retry/reset.
+        let deadline = Date().addingTimeInterval(30) // Shared across all characters AND tutorial; no retry/reset.
+        fictionalDescriptionDeadline = deadline
+        defer { fictionalDescriptionDeadline = nil }
         description.tap()
-        try waitForOwnedKeyboard(until:deadline)
+        try waitForFictionalDescriptionKeyboard(until:deadline)
         let chars = Array(text)
         for index in chars.indices {
             guard Date() < deadline else { throw Failure.step(.AI_description_mismatch) }
