@@ -118,6 +118,20 @@ def validate_partial_ai_checkpoint(proof,source,anchor):
  return {'status':'VALIDATED_PARTIAL_AI_NOT_RELEASE_ACCEPTED','providerAllowActions':1,'providerHttpRequestCount':'NOT_INSTRUMENTED','nativeAIResult':result,'nativeLowConfidence':low,'aiSuggestionPassed':result in {'HIGH_CONFIDENCE_VISIBLE_CATEGORY_TYPE','LOW_CONFIDENCE_EDIT_EXITED'},'relevantCases':{k:'PASS'for k in sorted(required)},'quickPathContinueActions':count,'quickPathTutorialContext':context,'passwordSaveDeclines':proof['passwordSaveDeclines'],'coldRetainedSession':'PASS'if cases.get('coldRetainedSession')=='PASS'else 'NOT_CHECKPOINTED'}
 
 
+XCT_ISSUE_TYPES={'SYSTEM','ASSERTION','THROWN_ERROR','UNCAUGHT_EXCEPTION','PERFORMANCE','UNMATCHED_EXPECTED','OTHER'}
+XCT_ERROR_DOMAINS={'XCTEST_EXPECTATION','NONE','POSIX','COCOA','MACH','OSSTATUS','URL','OTHER'}
+def validate_xct_issue_diagnostic(value):
+ ensure(type(value)is dict and set(value)=={'schema','issueType','isFailure','hasAssociatedError','errorDomain','codePresent','posixCode'},'xct_issue_keys')
+ ensure(type(value['schema'])is int and value['schema']==1,'xct_issue_schema')
+ ensure(type(value['issueType'])is str and value['issueType']in XCT_ISSUE_TYPES and type(value['errorDomain'])is str and value['errorDomain']in XCT_ERROR_DOMAINS,'xct_issue_enums')
+ ensure(value['isFailure']is True and type(value['hasAssociatedError'])is bool and type(value['codePresent'])is bool,'xct_issue_booleans')
+ ensure(type(value['posixCode'])is int and 0<=value['posixCode']<=255,'xct_issue_code_bound')
+ ensure((value['errorDomain']=='NONE')==(not value['hasAssociatedError']),'xct_issue_domain_presence')
+ if value['codePresent']:ensure(value['errorDomain']=='POSIX'and value['hasAssociatedError'],'xct_issue_code_domain')
+ else:ensure(value['posixCode']==0,'xct_issue_absent_code')
+ return {k:value[k]for k in sorted(value)}
+
+
 def export_partial(root,destination,spec,expected_anchor=None):
  proof=json.loads(fixed_read(root,'Documents/AriPassedCaptures/proof.json',65536))
  auth=initial_auth(proof,spec['sourceCommit'])

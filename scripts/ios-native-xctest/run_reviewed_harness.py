@@ -22,7 +22,7 @@ import time
 HERE = Path(__file__).resolve().parent
 from safe_export import ExportError, clean_native_environment, sanitize_proof, validate_native_png
 from installed_macho import InstalledMachOError, inspect_installed_macho
-from partial_failure_export import export_partial, fixed_read, validate_report_diagnostic, validate_ai_editor_progress, validate_password_guard_diagnostic, validate_signed_out_diagnostic
+from partial_failure_export import export_partial, fixed_read, validate_report_diagnostic, validate_ai_editor_progress, validate_password_guard_diagnostic, validate_signed_out_diagnostic, validate_xct_issue_diagnostic
 ALLOWED_CAPTURES = {'01-home.png', '02-weekly.png', '03-monthly.png'}
 
 
@@ -211,9 +211,9 @@ def safe_read_failure_reason(error):
 
 
 def validate_stage_progress(value):
-    require(type(value)is dict and set(value)=={'schema','stage','testBodyEntered','ownThrowRecorded'},'stage_progress_keys')
+    require(type(value)is dict and set(value)=={'schema','stage','testBodyEntered','ownThrowRecorded','launchReturned'},'stage_progress_keys')
     require(type(value['schema'])is int and value['schema']==1 and type(value['stage'])is str and value['stage']in SAFE_SWIFT_STAGES,'stage_progress_enum')
-    require(type(value['testBodyEntered'])is bool and type(value['ownThrowRecorded'])is bool,'stage_progress_booleans')
+    require(type(value['testBodyEntered'])is bool and type(value['ownThrowRecorded'])is bool and type(value['launchReturned'])is bool,'stage_progress_booleans')
     return {k:value[k]for k in sorted(value)}
 
 
@@ -296,6 +296,12 @@ def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned
             payload['signedOutDiagnostic'] = validate_signed_out_diagnostic(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/signed-out-diagnostic.json',4096)))
         except (Stop,OSError,ValueError,TypeError,KeyError) as signed_out_error:
             payload['signedOutDiagnosticUnavailableReason'] = safe_read_failure_reason(signed_out_error)
+    if error.phase == 'harness_test':
+        try:
+            root = owned_runner_root(udid, runner_bundle, owned_state)
+            payload['xctIssueDiagnostic'] = validate_xct_issue_diagnostic(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/xct-issue-diagnostic.json',2048)))
+        except (Stop,OSError,ValueError,TypeError,KeyError) as issue_error:
+            payload['xctIssueDiagnosticUnavailableReason'] = safe_read_failure_reason(issue_error)
     destination = temp_root/'ari-native-xctest-diagnostics'
     try:
         require(not destination.exists(), 'safe_diagnostic_output_must_be_fresh')

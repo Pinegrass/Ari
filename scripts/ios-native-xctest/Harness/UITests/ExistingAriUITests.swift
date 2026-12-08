@@ -1,9 +1,69 @@
 import XCTest
+import Foundation
+
+// No global actor and no XCUI calls: record(_:) may be invoked outside MainActor.
+// The lock protects the one-attempt sink; failed diagnostics never create XCTest issues.
+private final class NativeIssueSink: @unchecked Sendable {
+    private let lock = NSLock()
+    private var didAttempt = false
+
+    func recordFirstFailure(_ issue: XCTIssue) {
+        // Xcode26 introduced isFailure; actual pinned simulator is26.5, target remains17.
+        if #available(iOS 26.0, *) { guard issue.isFailure else { return } }
+        guard lock.try() else { return }
+        defer { lock.unlock() }
+        guard !didAttempt else { return }
+        didAttempt = true // Reserve before Foundation/serialization; no recursive diagnostic loop.
+        let kind: String
+        switch issue.type {
+        case .system: kind = "SYSTEM"
+        case .assertionFailure: kind = "ASSERTION"
+        case .thrownError: kind = "THROWN_ERROR"
+        case .uncaughtException: kind = "UNCAUGHT_EXCEPTION"
+        case .performanceRegression: kind = "PERFORMANCE"
+        case .unmatchedExpectedFailure: kind = "UNMATCHED_EXPECTED"
+        @unknown default: kind = "OTHER"
+        }
+        var domain = "NONE"
+        var codePresent = false
+        var posixCode = 0
+        let hasError = issue.associatedError != nil
+        if let associated = issue.associatedError {
+            let error = associated as NSError
+            switch error.domain {
+            case NSPOSIXErrorDomain:
+                domain = "POSIX"
+                if (0...255).contains(error.code) { codePresent = true; posixCode = error.code }
+            case XCTestErrorDomain: domain = "XCTEST_EXPECTATION" // Public expectation-wait domain only, not launch diagnosis.
+            case NSCocoaErrorDomain: domain = "COCOA"
+            case NSMachErrorDomain: domain = "MACH"
+            case NSOSStatusErrorDomain: domain = "OSSTATUS"
+            case NSURLErrorDomain: domain = "URL"
+            default: domain = "OTHER"
+            }
+        }
+        let safe: [String:Any] = ["schema":1,"issueType":kind,"isFailure":true,
+            "hasAssociatedError":hasError,"errorDomain":domain,"codePresent":codePresent,"posixCode":posixCode]
+        do {
+            let directory = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
+                .appendingPathComponent("AriSafeDiagnostic",isDirectory:true)
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+            try JSONSerialization.data(withJSONObject:safe,options:[.sortedKeys])
+                .write(to:directory.appendingPathComponent("xct-issue-diagnostic.json"),options:.atomic)
+        } catch { /* Never assert, call record, log or serialize the failure itself. */ }
+    }
+}
 
 // English, normal-UI, isolated-fictional-fixture acceptance only.
 // No app arguments, launchEnvironment, auth URLs, token or storage injection.
 @MainActor
 final class ExistingAriUITests: XCTestCase {
+    private nonisolated let nativeIssueSink = NativeIssueSink()
+    nonisolated override func record(_ issue: XCTIssue) {
+        nativeIssueSink.recordFirstFailure(issue)
+        super.record(issue) // ALWAYS preserve XCTest's original failure/halting behavior.
+    }
+    private var launchReturned = false
     private let ari = XCUIApplication(bundleIdentifier: "com.pinegrass.ari")
     private var proof: [String: Any] = ["schema": 1, "cases": [String: String]()]
     private var captures = [String]()
@@ -209,7 +269,7 @@ final class ExistingAriUITests: XCTestCase {
         let directory = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
             .appendingPathComponent("AriSafeDiagnostic",isDirectory:true)
         let safe: [String:Any] = ["schema":1,"stage":diagnosticStage.rawValue,
-                                 "testBodyEntered":testBodyEntered,"ownThrowRecorded":ownThrowRecorded]
+                                 "testBodyEntered":testBodyEntered,"ownThrowRecorded":ownThrowRecorded,"launchReturned":launchReturned]
         do {
             try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
             try JSONSerialization.data(withJSONObject:safe,options:[.sortedKeys])
@@ -1023,7 +1083,11 @@ final class ExistingAriUITests: XCTestCase {
         do {
             // No matching Ari build exists in this harness or its target dependencies.
             diagnosticStage = .launch
+            launchReturned = false
+            writeStageProgress()
             ari.launch()
+            launchReturned = true
+            writeStageProgress()
             guard !exists("More") else { throw Failure.step(.unexpected_preexisting_session) }
             diagnosticStage = .initial_login
             try loginNormally()
@@ -1036,7 +1100,11 @@ final class ExistingAriUITests: XCTestCase {
             try inspectAIEntryWithoutSaving()
             diagnosticStage = .cold_retained
             ari.terminate()
+            launchReturned = false
+            writeStageProgress()
             ari.launch()
+            launchReturned = true
+            writeStageProgress()
             try assertHome()
             casePassed("coldRetainedSession")
             try writeProof()
@@ -1051,7 +1119,11 @@ final class ExistingAriUITests: XCTestCase {
             try waitSignedOutRoot("POST_LOGOUT")
             diagnosticStage = .cold_signed_out
             ari.terminate()
+            launchReturned = false
+            writeStageProgress()
             ari.launch()
+            launchReturned = true
+            writeStageProgress()
             try waitSignedOutRoot("COLD_SIGNED_OUT")
             casePassed("normalLogoutAndColdSignedOut")
             try writeProof()
