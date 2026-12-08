@@ -22,7 +22,7 @@ import time
 HERE = Path(__file__).resolve().parent
 from safe_export import ExportError, clean_native_environment, sanitize_proof, validate_native_png
 from installed_macho import InstalledMachOError, inspect_installed_macho
-from partial_failure_export import export_partial, fixed_read, validate_report_diagnostic, validate_ai_editor_progress, validate_password_guard_diagnostic, validate_signed_out_diagnostic, validate_xct_issue_diagnostic
+from partial_failure_export import export_partial, fixed_read, validate_report_diagnostic, validate_ai_editor_progress, validate_password_guard_diagnostic, validate_signed_out_diagnostic, validate_xct_issue_diagnostic, validate_capture_boundary_diagnostic
 ALLOWED_CAPTURES = {'01-home.png', '02-weekly.png', '03-monthly.png'}
 
 
@@ -302,6 +302,12 @@ def publish_failure_diagnostic(error, temp_root, udid, runner_bundle=None, owned
             payload['xctIssueDiagnostic'] = validate_xct_issue_diagnostic(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/xct-issue-diagnostic.json',2048)))
         except (Stop,OSError,ValueError,TypeError,KeyError) as issue_error:
             payload['xctIssueDiagnosticUnavailableReason'] = safe_read_failure_reason(issue_error)
+    if error.phase == 'harness_test':
+        try:
+            root = owned_runner_root(udid, runner_bundle, owned_state)
+            payload['captureBoundaryDiagnostic'] = validate_capture_boundary_diagnostic(json.loads(fixed_read(root,'Documents/AriSafeDiagnostic/capture-boundary-diagnostic.json',2048)))
+        except (Stop,OSError,ValueError,TypeError,KeyError) as boundary_error:
+            payload['captureBoundaryDiagnosticUnavailableReason'] = safe_read_failure_reason(boundary_error)
     destination = temp_root/'ari-native-xctest-diagnostics'
     try:
         require(not destination.exists(), 'safe_diagnostic_output_must_be_fresh')

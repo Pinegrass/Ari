@@ -539,6 +539,38 @@ final class ExistingAriUITests: XCTestCase {
         try data.write(to: output.appendingPathComponent("proof.json"), options: .atomic)
     }
 
+    private enum CaptureBoundaryPhase: String { case PRE, POST }
+
+    private func persistCaptureBoundary(_ image: String, phase: CaptureBoundaryPhase, recovery: Int,
+                                        produced: Bool, discarded: Bool, priorDiscarded: Bool, accepted: Bool) {
+        let safe: [String:Any] = ["schema":1,"image":image,"phase":phase.rawValue,"recoveryCounter":recovery,
+            "pngProduced":produced,"pngDiscarded":discarded,"priorPngDiscarded":priorDiscarded,"accepted":accepted]
+        let directory = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0].appendingPathComponent("AriSafeDiagnostic",isDirectory:true)
+        do {
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+            try JSONSerialization.data(withJSONObject:safe,options:[.sortedKeys]).write(to:directory.appendingPathComponent("capture-boundary-diagnostic.json"),options:.atomic)
+        } catch { /* Fixed metadata only; never retain an image or private value here. */ }
+    }
+
+    private func exactCaptureRecoveryRoot(marker: String) -> XCUIElement? {
+        let phase = currentLoginGeneration == 0 ? "initial" : "relogin"
+        let checks = (proof["credentialChecks"] as? [String:[String:Bool]])?[phase] ?? [:]
+        guard Set(["More","Recorded net cash flow"]).contains(marker), checks.count == 5, checks.values.allSatisfy({$0}),
+              (proof["cases"] as? [String:String])?["normalFixtureEmailLogin"] == "PASS",
+              ari.state == .runningForeground, exists(marker), !unexpectedSystemInterruption,
+              ari.secureTextFields.count == 0,
+              !ari.textFields.matching(NSPredicate(format:"label == %@ OR placeholderValue == %@","Email","you@example.com")).firstMatch.exists,
+              !ari.staticTexts[email].exists, !exists("Continue with Ari"), !exists("Something went wrong") else { return nil }
+        // Unknown/multiple alerts are never acted on. The one observed exact dialog is allowed.
+        for app in [ari,springboard] {
+            let alerts = app.alerts
+            guard alerts.count == 0 || (alerts.count == 1 && savePasswordSignature(alerts.firstMatch)) else { return nil }
+        }
+        let known = [ari,springboard].filter { savePasswordSignature($0) }
+        guard known.count == 1 else { return nil } // Ambiguous/unknown UI STOP, no generic action.
+        return known[0]
+    }
+
     private func capturePassedCore(_ name: String, marker: String, monthly: Bool? = nil) throws {
         func guardCapture(allowKnownDecline: Bool) throws {
             if !allowKnownDecline { try assertNoSavePasswordPrompt() } // Post-image is read-only/rejecting.
@@ -555,14 +587,55 @@ final class ExistingAriUITests: XCTestCase {
             if allowKnownDecline { try dismissKnownSavePasswordIfPresent() }
             try assertNoSavePasswordPrompt()
         }
-        try guardCapture(allowKnownDecline:true)
-        let data = XCUIScreen.main.screenshot().pngRepresentation
-        try guardCapture(allowKnownDecline:false) // Reject a foreground/auth/period transition before any bytes are kept.
-        try FileManager.default.createDirectory(at:output,withIntermediateDirectories:true)
-        try data.write(to:output.appendingPathComponent(name),options:.atomic)
-        captures.append(name)
-        proof["passwordPromptAbsentAtCaptures"] = true
-        try writeProof()
+        let image: String
+        switch name {
+        case "01-home.png": image = "HOME"
+        case "02-weekly.png": image = "WEEKLY"
+        case "03-monthly.png": image = "MONTHLY"
+        default: throw Failure.step(.capture_privacy_guard)
+        }
+        var priorDiscarded = false
+        var recovery = 0
+        for attempt in 0..<2 {
+            var phase: CaptureBoundaryPhase = .PRE
+            var candidate: Data? = nil
+            var produced = false
+            persistCaptureBoundary(image,phase:phase,recovery:recovery,produced:false,discarded:false,priorDiscarded:priorDiscarded,accepted:false)
+            do {
+                try guardCapture(allowKnownDecline:true)
+                candidate = XCUIScreen.main.screenshot().pngRepresentation
+                produced = true
+                phase = .POST
+                persistCaptureBoundary(image,phase:phase,recovery:recovery,produced:true,discarded:false,priorDiscarded:priorDiscarded,accepted:false)
+                try guardCapture(allowKnownDecline:false) // ALWAYS read-only and strict.
+                guard let acceptedImage = candidate else { throw Failure.step(.capture_privacy_guard) }
+                // No PNG file or capture-list append exists before BOTH guards complete.
+                try FileManager.default.createDirectory(at:output,withIntermediateDirectories:true)
+                try acceptedImage.write(to:output.appendingPathComponent(name),options:.atomic)
+                captures.append(name)
+                proof["passwordPromptAbsentAtCaptures"] = true
+                try writeProof()
+                persistCaptureBoundary(image,phase:phase,recovery:recovery,produced:true,discarded:false,priorDiscarded:priorDiscarded,accepted:true)
+                return
+            } catch {
+                candidate = nil // DISCARD any first PNG BEFORE metadata/recovery UI; never reuse it.
+                priorDiscarded = priorDiscarded || produced
+                persistCaptureBoundary(image,phase:phase,recovery:recovery,produced:produced,discarded:produced,priorDiscarded:priorDiscarded,accepted:false)
+                guard attempt == 0, let failure = error as? Failure else { throw error }
+                switch failure {
+                case .step(.password_prompt_still_present):
+                    guard let root = exactCaptureRecoveryRoot(marker:marker) else { throw error }
+                    recovery = 1 // Reserve the ONLY recovery before any action or settling.
+                    persistCaptureBoundary(image,phase:phase,recovery:recovery,produced:produced,discarded:produced,priorDiscarded:priorDiscarded,accepted:false)
+                    try declineExactSavePassword(root) // Existing max1/login, max2 total; reserved means wait-only.
+                    try assertNoSavePasswordPrompt()
+                    continue // Rerun every guard and take a NEW original native image.
+                default: throw error
+                }
+            }
+        }
+        throw Failure.step(.capture_privacy_guard) // No third attempt.
+
     }
 
     private func loginScroll(_ secret: XCUIElement) throws -> XCUIElement {

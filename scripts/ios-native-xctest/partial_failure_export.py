@@ -132,6 +132,16 @@ def validate_xct_issue_diagnostic(value):
  return {k:value[k]for k in sorted(value)}
 
 
+def validate_capture_boundary_diagnostic(value):
+ ensure(type(value)is dict and set(value)=={'schema','image','phase','recoveryCounter','pngProduced','pngDiscarded','priorPngDiscarded','accepted'},'capture_boundary_keys')
+ ensure(type(value['schema'])is int and value['schema']==1 and type(value['image'])is str and value['image']in {'HOME','WEEKLY','MONTHLY'} and type(value['phase'])is str and value['phase']in {'PRE','POST'},'capture_boundary_enums')
+ ensure(type(value['recoveryCounter'])is int and 0<=value['recoveryCounter']<=1,'capture_boundary_budget')
+ ensure(all(type(value[k])is bool for k in ('pngProduced','pngDiscarded','priorPngDiscarded','accepted')),'capture_boundary_booleans')
+ ensure(not value['pngDiscarded']or value['pngProduced'],'capture_boundary_discard_without_image')
+ ensure(not value['accepted']or(value['phase']=='POST'and value['pngProduced']and not value['pngDiscarded']),'capture_boundary_acceptance')
+ return {k:value[k]for k in sorted(value)}
+
+
 def export_partial(root,destination,spec,expected_anchor=None):
  proof=json.loads(fixed_read(root,'Documents/AriPassedCaptures/proof.json',65536))
  auth=initial_auth(proof,spec['sourceCommit'])
