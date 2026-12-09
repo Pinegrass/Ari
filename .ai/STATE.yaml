@@ -1,6 +1,6 @@
 {
   "project": "Ari",
-  "updated_at": "2026-12-08",
+  "updated_at": "2026-12-10",
   "checkpoint_scope": "CLOUD_BOUNDED_NATIVE_PASS_IOS_STORE_PENDING",
   "release_status": "ANDROID_PUBLIC_IOS_DRAFT_UNSUBMITTED",
   "pricing": "free",
@@ -3015,5 +3015,20 @@
     "newPaidSessions": 0,
     "otaPublished": false
   },
-  "browser_ui_status": "DEFERRED_BY_USER_CONTINUE_CLOUD_TESTS_ONLY_NO_REOPEN_REQUEST"
+  "browser_ui_status": "IAB_RESUMED_APPLE_LOGIN_AND_GOOGLE_VERIFICATION_REQUIRED",
+  "current_user_request": "UPLOAD_SCREENSHOTS_SUBMIT_IOS11_FINISH_ANDROID_PUSH",
+  "store_push_2026_12_10": {
+    "preflight_receipt": "D:/Codex/Artifacts/Ari/2026-12-10/store-and-push-preflight.json",
+    "apple": "EXPIRED_SESSION_PASSWORD_REQUIRED_NOT_SUBMITTED_THIS_TURN",
+    "google": "DEV_PASSWORD_VERIFICATION_REQUIRED",
+    "expo": "AUTHENTICATED_FCM_V1_ASSOCIATION_MISSING_UPLOAD_DIALOG_PREPARED",
+    "screenshot_hashes_verified": 4,
+    "unrelated_keys_used": false,
+    "keys_created_or_uploaded": false,
+    "browser_tabs": {
+      "apple": "1",
+      "expo": "2",
+      "google": "3"
+    }
+  }
 }

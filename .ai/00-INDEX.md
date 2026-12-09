@@ -9,7 +9,7 @@ Read current release information in this order:
 
 Use their dated receipts and the actual verified repository state. [WORLDWIDE-CANDIDATE-CHECKPOINT](tasks/WORLDWIDE-CANDIDATE-CHECKPOINT.md) is a preserved **6 December historical snapshot**, not authoritative current release state or a cold-start checklist. Preserve its evidence; do not rewrite history to match later outcomes.
 
-Android 1.3.0 (78) is PUBLIC in the approved worldwide scope, mainland China excluded. iOS 1.3.0 (11) is UNSUBMITTED in the last verified Apple draft; current native acceptance and cleanup are tracked in the files above. Phone controls are ENDED. The user selected cloud tests only; browser UI is DEFERRED, no repeat reopen request. Any resumed browser work uses IAB only. Root owns cloud/store/Git operations; Git author and committer must use dev@pinegrass.in.
+Android 1.3.0 (78) is PUBLIC in the approved worldwide scope, mainland China excluded. iOS 1.3.0 (11) is UNSUBMITTED in the last verified Apple draft; current native acceptance and cleanup are tracked in the files above. Phone controls are ENDED. On 10 December the user resumed IAB store/push work; Apple sign-in and Google verification currently require private user input. Any resumed browser work uses IAB only. Root owns cloud/store/Git operations; Git author and committer must use dev@pinegrass.in.
 
 New work/artifacts belong in D:/Codex. Never recreate the retired OneDrive/Documents/ChatGPT workspace. Mobile: C:/Users/Augustus Rex/.codex/worktrees/ari-global-android/Ari. Backend: D:/Codex/Worktrees/ari-backend-p0-review. Public web: C:/Users/Augustus Rex/.codex/worktrees/ari-public-web-polish/ari-web-auth-review. Other or historical checkouts require explicit current provenance.
 

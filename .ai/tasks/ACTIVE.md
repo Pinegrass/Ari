@@ -1,3 +1,9 @@
+## 10 December 2026 - browser release work resumed
+
+User explicitly requested screenshot upload, App Store build11 submission and Android push setup on autopilot. Prior cloud-only/browser-deferred instruction is superseded. IAB browser2 connected; root created Apple tab1, Expo tab2 and Google tab3. Apple session expired and is at dev@pinegrass.in password sign-in; Google requires password verification for dev@pinegrass.in before the Ari-only service-account keys page. No password or key was read. Expo is authenticated; com.pinegrass.ari FCM V1 association is STILL MISSING, only unrelated saved keys exist and were not used. Upload-new-key dialog prepared. No key created/uploaded, screenshot uploaded or store submission made this turn.
+
+All four final native screenshot hashes reverified; production/staging health healthy356/maintenancefalse. Current receipt D:/Codex/Artifacts/Ari/2026-12-10/store-and-push-preflight.json. Next: user completes Apple sign-in and Google verification in prepared IAB tabs and returns control. Then finish screenshots/submission using preserved review credentials and only Ari-scoped FCM key. New private credential creation/upload must be completed by the user at the prepared step. Keep keys/passwords/codes out of chat. No phone controls, paid session, OTA, new role grant or master push. Existing free worldwide scope exceptChina and dev@ Git identity retained.
+
 # Active release work - 8 December 2026
 
 Cloud native checkpoint COMPLETE: V17 run48040291467 PASS, actual visible high-confidence AI, reports, cold sessions, logout/relogin,89offline/10nativecases; three native originals verified and viewed. Financial6/2/2 hashes preserved, temporary account/CI secrets/vault cleaned. No further cloud native test is required now.

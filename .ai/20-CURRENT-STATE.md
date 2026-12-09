@@ -1,3 +1,9 @@
+## 10 December 2026 - browser release work resumed
+
+User explicitly requested screenshot upload, App Store build11 submission and Android push setup on autopilot. Prior cloud-only/browser-deferred instruction is superseded. IAB browser2 connected; root created Apple tab1, Expo tab2 and Google tab3. Apple session expired and is at dev@pinegrass.in password sign-in; Google requires password verification for dev@pinegrass.in before the Ari-only service-account keys page. No password or key was read. Expo is authenticated; com.pinegrass.ari FCM V1 association is STILL MISSING, only unrelated saved keys exist and were not used. Upload-new-key dialog prepared. No key created/uploaded, screenshot uploaded or store submission made this turn.
+
+All four final native screenshot hashes reverified; production/staging health healthy356/maintenancefalse. Current receipt D:/Codex/Artifacts/Ari/2026-12-10/store-and-push-preflight.json. Next: user completes Apple sign-in and Google verification in prepared IAB tabs and returns control. Then finish screenshots/submission using preserved review credentials and only Ari-scoped FCM key. New private credential creation/upload must be completed by the user at the prepared step. Keep keys/passwords/codes out of chat. No phone controls, paid session, OTA, new role grant or master push. Existing free worldwide scope exceptChina and dev@ Git identity retained.
+
 # Current release state - 8 December 2026
 
 **Cloud iOS candidate PASSED; Android 1.3.0 (78) is public in the approved worldwide scope except mainland China. iOS 1.3.0 (11) remains UNSUBMITTED in the last verified App Store draft. This is not a worldwide iOS release claim.**
