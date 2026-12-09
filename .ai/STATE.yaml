@@ -1,8 +1,8 @@
 {
   "project": "Ari",
   "updated_at": "2026-12-10",
-  "checkpoint_scope": "CLOUD_BOUNDED_NATIVE_PASS_IOS_STORE_PENDING",
-  "release_status": "ANDROID_PUBLIC_IOS_DRAFT_UNSUBMITTED",
+  "checkpoint_scope": "IOS_STORE_SUBMITTED_IN_REVIEW_ANDROID_PUSH_PRIVATE_STEP_PREPARED",
+  "release_status": "ANDROID_PUBLIC_IOS_IN_REVIEW",
   "pricing": "free",
   "github_actor": "dev-pinegrass",
   "commit_author_and_committer": "dev@pinegrass.in",
@@ -41,8 +41,8 @@
     "testflight": "APPROVED",
     "owner_reported_hang_gone": true,
     "native_positive_ai_after_backend356_verified": true,
-    "app_store_status": "LAST_VERIFIED_READY_FOR_REVIEW_DRAFT_UNSUBMITTED",
-    "submit_clicked": false,
+    "app_store_status": "IN_REVIEW",
+    "submit_clicked": true,
     "content_rights_own": "SAVED_YES",
     "accepted_intro_images": 1,
     "required_medium_png_pixels": [
@@ -53,18 +53,22 @@
       1320,
       2868
     ],
-    "new_authenticated_core_images_accepted": 0,
+    "new_authenticated_core_images_accepted": 3,
     "privacy_version18": "PUBLISHED",
     "free_territories": 174,
     "mainland_china": "EXCLUDED",
     "release_mode": "MANUAL",
-    "asc_state_basis": "LAST_VERIFIED_PRIOR_TO_IAB_FAILURE_NOT_FRESH_REQUERY",
+    "asc_state_basis": "FRESH_IAB_REVIEW_MANAGER",
     "apple_authenticated_prior_checkpoint": true,
     "submit_available_last_verified": true,
     "native_positive_ai_verification_scope": "BOUNDED_STAGING_CANDIDATE_SAME_SOURCE_LINEAGE_NOT_EXACT_PRODUCTION11",
     "exact_production11_binary_acceptance": false,
     "fresh_google_apple_oauth_exercised_this_run": false,
-    "final_screenshot_manifest": "D:\\Codex\\Artifacts\\Ari\\2026-12-08\\ios-store-assets-final-v17\\app-store-screenshot-set.json"
+    "final_screenshot_manifest": "D:\\Codex\\Artifacts\\Ari\\2026-12-08\\ios-store-assets-final-v17\\app-store-screenshot-set.json",
+    "total_accepted_screenshots": 4,
+    "submission_id": "6d2fc687-cb9a-4eea-95b0-1d73d99a3a5b",
+    "submission_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\app-store-build11-submitted-and-push-handoff.json",
+    "public_release_confirmed": false
   },
   "immutable_native_app": {
     "source": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac",
@@ -200,7 +204,7 @@
     "outbox_staging": "OFF",
     "fcm_service_account": "ari-expo-push",
     "fcm_role": "roles/firebasecloudmessaging.admin_ONLY_APPROVED_ROLE",
-    "fcm_private_key_and_upload": "PENDING",
+    "fcm_private_key_and_upload": "PREPARED_USER_PRIVATE_CREATION_AND_UPLOAD_REQUIRED",
     "push_delivery_canary_tap_acceptance": false,
     "ota": "UNCHANGED_NO_PUBLISH",
     "d16_recovery": "PRESERVED",
@@ -240,19 +244,13 @@
     }
   },
   "root_finalization_pending": {
-    "current_full_v16_compile_terminal_and_safe_diagnostics": null,
-    "validated_actual_native_AI_counters_and_result": null,
-    "cold_retained_signedout_cold_repeat_relogin_proof": null,
-    "complete_native_acceptance": null,
-    "final_fixture_financial_preservation": null,
-    "final_owned_fixture_cleanup": null,
-    "DIAGNOSTIC_secret_removal": null,
-    "deferred_IAB_resume_ASC_reverification": null,
-    "Home_weekly_monthly_store_upload": null,
-    "Apple_submission_or_release": null
+    "apple_submission": false,
+    "apple_approval_and_manual_public_release": true,
+    "android_push_private_key_user_step": true,
+    "android_push_association_and_scoped_delivery_verification": true
   },
-  "evidence_authority": "Local safe receipts hashed in evidence-index.json; current job/zero-job manual observation and store checkpoints supplied by root; no cloud reads or credentials read by this continuity task",
-  "latest_result_authority": "V15attempt2 safe telemetry locally verified, both attempts exact launch-window operation/cause UNKNOWN/providerobservedUNKNOWN. Current V16publication85guards/diagnostic bounds from root; nativeCOMPILE/features PENDING. Final current active snapshot only, not task/release acceptance or cleanup. Sourceaa6b current6 bytes independently measured; no agent Git/cloud/browser/vault/provider actions.",
+  "evidence_authority": "Fresh IAB Apple review manager and submission confirmation; four native original screenshot hashes verified; safe receipt at store_push_2026_12_10.receipt. V17 bounded staging test evidence remains independently scoped.",
+  "latest_result_authority": "Apple build11 submitted and In Review; all4 screenshots accepted/persisted. Push owner session authenticated and private key dialogs prepared; no key created/uploaded. No public iOS release or push delivery claim.",
   "prior_v5_terminal_run": {
     "source": "907d847c553c2ba6ea946d39906eb7930518b264",
     "base_tooling_source": "b0725fda679956fbbd3777be4b62d8a3fee7880e",
@@ -294,23 +292,10 @@
   },
   "browser_availability": {
     "policy": "IAB_ONLY",
-    "status": "LAST_OBSERVED_UNAVAILABLE_OPEN_REQUEST_QUEUED_NOT_CONFIRMED",
-    "inventory_browsers": [],
-    "create_browser_tab_iab": "FAILED_ROOT_OBSERVED",
-    "user_reopen_panel_request": "DEFERRED_USER_CONTINUE_CLOUD_TESTS_FOR_NOW",
-    "new_browser_or_native_control_fallback_authorized": false,
-    "root_asc_operations_since_failure": false,
-    "prior_asc_state_freshly_reverified": false,
-    "open_in_codex_asc_request": {
-      "target_kind": "THIS_CHAT_BROWSER_ASC_VERSION_URL",
-      "result_status": "QUEUED",
-      "proves_browser_open": false,
-      "proves_authentication": false
-    },
-    "cua_activity_opened_since_failed_calls_closed": false,
-    "last_root_inventory_observation_utc": "2026-12-08T04:25Z",
-    "ui_work_phase": "DEFERRED_BY_USER_CLOUD_TESTS_CONTINUE",
-    "repeat_reopen_request_now": false
+    "status": "CONNECTED",
+    "appleAuthenticated": true,
+    "ownerGoogleAuthenticated": true,
+    "ui_work_phase": "APPLE_SUBMITTED_PUSH_PRIVATE_CREDENTIAL_HANDOFF_PREPARED"
   },
   "latest_v6_run": {
     "source": "3a8a9f47f015fa4a38178a4f0ddf60d3aa612dba",
@@ -2073,7 +2058,7 @@
     "full_release_accepted": false,
     "native_AI_or_cold_retained_result_proof_exported": false
   },
-  "snapshot_status": "FINAL_CURRENT_SNAPSHOT_NOT_RELEASE_ACCEPTANCE",
+  "snapshot_status": "CURRENT_10_DECEMBER_APPLE_IN_REVIEW",
   "prior_full_v15_run": {
     "source": "6f9e9d6d317534988f0b48f93693bd79392bf9ca",
     "run_id": 48007505215,
@@ -2955,6 +2940,43 @@
           "other_private_launch_domains": "OTHER_NO_CAUSE_CLAIM"
         }
       }
+    },
+    "before_2026_12_10_apple_submission": {
+      "root_finalization_pending": {
+        "current_full_v16_compile_terminal_and_safe_diagnostics": null,
+        "validated_actual_native_AI_counters_and_result": null,
+        "cold_retained_signedout_cold_repeat_relogin_proof": null,
+        "complete_native_acceptance": null,
+        "final_fixture_financial_preservation": null,
+        "final_owned_fixture_cleanup": null,
+        "DIAGNOSTIC_secret_removal": null,
+        "deferred_IAB_resume_ASC_reverification": null,
+        "Home_weekly_monthly_store_upload": null,
+        "Apple_submission_or_release": null
+      },
+      "browser_availability": {
+        "policy": "IAB_ONLY",
+        "status": "LAST_OBSERVED_UNAVAILABLE_OPEN_REQUEST_QUEUED_NOT_CONFIRMED",
+        "inventory_browsers": [],
+        "create_browser_tab_iab": "FAILED_ROOT_OBSERVED",
+        "user_reopen_panel_request": "DEFERRED_USER_CONTINUE_CLOUD_TESTS_FOR_NOW",
+        "new_browser_or_native_control_fallback_authorized": false,
+        "root_asc_operations_since_failure": false,
+        "prior_asc_state_freshly_reverified": false,
+        "open_in_codex_asc_request": {
+          "target_kind": "THIS_CHAT_BROWSER_ASC_VERSION_URL",
+          "result_status": "QUEUED",
+          "proves_browser_open": false,
+          "proves_authentication": false
+        },
+        "cua_activity_opened_since_failed_calls_closed": false,
+        "last_root_inventory_observation_utc": "2026-12-08T04:25Z",
+        "ui_work_phase": "DEFERRED_BY_USER_CLOUD_TESTS_CONTINUE",
+        "repeat_reopen_request_now": false
+      },
+      "snapshot_status": "FINAL_CURRENT_SNAPSHOT_NOT_RELEASE_ACCEPTANCE",
+      "evidence_authority": "Local safe receipts hashed in evidence-index.json; current job/zero-job manual observation and store checkpoints supplied by root; no cloud reads or credentials read by this continuity task",
+      "latest_result_authority": "V15attempt2 safe telemetry locally verified, both attempts exact launch-window operation/cause UNKNOWN/providerobservedUNKNOWN. Current V16publication85guards/diagnostic bounds from root; nativeCOMPILE/features PENDING. Final current active snapshot only, not task/release acceptance or cleanup. Sourceaa6b current6 bytes independently measured; no agent Git/cloud/browser/vault/provider actions."
     }
   },
   "authoritative_current_native_checkpoint": "current_full_v17_run",
@@ -3015,20 +3037,25 @@
     "newPaidSessions": 0,
     "otaPublished": false
   },
-  "browser_ui_status": "IAB_RESUMED_APPLE_LOGIN_AND_GOOGLE_VERIFICATION_REQUIRED",
+  "browser_ui_status": "IAB_CONNECTED_APPLE_SUBMITTED_PUSH_DIALOGS_PREPARED",
   "current_user_request": "UPLOAD_SCREENSHOTS_SUBMIT_IOS11_FINISH_ANDROID_PUSH",
   "store_push_2026_12_10": {
     "preflight_receipt": "D:/Codex/Artifacts/Ari/2026-12-10/store-and-push-preflight.json",
-    "apple": "EXPIRED_SESSION_PASSWORD_REQUIRED_NOT_SUBMITTED_THIS_TURN",
-    "google": "DEV_PASSWORD_VERIFICATION_REQUIRED",
-    "expo": "AUTHENTICATED_FCM_V1_ASSOCIATION_MISSING_UPLOAD_DIALOG_PREPARED",
+    "apple": "BUILD11_SUBMITTED_IN_REVIEW",
+    "google": "EXISTING_OWNER_AUTHENTICATED_ARI_KEYS_PAGE_JSON_CREATE_DIALOG_PREPARED",
+    "expo": "AUTHENTICATED_FCM_MISSING_UPLOAD_NEW_KEY_DIALOG_PREPARED",
     "screenshot_hashes_verified": 4,
     "unrelated_keys_used": false,
     "keys_created_or_uploaded": false,
     "browser_tabs": {
-      "apple": "1",
-      "expo": "2",
-      "google": "3"
-    }
+      "expo": "1",
+      "apple": "2",
+      "google_owner": "3"
+    },
+    "new_screenshots_uploaded": 3,
+    "total_screenshots_accepted": 4,
+    "receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\app-store-build11-submitted-and-push-handoff.json",
+    "pending_user_action": "CREATE_JSON_PRIVATE_KEY_FOR_EXISTING_ARI_PUSH_ACCOUNT_AND_UPLOAD_SAVE_IN_EXPO",
+    "private_takeover_requested": false
   }
 }
