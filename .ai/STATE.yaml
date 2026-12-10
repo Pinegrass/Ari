@@ -204,7 +204,7 @@
     "outbox_staging": "OFF",
     "fcm_service_account": "ari-expo-push",
     "fcm_role": "roles/firebasecloudmessaging.admin_ONLY_APPROVED_ROLE",
-    "fcm_private_key_and_upload": "BLOCKED_USER_REPORTED_IAM_DISABLE_SERVICE_ACCOUNT_KEY_CREATION",
+    "fcm_private_key_and_upload": "ARI_POLICY_EXCEPTION_SAVED_PRIVATE_USER_CREATE_UPLOAD_SAVE_PENDING",
     "push_delivery_canary_tap_acceptance": false,
     "ota": "UNCHANGED_NO_PUBLISH",
     "d16_recovery": "PRESERVED",
@@ -248,12 +248,13 @@
     "apple_approval_and_manual_public_release": true,
     "android_push_private_key_user_step": true,
     "android_push_association_and_scoped_delivery_verification": true,
-    "android_push_org_policy_resolution": true,
+    "android_push_org_policy_resolution": false,
     "temporary_policy_admin_role_approval": false,
     "ari_project_policy_exception_approval": false,
-    "apply_approved_ari_project_policy_exception": true,
+    "apply_approved_ari_project_policy_exception": false,
     "private_ari_key_setup_then_restore_inherited_block": true,
-    "remove_extra_policy_admin_role": false
+    "remove_extra_policy_admin_role": false,
+    "restore_inherited_ari_policy_after_key_setup": true
   },
   "evidence_authority": "Fresh IAB Apple review manager and submission confirmation; four native original screenshot hashes verified; safe receipt at store_push_2026_12_10.receipt. V17 bounded staging test evidence remains independently scoped.",
   "latest_result_authority": "Apple build11 submitted and In Review; all4 screenshots accepted/persisted. Push owner session authenticated and private key dialogs prepared; no key created/uploaded. No public iOS release or push delivery claim.",
@@ -298,10 +299,8 @@
   },
   "browser_availability": {
     "policy": "IAB_ONLY",
-    "status": "NOT_AVAILABLE_FRESH_INVENTORY_EMPTY",
-    "open_in_codex_policy_page": "QUEUED",
-    "proves_open_or_connection": false,
-    "native_fallback_used": false
+    "status": "CONNECTED",
+    "ui_work_phase": "PRIVATE_KEY_CREATE_AND_EXPO_UPLOAD_PREPARED"
   },
   "latest_v6_run": {
     "source": "3a8a9f47f015fa4a38178a4f0ddf60d3aa612dba",
@@ -3043,31 +3042,28 @@
     "newPaidSessions": 0,
     "otaPublished": false
   },
-  "browser_ui_status": "IAB_INTERRUPTED_AFTER_PERMANENT_ROLE_SAVED_REOPEN_QUEUED",
+  "browser_ui_status": "IAB_CONNECTED_ARI_POLICY_EXCEPTION_SAVED_PRIVATE_KEY_DIALOGS_PREPARED",
   "current_user_request": "UPLOAD_SCREENSHOTS_SUBMIT_IOS11_FINISH_ANDROID_PUSH",
   "store_push_2026_12_10": {
     "preflight_receipt": "D:/Codex/Artifacts/Ari/2026-12-10/store-and-push-preflight.json",
     "apple": "BUILD11_SUBMITTED_IN_REVIEW",
-    "google": "PERMANENT_ORG_POLICY_ADMIN_SAVED_VERIFIED_ARI_EXCEPTION_APPROVED_NOT_SAVED",
+    "google": "ARI_PROJECT_POLICY_OVERRIDE_SAVED_EFFECTIVE_NOT_ENFORCED_PRIVATE_JSON_DIALOG_READY",
     "expo": "AUTHENTICATED_FCM_MISSING_UPLOAD_NEW_KEY_DIALOG_PREPARED",
     "screenshot_hashes_verified": 4,
     "unrelated_keys_used": false,
     "keys_created_or_uploaded": false,
     "browser_tabs": {
-      "expo": "1",
-      "apple_expired_login": "2",
-      "owner_keys": "3",
-      "dev_org_readonly": "4",
-      "org_admin_unsaved_role": "5",
-      "admin_project_policy": "FIND_IN_INVENTORY"
+      "policy": "1",
+      "expo": "2",
+      "ownerKeys": "3"
     },
     "new_screenshots_uploaded": 3,
     "total_screenshots_accepted": 4,
     "receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\app-store-build11-submitted-and-push-handoff.json",
-    "pending_user_action": "REOPEN_IAB_IF_QUEUED_PANEL_DOES_NOT_RECONNECT",
+    "pending_user_action": "PRIVATELY_CREATE_ARI_JSON_KEY_AND_UPLOAD_SAVE_IN_EXPO_THEN_RETURN_CONTROL",
     "private_takeover_requested": false,
     "org_policy_error_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-org-policy-block.json",
-    "organization_policy_changed": false,
+    "organization_policy_changed": true,
     "new_role_grants": true,
     "policy_inspection_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-policy-inspected-temporary-role-prepared.json",
     "prepared_unsaved_role": {
@@ -3101,7 +3097,10 @@
       "priorExpiryAndRemovalRequest": "SUPERSEDED_BY_USER_PERMANENT_REQUEST_AND_EXPLICIT_APPROVAL",
       "removeAfterPushSetup": false
     },
-    "policy_exception_approval": "APPROVED_EXPLICITLY_PENDING_APPLY",
-    "restore_inherited_ari_policy_after_key_setup": true
+    "policy_exception_approval": "APPROVED_AND_APPLIED",
+    "restore_inherited_ari_policy_after_key_setup": true,
+    "policy_change_scope": "ARI_PROJECT_ONLY_ORGANIZATION_DEFAULT_UNCHANGED",
+    "policy_exception_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-ari-project-exception-saved-private-step.json",
+    "ari_key_creation_policy_effective": "NOT_ENFORCED_TEMPORARY_OVERRIDE"
   }
 }
