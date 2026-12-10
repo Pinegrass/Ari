@@ -204,7 +204,7 @@
     "outbox_staging": "OFF",
     "fcm_service_account": "ari-expo-push",
     "fcm_role": "roles/firebasecloudmessaging.admin_ONLY_APPROVED_ROLE",
-    "fcm_private_key_and_upload": "PREPARED_USER_PRIVATE_CREATION_AND_UPLOAD_REQUIRED",
+    "fcm_private_key_and_upload": "BLOCKED_USER_REPORTED_IAM_DISABLE_SERVICE_ACCOUNT_KEY_CREATION",
     "push_delivery_canary_tap_acceptance": false,
     "ota": "UNCHANGED_NO_PUBLISH",
     "d16_recovery": "PRESERVED",
@@ -247,7 +247,8 @@
     "apple_submission": false,
     "apple_approval_and_manual_public_release": true,
     "android_push_private_key_user_step": true,
-    "android_push_association_and_scoped_delivery_verification": true
+    "android_push_association_and_scoped_delivery_verification": true,
+    "android_push_org_policy_resolution": true
   },
   "evidence_authority": "Fresh IAB Apple review manager and submission confirmation; four native original screenshot hashes verified; safe receipt at store_push_2026_12_10.receipt. V17 bounded staging test evidence remains independently scoped.",
   "latest_result_authority": "Apple build11 submitted and In Review; all4 screenshots accepted/persisted. Push owner session authenticated and private key dialogs prepared; no key created/uploaded. No public iOS release or push delivery claim.",
@@ -3037,12 +3038,12 @@
     "newPaidSessions": 0,
     "otaPublished": false
   },
-  "browser_ui_status": "IAB_CONNECTED_APPLE_SUBMITTED_PUSH_DIALOGS_PREPARED",
+  "browser_ui_status": "PUSH_PRIVATE_TAKEOVER_POLICY_BLOCKED_AWAITING_USER_RETURN",
   "current_user_request": "UPLOAD_SCREENSHOTS_SUBMIT_IOS11_FINISH_ANDROID_PUSH",
   "store_push_2026_12_10": {
     "preflight_receipt": "D:/Codex/Artifacts/Ari/2026-12-10/store-and-push-preflight.json",
     "apple": "BUILD11_SUBMITTED_IN_REVIEW",
-    "google": "EXISTING_OWNER_AUTHENTICATED_ARI_KEYS_PAGE_JSON_CREATE_DIALOG_PREPARED",
+    "google": "USER_REPORTED_KEY_CREATION_BLOCKED_BY_IAM_DISABLE_SERVICE_ACCOUNT_KEY_CREATION",
     "expo": "AUTHENTICATED_FCM_MISSING_UPLOAD_NEW_KEY_DIALOG_PREPARED",
     "screenshot_hashes_verified": 4,
     "unrelated_keys_used": false,
@@ -3055,7 +3056,10 @@
     "new_screenshots_uploaded": 3,
     "total_screenshots_accepted": 4,
     "receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\app-store-build11-submitted-and-push-handoff.json",
-    "pending_user_action": "CREATE_JSON_PRIVATE_KEY_FOR_EXISTING_ARI_PUSH_ACCOUNT_AND_UPLOAD_SAVE_IN_EXPO",
-    "private_takeover_requested": false
+    "pending_user_action": "RETURN_BROWSER_CONTROL_FOR_READ_ONLY_POLICY_AND_ROLE_INSPECTION",
+    "private_takeover_requested": true,
+    "org_policy_error_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-org-policy-block.json",
+    "organization_policy_changed": false,
+    "new_role_grants": false
   }
 }
