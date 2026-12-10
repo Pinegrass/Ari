@@ -73,10 +73,10 @@ definitions:
       else
         # CORRECT MECHANISM (confirmed against multiple real-world fixes for this exact
         # "cannot yet be integrated as static libraries: AppCheckCore depends upon
-        # GoogleUtilities and RecaptchaInterop" error — seen identically in Expo+Stripe
+        # GoogleUtilities and RecaptchaInterop" error â€” seen identically in Expo+Stripe
         # monorepo setups): the fix must be `pod 'X', :modular_headers => true` declared
         # INSIDE the target block at Podfile-parse time. A post_install hook runs too
-        # late — CocoaPods already fails the static-library check during dependency
+        # late â€” CocoaPods already fails the static-library check during dependency
         # resolution, before post_install ever executes. A global use_modular_headers!
         # can also conflict with Expo's own config-plugin Podfile injections.
         #
@@ -123,7 +123,7 @@ definitions:
 
       echo "=== Podfile AFTER patch ==="
       cat -n ios/Podfile
-      grep -n "PINEGRASS_MODULAR_HEADERS_PATCH\|modular_headers" ios/Podfile || { echo "ERROR: patch verification failed — marker not found post-insert"; exit 1; }
+      grep -n "PINEGRASS_MODULAR_HEADERS_PATCH\|modular_headers" ios/Podfile || { echo "ERROR: patch verification failed â€” marker not found post-insert"; exit 1; }
 
   capture_podfile_debug: &capture_podfile_debug
     name: Capture patched Podfile as downloadable artifact (debug)
@@ -165,13 +165,13 @@ definitions:
       cat /tmp/fmt_env.sh
 
   fmt_patch: &fmt_patch
-    name: Patch fmt for Xcode 26.4 (RN#55601) — conditional
+    name: Patch fmt for Xcode 26.4 (RN#55601) â€” conditional
     script: |
       #!/usr/bin/env bash
       set -eo pipefail
       source /tmp/fmt_env.sh 2>/dev/null || true
       if [ -z "$FMT_HEADER_PATH" ] || [ ! -f "$FMT_HEADER_PATH" ]; then
-        echo "=== No fmt header found — this app does not vendor fmt directly, or Podfile.lock has no fmt entry. Skipping patch. ==="
+        echo "=== No fmt header found â€” this app does not vendor fmt directly, or Podfile.lock has no fmt entry. Skipping patch. ==="
         exit 0
       fi
       echo "=== Patching $FMT_HEADER_PATH ==="
@@ -201,7 +201,7 @@ definitions:
       if patched
         project.save
       else
-        puts "WARNING: fmt header existed but no 'fmt' target found in Pods.xcodeproj — header-only patch applied, target-level settings skipped"
+        puts "WARNING: fmt header existed but no 'fmt' target found in Pods.xcodeproj â€” header-only patch applied, target-level settings skipped"
       end
       RUBY
 
@@ -218,7 +218,7 @@ definitions:
       WORKSPACE=$(find ios -maxdepth 1 -iname "*.xcworkspace" | head -1)
       test -n "$WORKSPACE" || { echo "ERROR: no .xcworkspace found in ios/"; exit 1; }
       echo "Using workspace: $WORKSPACE"
-      test -f ios/Podfile.lock || { echo "ERROR: Podfile.lock missing — pod install did not run"; exit 1; }
+      test -f ios/Podfile.lock || { echo "ERROR: Podfile.lock missing â€” pod install did not run"; exit 1; }
 
   use_profiles: &use_profiles
     name: Use profiles in Xcode project
@@ -306,7 +306,7 @@ workflows:
           EAS_BUILD_PROFILE=production PINEGRASS_BUILD_PLATFORM=ios node scripts/verify-release-env.mjs
       - <<: *prebuild_ios
       - <<: *diagnose_entitlements
-      - <<: *modular_headers   # Ari uses Firebase — keep this step
+      - <<: *modular_headers   # Ari uses Firebase â€” keep this step
       - <<: *capture_podfile_debug
       - <<: *pod_install
       - <<: *fmt_diagnose
@@ -339,5 +339,17 @@ workflows:
       tag_patterns:
         - pattern: 'v*'
           include: true
+    publishing:
+      <<: *publish_block
+
+  # One replacement candidate for Apple's public-access feedback. The dedicated
+  # branch prepares the exact production binary for native guest verification.
+  # Existing M2 plan, bounded to 30 minutes; publishes to TestFlight only.
+  ari-ios-public-tools-candidate:
+    <<: *ari_ios_build
+    name: Ari - public tools iOS candidate
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    # Manual only after the initial candidate starts; notes must not start paid builds.
     publishing:
       <<: *publish_block

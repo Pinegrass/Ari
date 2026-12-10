@@ -16,7 +16,7 @@
 | Free or paid | Free | Premium gated off in v1 |
 | Category | Finance | Subcategory: Personal Finance |
 | Tags | budget, expense tracker, money manager, savings tracker, tax calculator | Up to 5 |
-| Email | starhunter7@gmail.com | Public contact |
+| Email | PRIVATE_TEST_ACCOUNT_IN_LOCAL_RECEIPT | Public contact |
 | Phone | (optional) | Skip for v1 |
 | Website | https://web-production-7c65f.up.railway.app | Custom domain v1.1 |
 | Privacy Policy URL | https://web-production-7c65f.up.railway.app/privacy | DPDP-compliant, live |
@@ -87,7 +87,7 @@ Ari helps you understand where your money goes, plan smarter budgets, and build 
 ✦ FREE FOREVER (v1)
 Ari v1 is completely free — no ads, no paywall, no subscriptions. Premium features may launch in future versions, but core tracking and Tomo AI coaching will always have a free tier.
 
-DPDP COMPLIANT: Ari complies with India's Digital Personal Data Protection Act 2023. Grievance Officer: starhunter7@gmail.com.
+DPDP COMPLIANT: Ari complies with India's Digital Personal Data Protection Act 2023. Grievance Officer: PRIVATE_TEST_ACCOUNT_IN_LOCAL_RECEIPT.
 
 Note: Ari is a personal finance tracker and AI coaching tool. It does not provide investment, tax, or legal advice. For specific financial decisions, please consult a SEBI-registered investment adviser or qualified Chartered Accountant.
 ```

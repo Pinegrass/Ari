@@ -15,7 +15,7 @@ concurrency:
 jobs:
   public-tools:
     if: github.repository == 'Pinegrass/Ari' && github.ref == 'refs/heads/codex/ari-public-guest-access'
-    runs-on: macos-15-arm64
+    runs-on: macos-15
     timeout-minutes: 65
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
