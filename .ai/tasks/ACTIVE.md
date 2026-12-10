@@ -1,7 +1,7 @@
 # Active work - 10 December 2026
 
-Completed: uploaded three authenticated original iOS screenshots; four-image set persisted. Submitted Ari 1.3.0 build11; Apple status IN REVIEW, submission6d2fc687-cb9a-4eea-95b0-1d73d99a3a5b. Android78 public exceptChina. No public iOS approval/release claim.
+Completed: correct Ari FCM association verified; inherited key-creation block restored Enforced; permanent admin@ policy role retained. No private key read, customer broadcast, outbox enable, paid simulator or OTA.
 
-Permanent Org Policy Administrator admin@ SAVED/retained by user choice. Ari-project-only key-creation override now SAVED/verified effective Not enforced (previous inherited Enforced). Org default/other projects unchanged. Private Google JSON Create and Expo Upload new key dialogs prepared (tabs3/2); no key created/uploaded/association. User must privately Create/download JSON and upload/Save in Expo, then return control. Root must verify correct Ari association and restore policy1 Inherit parent's policy/effective Enforced (already approved), then establish bounded delivery/receipt/tap when authorised test route available. Outboxes OFF. Receipt fcm-ari-project-exception-saved-private-step.json under D:/Codex/Artifacts/Ari/2026-12-10. No native fallback.
+Pending: designated Android test-phone readiness for one generic push/receipt; no send yet.
 
-V17 bounded native tests complete; screenshots genuine and verified, fixture/secrets cleaned. Exact production11 binary/fresh OAuth outside that test scope. No further paid sessions, builds, OTA, phone controls, SMTP or master push. IAB only; private credential handoff required. See current20/60/STATE and D:/Codex/Artifacts/Ari/2026-12-10/app-store-build11-submitted-and-push-handoff.json. Git dev@pinegrass.in only; Ari stays free.
+Active launch blocker: Apple5.1.1(v). Public calculator path implemented locally on codex/ari-public-guest-access; full checks and new source native guest verification underway. Requires signed candidate and resubmission after verification. Build11 remains rejected, not publicly released. See current20/60/STATE.

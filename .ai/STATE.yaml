@@ -1,8 +1,8 @@
 {
   "project": "Ari",
   "updated_at": "2026-12-10",
-  "checkpoint_scope": "IOS_STORE_SUBMITTED_IN_REVIEW_ANDROID_PUSH_PRIVATE_STEP_PREPARED",
-  "release_status": "ANDROID_PUBLIC_IOS_IN_REVIEW",
+  "checkpoint_scope": "FCM_VERIFIED_POLICY_RESTORED_IOS_PUBLIC_ACCESS_FIX_NATIVE_CHECK_PENDING",
+  "release_status": "ANDROID_PUBLIC_IOS_REJECTED_PUBLIC_ACCESS_FIX_REQUIRED",
   "pricing": "free",
   "github_actor": "dev-pinegrass",
   "commit_author_and_committer": "dev@pinegrass.in",
@@ -41,7 +41,7 @@
     "testflight": "APPROVED",
     "owner_reported_hang_gone": true,
     "native_positive_ai_after_backend356_verified": true,
-    "app_store_status": "IN_REVIEW",
+    "app_store_status": "REJECTED_GUIDELINE_5_1_1_V",
     "submit_clicked": true,
     "content_rights_own": "SAVED_YES",
     "accepted_intro_images": 1,
@@ -68,7 +68,9 @@
     "total_accepted_screenshots": 4,
     "submission_id": "6d2fc687-cb9a-4eea-95b0-1d73d99a3a5b",
     "submission_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\app-store-build11-submitted-and-push-handoff.json",
-    "public_release_confirmed": false
+    "public_release_confirmed": false,
+    "review_issue": "LOGIN_REQUIRED_FOR_NON_ACCOUNT_FEATURES",
+    "latest_review_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-verified-policy-restored-and-apple-feedback.json"
   },
   "immutable_native_app": {
     "source": "e48d5d8c8c65a1d7fed1f3719b01f949753f62ac",
@@ -204,7 +206,7 @@
     "outbox_staging": "OFF",
     "fcm_service_account": "ari-expo-push",
     "fcm_role": "roles/firebasecloudmessaging.admin_ONLY_APPROVED_ROLE",
-    "fcm_private_key_and_upload": "ARI_POLICY_EXCEPTION_SAVED_PRIVATE_USER_CREATE_UPLOAD_SAVE_PENDING",
+    "fcm_private_key_and_upload": "VERIFIED_FCM_V1_ARI_KEY_ASSOCIATION",
     "push_delivery_canary_tap_acceptance": false,
     "ota": "UNCHANGED_NO_PUBLISH",
     "d16_recovery": "PRESERVED",
@@ -241,7 +243,10 @@
       },
       "nativeUiOrAIProof": false,
       "appleSubmitted": false
-    }
+    },
+    "fcm_key_id": "ca474bbcc3fdc8594a3be6783e402991bc63ba2f",
+    "fcm_policy": "INHERITED_ENFORCED_RESTORED",
+    "extra_expo_submit_reference_to_fcm_key": true
   },
   "root_finalization_pending": {
     "apple_submission": false,
@@ -252,9 +257,11 @@
     "temporary_policy_admin_role_approval": false,
     "ari_project_policy_exception_approval": false,
     "apply_approved_ari_project_policy_exception": false,
-    "private_ari_key_setup_then_restore_inherited_block": true,
+    "private_ari_key_setup_then_restore_inherited_block": false,
     "remove_extra_policy_admin_role": false,
-    "restore_inherited_ari_policy_after_key_setup": true
+    "restore_inherited_ari_policy_after_key_setup": false,
+    "ios_public_access_review_fix": true,
+    "android_push_device_canary": true
   },
   "evidence_authority": "Fresh IAB Apple review manager and submission confirmation; four native original screenshot hashes verified; safe receipt at store_push_2026_12_10.receipt. V17 bounded staging test evidence remains independently scoped.",
   "latest_result_authority": "Apple build11 submitted and In Review; all4 screenshots accepted/persisted. Push owner session authenticated and private key dialogs prepared; no key created/uploaded. No public iOS release or push delivery claim.",
@@ -300,7 +307,7 @@
   "browser_availability": {
     "policy": "IAB_ONLY",
     "status": "CONNECTED",
-    "ui_work_phase": "PRIVATE_KEY_CREATE_AND_EXPO_UPLOAD_PREPARED"
+    "ui_work_phase": "RESULTS_VERIFIED_NO_PRIVATE_TAKEOVER_PENDING"
   },
   "latest_v6_run": {
     "source": "3a8a9f47f015fa4a38178a4f0ddf60d3aa612dba",
@@ -3042,16 +3049,16 @@
     "newPaidSessions": 0,
     "otaPublished": false
   },
-  "browser_ui_status": "IAB_CONNECTED_ARI_POLICY_EXCEPTION_SAVED_PRIVATE_KEY_DIALOGS_PREPARED",
-  "current_user_request": "UPLOAD_SCREENSHOTS_SUBMIT_IOS11_FINISH_ANDROID_PUSH",
+  "browser_ui_status": "IAB_AVAILABLE_FCM_AND_POLICY_VERIFIED_IOS_REJECTION_READ",
+  "current_user_request": "VERIFY_ANDROID_PUSH_RESTORE_BLOCK_AND_COMPLETE_WORLDWIDE_RELEASE",
   "store_push_2026_12_10": {
     "preflight_receipt": "D:/Codex/Artifacts/Ari/2026-12-10/store-and-push-preflight.json",
-    "apple": "BUILD11_SUBMITTED_IN_REVIEW",
-    "google": "ARI_PROJECT_POLICY_OVERRIDE_SAVED_EFFECTIVE_NOT_ENFORCED_PRIVATE_JSON_DIALOG_READY",
-    "expo": "AUTHENTICATED_FCM_MISSING_UPLOAD_NEW_KEY_DIALOG_PREPARED",
+    "apple": "BUILD11_REJECTED_5_1_1_V_PUBLIC_ACCESS_FIX_IN_PROGRESS",
+    "google": "KEY_ACTIVE_AND_INHERITED_KEY_CREATION_BLOCK_RESTORED_ENFORCED",
+    "expo": "FCM_V1_CORRECTED_AND_VERIFIED_EXACT_ARI_KEY",
     "screenshot_hashes_verified": 4,
     "unrelated_keys_used": false,
-    "keys_created_or_uploaded": false,
+    "keys_created_or_uploaded": true,
     "browser_tabs": {
       "policy": "1",
       "expo": "2",
@@ -3060,10 +3067,10 @@
     "new_screenshots_uploaded": 3,
     "total_screenshots_accepted": 4,
     "receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\app-store-build11-submitted-and-push-handoff.json",
-    "pending_user_action": "PRIVATELY_CREATE_ARI_JSON_KEY_AND_UPLOAD_SAVE_IN_EXPO_THEN_RETURN_CONTROL",
+    "pending_user_action": "CONFIRM_INTERNAL_ANDROID_TEST_PHONE_READY_FOR_ONE_GENERIC_PUSH",
     "private_takeover_requested": false,
     "org_policy_error_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-org-policy-block.json",
-    "organization_policy_changed": true,
+    "organization_policy_changed": false,
     "new_role_grants": true,
     "policy_inspection_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-policy-inspected-temporary-role-prepared.json",
     "prepared_unsaved_role": {
@@ -3098,9 +3105,40 @@
       "removeAfterPushSetup": false
     },
     "policy_exception_approval": "APPROVED_AND_APPLIED",
-    "restore_inherited_ari_policy_after_key_setup": true,
+    "restore_inherited_ari_policy_after_key_setup": false,
     "policy_change_scope": "ARI_PROJECT_ONLY_ORGANIZATION_DEFAULT_UNCHANGED",
     "policy_exception_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-ari-project-exception-saved-private-step.json",
-    "ari_key_creation_policy_effective": "NOT_ENFORCED_TEMPORARY_OVERRIDE"
+    "ari_key_creation_policy_effective": "INHERITED_ENFORCED_RESTORED",
+    "verification_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-verified-policy-restored-and-apple-feedback.json"
+  },
+  "public_access_fix": {
+    "branch": "codex/ari-public-guest-access",
+    "status": "IMPLEMENTED_LOCAL_NATIVE_SOURCE_VERIFICATION_PENDING",
+    "tools": [
+      "budget",
+      "savings",
+      "bill_split"
+    ],
+    "languages": [
+      "en",
+      "hi",
+      "es",
+      "fr",
+      "pt-BR",
+      "ar"
+    ],
+    "account_required": false,
+    "inputs_persisted": false,
+    "currencies": 153,
+    "new_dependencies": false,
+    "focused_and_related_tests_passed": 107,
+    "lint": "PASS_FINAL_FILES",
+    "full_suite": "RUNNING",
+    "native_workflow": "ios-public-tools.yml",
+    "free_standard_public_repo_runner": true,
+    "paid_simulator_sessions": 0,
+    "new_build_or_ota_published": false,
+    "resubmitted": false,
+    "typecheck": "PASS_FINAL_FILES"
   }
 }

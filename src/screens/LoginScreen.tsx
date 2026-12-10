@@ -28,6 +28,7 @@ import { Sentry, addBreadcrumb } from '../config/sentry';
 import { trackAuthAttempt, trackAuthResult } from '../lib/authTelemetry';
 import LanguageControl from '../components/LanguageControl';
 import {authRecoveryMessage,AUTH_RECOVERY_MESSAGES} from '../lib/authLifecycle';
+import {publicToolsCopy} from '../i18n/publicToolsCopy';
 
 // Map backend / network failures to messages a user can actually act on.
 // Anything we don't recognise gets a generic fallback + a Sentry capture so
@@ -61,7 +62,7 @@ function humanizeLoginError(err: unknown): string {
 type Props = StackScreenProps<AuthStackParamList, 'Login' | 'Register'>;
 
 export default function LoginScreen({ navigation }: Props) {
-  const { phrase } = useLanguage();
+  const { phrase, language } = useLanguage();
   const { login, logout, refreshFromSession, authIssue } = useAuth();
   const google = useGoogleSignIn();
   const busy = useRef(false);
@@ -233,6 +234,10 @@ export default function LoginScreen({ navigation }: Props) {
 
           {/* Form */}
           <View style={styles.form}>
+            <Button variant="secondary" disabled={loading || socialLoading !== null}
+              onPress={() => navigation.navigate('PublicTools')}>
+              {publicToolsCopy(language).explore}
+            </Button>
             <LanguageControl />
             <ErrorBanner message={phrase(error || authIssue || '')} />
             {authIssue && <Button onPress={() => void retryLogout()} loading={loading}

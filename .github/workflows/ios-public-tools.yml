@@ -1,0 +1,46 @@
+name: iOS public tools source build and native checks
+
+on:
+  push:
+    branches: [codex/ari-public-guest-access]
+    paths-ignore: ['.ai/**', 'docs/**', '*.md']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ari-public-tools-native
+  cancel-in-progress: false
+
+jobs:
+  public-tools:
+    if: github.repository == 'Pinegrass/Ari' && github.ref == 'refs/heads/codex/ari-public-guest-access'
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - run: npm ci
+        timeout-minutes: 8
+      - name: Build this source and check public tools through normal native UI
+        run: python3 scripts/ios-public-tools/run.py check
+        timeout-minutes: 45
+      - name: Delete only this job's simulator
+        if: always()
+        run: python3 scripts/ios-public-tools/run.py cleanup
+        timeout-minutes: 2
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ari-public-tools-${{ github.run_id }}
+          path: ${{ runner.temp }}/ari-public-tools/proof/
+          if-no-files-found: ignore
+          retention-days: 7
