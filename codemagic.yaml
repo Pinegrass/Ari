@@ -297,12 +297,14 @@ workflows:
       - <<: *install_deps
       - name: Verify mobile release source
         script: |
+          set -euo pipefail
           npm run typecheck
           npm test -- --runInBand
           node --test scripts/__tests__/verify-release-env.test.mjs
           npm audit --audit-level=high
       - name: Verify production iOS environment
         script: |
+          set -euo pipefail
           EAS_BUILD_PROFILE=production PINEGRASS_BUILD_PLATFORM=ios node scripts/verify-release-env.mjs
       - <<: *prebuild_ios
       - <<: *diagnose_entitlements

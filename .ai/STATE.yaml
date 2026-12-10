@@ -1,7 +1,7 @@
 {
   "project": "Ari",
   "updated_at": "2026-12-10",
-  "checkpoint_scope": "ANDROID_PROVIDER_RECEIPT_OK_IOS_PRODUCTION_CANDIDATE_PREPARED_FREE_NATIVE_RETRY",
+  "checkpoint_scope": "ANDROID_PROVIDER_OK_IOS_CANDIDATE_WORKFLOW_SUCCESS_ARM_NATIVE_RUNNING_IAB_RECOVERY_PENDING",
   "release_status": "ANDROID_PUBLIC_IOS_REJECTED_PUBLIC_ACCESS_FIX_REQUIRED",
   "pricing": "free",
   "github_actor": "dev-pinegrass",
@@ -3147,7 +3147,7 @@
     "audit_critical": 0,
     "audit_moderate": 28,
     "native_run": 48533695740,
-    "native_status": "CORRECTED_STANDARD_ARM_RUN_IN_PROGRESS",
+    "native_status": "RUNNING_ON_SUPPORTED_MACOS15_ARM",
     "first_native_run": {
       "id": 48525726805,
       "status": "CANCELLED_BEFORE_FINAL_KEYBOARD_REFINEMENT",
@@ -3157,7 +3157,7 @@
     "production_branch": "codex/ari-ios-public-tools-build12",
     "production_workflow": "ari-ios-public-tools-candidate",
     "production_max_minutes": 30,
-    "production_workflow_status": "EXISTING_CANDIDATE_BUILD_IN_PROGRESS_FUTURE_PUSH_TRIGGER_DISABLED",
+    "production_workflow_status": "SUCCESS_PROVIDER_CHECK_NOT_YET_APPLE_PROCESSING_OR_ARCHIVE_VERIFIED",
     "source_app_code": "37b963aac62905ff17c55176d964549718d584ac",
     "latest_test_harness_source": "82e53c2",
     "previous_native_result": {
@@ -3172,7 +3172,13 @@
     },
     "native_checks_gate": "APP_STORE_RESUBMISSION_NOT_CANDIDATE_BUILD",
     "production_build_url": "https://codemagic.io/app/6a508855952b7fd937e1b647/build/6b1a895dce9cbda866938be4",
-    "production_source_record": "LOCAL_RELEASE_RECEIPT_ONLY"
+    "production_source_record": "LOCAL_RELEASE_RECEIPT_ONLY",
+    "cancelled_unsupported_label_run": {
+      "id": 48532772294,
+      "compute_assigned": false,
+      "status": "CANCELLED"
+    },
+    "future_release_verification_shell": "EXPLICIT_FAIL_FAST"
   },
   "android_push_test": {
     "target": "PRIVATE_TEST_ACCOUNT_IN_LOCAL_RECEIPT",
@@ -3201,7 +3207,7 @@
     "phone_registration_refresh": "USER_SAVED_NOTIFICATION_PREFERENCES",
     "refreshed_attempt": "EXPO_TICKET_OK",
     "ticket_id": "01a25f99-6869-776d-8360-f3f83e92e6f8",
-    "receipt": "OK_EXPO_PROVIDER_RECEIPT",
+    "receipt": "OK",
     "display_and_tap": "AWAITING_USER_REPLY",
     "customer_jobs_enabled": false,
     "token_in_artifacts": false,
@@ -3214,7 +3220,7 @@
     "existing_team_scoped_apns_key": "4UK6MMMAQN",
     "existing_key_reused": false,
     "new_key_created": false,
-    "private_step": "ARI_ONLY_KEY_DRAFT_PRODUCTION_TOPIC_COM_PINEGRASS_ARI_UNSAVED",
+    "private_step": "PUBLIC_KEY_DRAFT_PREPARED_EMPTY_EXPO_CONTAINER_CREATED_IAB_UPLOAD_FORM_PENDING",
     "status": "NEEDS_ARI_SCOPED_APNS_SETUP",
     "expo_push_only_container": "e3d37ec9-b4b9-453c-83b8-7279b3c7a2f0",
     "container_created_without_signing_files": true,
