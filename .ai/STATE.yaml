@@ -249,8 +249,11 @@
     "android_push_private_key_user_step": true,
     "android_push_association_and_scoped_delivery_verification": true,
     "android_push_org_policy_resolution": true,
-    "temporary_policy_admin_role_approval": true,
-    "ari_project_policy_exception_approval": true
+    "temporary_policy_admin_role_approval": false,
+    "ari_project_policy_exception_approval": false,
+    "apply_approved_ari_project_policy_exception": true,
+    "private_ari_key_setup_then_restore_inherited_block": true,
+    "remove_extra_policy_admin_role": false
   },
   "evidence_authority": "Fresh IAB Apple review manager and submission confirmation; four native original screenshot hashes verified; safe receipt at store_push_2026_12_10.receipt. V17 bounded staging test evidence remains independently scoped.",
   "latest_result_authority": "Apple build11 submitted and In Review; all4 screenshots accepted/persisted. Push owner session authenticated and private key dialogs prepared; no key created/uploaded. No public iOS release or push delivery claim.",
@@ -295,8 +298,10 @@
   },
   "browser_availability": {
     "policy": "IAB_ONLY",
-    "status": "CONNECTED_USER_RETURNED_CONTROL",
-    "ui_work_phase": "TEMPORARY_ACCESS_CHANGE_PREPARED_UNSAVED_APPROVAL_PENDING"
+    "status": "NOT_AVAILABLE_FRESH_INVENTORY_EMPTY",
+    "open_in_codex_policy_page": "QUEUED",
+    "proves_open_or_connection": false,
+    "native_fallback_used": false
   },
   "latest_v6_run": {
     "source": "3a8a9f47f015fa4a38178a4f0ddf60d3aa612dba",
@@ -3038,12 +3043,12 @@
     "newPaidSessions": 0,
     "otaPublished": false
   },
-  "browser_ui_status": "IAB_CONTROL_RETURNED_POLICY_INSPECTED_TEMPORARY_ROLE_APPROVAL_PENDING",
+  "browser_ui_status": "IAB_INTERRUPTED_AFTER_PERMANENT_ROLE_SAVED_REOPEN_QUEUED",
   "current_user_request": "UPLOAD_SCREENSHOTS_SUBMIT_IOS11_FINISH_ANDROID_PUSH",
   "store_push_2026_12_10": {
     "preflight_receipt": "D:/Codex/Artifacts/Ari/2026-12-10/store-and-push-preflight.json",
     "apple": "BUILD11_SUBMITTED_IN_REVIEW",
-    "google": "POLICY_ENFORCED_INHERITED_MANAGE_DISABLED_FOR_OWNER_AND_ORG_ADMIN",
+    "google": "PERMANENT_ORG_POLICY_ADMIN_SAVED_VERIFIED_ARI_EXCEPTION_APPROVED_NOT_SAVED",
     "expo": "AUTHENTICATED_FCM_MISSING_UPLOAD_NEW_KEY_DIALOG_PREPARED",
     "screenshot_hashes_verified": 4,
     "unrelated_keys_used": false,
@@ -3059,11 +3064,11 @@
     "new_screenshots_uploaded": 3,
     "total_screenshots_accepted": 4,
     "receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\app-store-build11-submitted-and-push-handoff.json",
-    "pending_user_action": "APPROVE_PREPARED_TEMPORARY_ORG_POLICY_ADMIN_ROLE_TO_ADMIN_UNTIL_2026_12_10_0800_UTC",
+    "pending_user_action": "REOPEN_IAB_IF_QUEUED_PANEL_DOES_NOT_RECONNECT",
     "private_takeover_requested": false,
     "org_policy_error_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-org-policy-block.json",
     "organization_policy_changed": false,
-    "new_role_grants": false,
+    "new_role_grants": true,
     "policy_inspection_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-policy-inspected-temporary-role-prepared.json",
     "prepared_unsaved_role": {
       "principal": "admin@pinegrass.in",
@@ -3078,7 +3083,25 @@
       "removedRoles": [],
       "conditionEditorSaveOnly": true,
       "finalIamSaveClicked": false,
-      "approval": "REQUESTED_PENDING"
-    }
+      "approval": "REQUESTED_PENDING",
+      "historical_superseded": true
+    },
+    "permanent_role_receipt": "D:\\Codex\\Artifacts\\Ari\\2026-12-10\\fcm-permanent-role-saved-policy-exception-pending.json",
+    "permanent_role": {
+      "principal": "admin@pinegrass.in",
+      "resource": "organizations/164876028730",
+      "role": "roles/orgpolicy.policyAdmin",
+      "duration": "PERMANENT",
+      "condition": null,
+      "finalIamSaveClicked": true,
+      "verifiedUiRoles": [
+        "Organisation Administrator",
+        "Organisation Policy Administrator"
+      ],
+      "priorExpiryAndRemovalRequest": "SUPERSEDED_BY_USER_PERMANENT_REQUEST_AND_EXPLICIT_APPROVAL",
+      "removeAfterPushSetup": false
+    },
+    "policy_exception_approval": "APPROVED_EXPLICITLY_PENDING_APPLY",
+    "restore_inherited_ari_policy_after_key_setup": true
   }
 }

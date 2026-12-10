@@ -1,5 +1,9 @@
 # Durable Decisions
 
+## 10 December 2026 - Permanent policy administrator for the existing admin account
+
+Owner explicitly superseded the temporary expiry/removal plan and approved a permanent Organisation Policy Administrator role for admin@pinegrass.in at pinegrass.in organisation164876028730. Root saved and verified the grant while retaining the existing Organisation Administrator role. Keep this permanent role after Android push setup. The separately approved key-creation exception applies only to Ari project ari-app-db12a and is temporary: restore its inherited enforced block after private key setup. This decision does not authorize unrelated policy changes, new credentials or role grants; private credential entry remains a user step.
+
 ## 3 December 2026 — Explicit interactive AI sharing
 
 Typing/transcription must not silently contact a provider. Optional provider parsing
