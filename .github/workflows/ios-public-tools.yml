@@ -15,8 +15,8 @@ concurrency:
 jobs:
   public-tools:
     if: github.repository == 'Pinegrass/Ari' && github.ref == 'refs/heads/codex/ari-public-guest-access'
-    runs-on: macos-15-intel
-    timeout-minutes: 60
+    runs-on: macos-15-arm64
+    timeout-minutes: 65
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       CI: '1'
@@ -32,7 +32,7 @@ jobs:
         timeout-minutes: 8
       - name: Build this source and check public tools through normal native UI
         run: python3 scripts/ios-public-tools/run.py check
-        timeout-minutes: 45
+        timeout-minutes: 55
       - name: Delete only this job's simulator
         if: always()
         run: python3 scripts/ios-public-tools/run.py cleanup

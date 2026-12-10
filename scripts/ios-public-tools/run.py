@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import platform
 import re
 import shutil
 import subprocess
@@ -38,20 +39,38 @@ def logged(argv, name, timeout, env=None, cwd=ROOT):
     with path.open('w') as log:
         process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT,
                                    start_new_session=True)
-        try:
-            code = process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            import signal
-            os.killpg(process.pid, signal.SIGTERM)
+        deadline = started + timeout
+        while True:
             try:
-                process.wait(timeout=10)
+                code = process.wait(timeout=max(0.1, min(60, deadline-time.monotonic())))
+                break
             except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait(timeout=10)
-            raise
+                log.flush()
+                print(json.dumps({'phase': name, 'status': 'RUNNING',
+                    'seconds': round(time.monotonic()-started, 2)}), flush=True)
+                if time.monotonic() < deadline:
+                    continue
+                import signal
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                    try:
+                        process.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        os.killpg(process.pid, signal.SIGKILL)
+                        process.wait(timeout=10)
+                except ProcessLookupError:
+                    pass
+                tail = '\n'.join(path.read_text(errors='replace').splitlines()[-100:])
+                (PROOF / f'{name}-timeout-tail.txt').write_text(tail)
+                (PROOF / 'failure.json').write_text(json.dumps({'phase':name,'reason':'TIMEOUT','limitSeconds':timeout}))
+                print(tail, flush=True)
+                raise RuntimeError(f'{name} exceeded its {timeout}-second budget') from None
     print(json.dumps({'phase': name, 'exit': code, 'seconds': round(time.monotonic()-started, 2)}), flush=True)
     if code:
-        print('\n'.join(path.read_text(errors='replace').splitlines()[-100:]), flush=True)
+        tail = '\n'.join(path.read_text(errors='replace').splitlines()[-100:])
+        (PROOF / f'{name}-failure-tail.txt').write_text(tail)
+        (PROOF / 'failure.json').write_text(json.dumps({'phase':name,'reason':'NONZERO_EXIT','exit':code}))
+        print(tail, flush=True)
         raise RuntimeError(f'{name} failed')
 
 
@@ -109,11 +128,13 @@ def check():
     schemes = json.loads(command(['xcodebuild', '-list', '-json', '-workspace', str(workspace)], timeout=90))['workspace']['schemes']
     assert workspace.stem in schemes
     derived = TEMP / 'app-build'
+    architecture = platform.machine()
+    assert architecture in {'arm64', 'x86_64'}
     logged(['xcodebuild', '-workspace', str(workspace), '-scheme', workspace.stem,
             '-configuration', 'Release', '-sdk', 'iphonesimulator',
             '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', str(derived),
-            'CODE_SIGNING_ALLOWED=NO', 'ARCHS=x86_64', 'ONLY_ACTIVE_ARCH=YES', 'build'],
-           'source-build', 1500, env)
+            'CODE_SIGNING_ALLOWED=NO', f'ARCHS={architecture}', 'ONLY_ACTIVE_ARCH=YES', 'build'],
+           'source-build', 2100, env)
     apps = list((derived / 'Build/Products/Release-iphonesimulator').glob('*.app'))
     assert len(apps) == 1
     app = apps[0]
@@ -154,7 +175,7 @@ def check():
         'bundleSha256': hashlib.sha256(bundle.read_bytes()).hexdigest(),
         'environment': 'STAGING_ACCEPTANCE', 'otaEnabled': False, 'newSourceBuild': True,
         'exactProductionArchive': False, 'freshOAuth': 'NOT_EXERCISED',
-        'device': 'iPhone 16 Pro', 'ios': '18.6'}, indent=2))
+        'device': 'iPhone 16 Pro', 'ios': '18.6', 'architecture':architecture}, indent=2))
 
 
 if __name__ == '__main__':
