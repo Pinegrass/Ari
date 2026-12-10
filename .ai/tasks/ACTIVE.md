@@ -1,7 +1,7 @@
 # Active work - 10 December 2026
 
-Completed: correct Ari FCM association verified; inherited key-creation block restored Enforced; permanent admin@ policy role retained. No private key read, customer broadcast, outbox enable, paid simulator or OTA.
-
-Pending: designated Android test-phone readiness for one generic push/receipt; no send yet.
-
-Active launch blocker: Apple5.1.1(v). Public calculator path implemented locally on codex/ari-public-guest-access; full checks and new source native guest verification underway. Requires signed candidate and resubmission after verification. Build11 remains rejected, not publicly released. See current20/60/STATE.
+1. Capture native calculator mismatch: job48540605672/harnessb75f14c running; previousappcompilepassed then firstbudgetassertfailed without observedvalue. DiagnoseactualPNG/label/inputs; noAppStoresubmissionbeforeguestUIpasses.
+2. CodeMagiccandidatebuild6b1a895dce9cbda866938be4 succeeded, exactsourceprivate localreceipt. IPA/actualbuildnumber/Appleprocessing pendingIAB. Futurecandidateworkflowmanualonly/max30minutes. No newpaidEASsession.
+3. Androidcredentials/providerreceiptOK, devicefirstcustomchannelNoShow. Default-channelcontrolreceiptOK; usertray/tapreplypending. No automaticmoretests/outboxes/customerjobs. GCPblockrestored/permanentrolekept.
+4. IABhelperstillfailsafteruserpanelreopen: usermustquit/reopenCodexapp. ThenprepareprivateAppleAPNsupload: Ari-onlyProductiontopicdraftunsaved, emptyExpoiOScontainerready. No keycreated/uploaded.
+5. Testeridentitiesredactedcurrentcandidatecommit; cachedoldviewsnotpurged. Keepmappingonlylocal. See60/STATEforlatest.
