@@ -1,13 +1,13 @@
-"""Free public-repo CI: build current source, test only a new owned simulator.
+"""Free public-repo CI: source-build or verify a pinned app, then test owned UI.
 
-No credentials, customer account, production jobs, paid cloud simulator, OTA,
-signing, or store submission. Only synthetic public calculator inputs.
+Only a read-only Actions token may download the pinned public artifact. No app
+credentials, customer account, production jobs, paid simulator, OTA, or signing.
 """
 import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import plistlib
 import platform
 import re
@@ -21,9 +21,29 @@ ROOT = Path(__file__).resolve().parents[2]
 TEMP = Path(os.environ.get('RUNNER_TEMP', '.')).resolve() / 'ari-public-tools'
 STATE = TEMP / 'owned-simulator.json'
 PROOF = TEMP / 'proof'
+REUSE_RUN = '48540605672'
+REUSE_SOURCE = 'b75f14c5f2145ceb5214df348d1354a0e68f142f'
+REUSE_MANIFEST = {
+    'source': REUSE_SOURCE,
+    'bundleSha256': '605c32cabc274b2f6d6172164b557b207dc65054cdf79bd4964ec47e089836fa',
+    'executableSha256': 'a1aa899be822b8f593f4a7c254ca404d88e0fbd75ced0eaec2876d40e380ed59',
+    'archiveSha256': 'e714b15e304bc039634b1191af4033469cc4c0cd079f9925b3217afeaf41a6b0',
+    'architecture': 'arm64', 'bundleIdentifier': 'com.pinegrass.ari',
+    'environment': 'STAGING_ACCEPTANCE', 'otaEnabled': False,
+    'status': 'BUILD_COMPLETE_UI_NOT_YET_VERIFIED',
+}
+# Conservatively guard every tracked input, including unknown future build
+# plugins. Only documentation and the CI/test harness may differ for reuse.
+PRODUCT_PATHS = ['.', ':(exclude).ai/**', ':(exclude)docs/**',
+                 ':(top,exclude,glob)*.md', ':(exclude).github/**',
+                 ':(exclude)scripts/ios-public-tools/**']
 
 
 def command(argv, timeout=60, env=None, cwd=ROOT):
+    if env is None:
+        env = os.environ.copy()
+        for key in ['GH_TOKEN', 'GITHUB_TOKEN']:
+            env.pop(key, None)
     result = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
     if result.returncode:
         # This lane has no credentials and only synthetic guest values.
@@ -98,23 +118,98 @@ def cleanup():
     STATE.unlink()
 
 
-def check():
-    assert os.uname().sysname == 'Darwin'
-    assert os.environ['GITHUB_REPOSITORY'] == 'Pinegrass/Ari'
-    assert os.environ['GITHUB_REF'] == 'refs/heads/codex/ari-public-guest-access'
-    assert os.environ['GITHUB_RUN_ID'].isdigit()
-    # Explicitly no credential input. Acceptance env contains only public app config.
-    assert not any(os.environ.get(key) for key in ['ARI_QA_EMAIL', 'ARI_QA_PASSWORD',
-        'EXPO_TOKEN', 'SENTRY_AUTH_TOKEN', 'ASC_API_KEY', 'GOOGLE_APPLICATION_CREDENTIALS'])
-    TEMP.mkdir(parents=True, exist_ok=True)
-    PROOF.mkdir(parents=True, exist_ok=True)
-    assert not STATE.exists()
-    source = command(['git', 'rev-parse', 'HEAD'])
-    assert source == os.environ['GITHUB_SHA']
-    env = os.environ.copy()
-    env.update(json.loads((ROOT / 'eas.json').read_text())['build']['release-acceptance']['env'])
-    env['CI'] = '1'
-    env['SENTRY_DISABLE_AUTO_UPLOAD'] = 'true'
+def sha256(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def require_unchanged_product():
+    assert command(['git', 'rev-parse', REUSE_SOURCE]) == REUSE_SOURCE
+    for revision in [[REUSE_SOURCE, 'HEAD'], ['HEAD']]:
+        changed = command(['git', 'diff', '--name-only', *revision, '--', *PRODUCT_PATHS])
+        assert not changed, f'App build inputs changed; rebuild required: {changed}'
+    untracked = command(['git', 'ls-files', '--others', '--exclude-standard', '--', *PRODUCT_PATHS])
+    assert not untracked, f'Untracked app build inputs; rebuild required: {untracked}'
+
+
+def extract_app_archive(archive, destination):
+    # An exclusive directory directly under this job's owned temp area. The
+    # data filter also rejects escaping links and special filesystem entries.
+    assert destination.parent.resolve() == TEMP.resolve()
+    assert not destination.exists() and not destination.is_symlink()
+    destination.mkdir()
+    with tarfile.open(archive, 'r:gz') as incoming:
+        members = incoming.getmembers()
+        assert members and len(members) < 100_000
+        assert sum(member.size for member in members) < 4_000_000_000
+        roots = set()
+        for member in members:
+            name = PurePosixPath(member.name)
+            assert not name.is_absolute() and '..' not in name.parts
+            assert name.parts and name.parts[0].endswith('.app')
+            assert member.isdir() or member.isfile() or member.issym() or member.islnk()
+            roots.add(name.parts[0])
+        assert len(roots) == 1
+        incoming.extractall(destination, members=members, filter='data')
+    app = destination / roots.pop()
+    assert app.is_dir() and not app.is_symlink()
+    return app
+
+
+def verify_reused_app(app, manifest):
+    info = plistlib.loads((app / 'Info.plist').read_bytes())
+    expo = plistlib.loads((app / 'Expo.plist').read_bytes())
+    assert info['CFBundleIdentifier'] == manifest['bundleIdentifier'] == 'com.pinegrass.ari'
+    assert info['DTPlatformName'] == 'iphonesimulator'
+    assert info['CFBundleSupportedPlatforms'] == ['iPhoneSimulator']
+    assert expo.get('EXUpdatesEnabled') is False
+    executable_name = info['CFBundleExecutable']
+    assert isinstance(executable_name, str) and re.fullmatch(r'[A-Za-z0-9_.-]+', executable_name)
+    executable = app / executable_name
+    assert sha256(app / 'main.jsbundle') == manifest['bundleSha256']
+    assert sha256(executable) == manifest['executableSha256']
+    assert command(['xcrun', 'lipo', '-archs', str(executable)]).split() == ['arm64']
+    platforms = re.findall(r'^\s*platform\s+(\S+)\s*$',
+        command(['xcrun', 'vtool', '-show-build', str(executable)]), re.MULTILINE)
+    assert platforms == ['IOSSIMULATOR'], f'Unexpected executable platform: {platforms}'
+
+
+def reuse_app(run, harness_source):
+    assert run == REUSE_RUN
+    assert platform.machine() == 'arm64'
+    require_unchanged_product()
+    downloaded = TEMP / 'reuse-download'
+    assert not downloaded.exists() and not downloaded.is_symlink()
+    downloaded.mkdir()
+    assert os.environ.get('GH_TOKEN'), 'Read-only Actions token required for pinned artifact download'
+    # gh run download's documented run/name/dir flags select one exact artifact.
+    command(['gh', 'run', 'download', REUSE_RUN, '--repo', 'Pinegrass/Ari',
+        '--name', f'ari-public-simulator-{REUSE_RUN}', '--dir', str(downloaded)],
+        timeout=180, env=os.environ.copy())
+    archive = downloaded / 'public-simulator-app.tgz'
+    # Multi-path upload-artifact normally preserves proof/ beneath its common
+    # root; accept the same single manifest if an artifact exporter flattened it.
+    manifests = [path for path in [downloaded / 'proof/source-build.json',
+        downloaded / 'source-build.json'] if path.is_file() and not path.is_symlink()]
+    assert archive.is_file() and not archive.is_symlink()
+    assert len(manifests) == 1, 'Expected exactly one source-build manifest'
+    manifest_path = manifests[0]
+    manifest = json.loads(manifest_path.read_text())
+    assert manifest == REUSE_MANIFEST, 'Pinned source-build manifest does not match'
+    shutil.copyfile(manifest_path, PROOF / 'source-build.json')
+    assert sha256(archive) == REUSE_MANIFEST['archiveSha256'], 'Pinned archive hash does not match'
+    app = extract_app_archive(archive, TEMP / 'reused-app')
+    verify_reused_app(app, manifest)
+    # Preserve the original manifest unchanged, alongside current harness provenance.
+    shutil.copyfile(archive, TEMP / 'public-simulator-app.tgz')
+    (PROOF / 'reuse.json').write_text(json.dumps({'status': 'PINNED_APP_VALIDATED_UI_NOT_YET_VERIFIED',
+        'run': REUSE_RUN, 'appSource': REUSE_SOURCE, 'harnessSource': harness_source,
+        'archiveSha256': manifest['archiveSha256'], 'productInputsUnchanged': True,
+        'environment': 'STAGING_ACCEPTANCE', 'otaEnabled': False}, indent=2))
+    return app, 'arm64'
+
+
+def build_source_app(env, source):
     logged(['npx', 'expo', 'prebuild', '--platform', 'ios', '--clean', '--no-install'],
            'prebuild', 240, env)
     logged(['pod', 'install'], 'pods', 600, env, ROOT / 'ios')
@@ -157,6 +252,38 @@ def check():
         'architecture':architecture,'bundleIdentifier':info['CFBundleIdentifier'],
         'environment':'STAGING_ACCEPTANCE','otaEnabled':False,
         'status':'BUILD_COMPLETE_UI_NOT_YET_VERIFIED'},indent=2))
+    return app, architecture
+
+
+def check(reuse_run=None):
+    assert os.uname().sysname == 'Darwin'
+    assert os.environ['GITHUB_REPOSITORY'] == 'Pinegrass/Ari'
+    assert os.environ['GITHUB_REF'] == 'refs/heads/codex/ari-public-guest-access'
+    assert os.environ['GITHUB_RUN_ID'].isdigit()
+    # No app credentials. The Actions download token never enters build/test children.
+    assert not any(os.environ.get(key) for key in ['ARI_QA_EMAIL', 'ARI_QA_PASSWORD',
+        'EXPO_TOKEN', 'SENTRY_AUTH_TOKEN', 'ASC_API_KEY', 'GOOGLE_APPLICATION_CREDENTIALS'])
+    TEMP.mkdir(parents=True, exist_ok=True)
+    PROOF.mkdir(parents=True, exist_ok=True)
+    assert not STATE.exists()
+    source = command(['git', 'rev-parse', 'HEAD'])
+    assert source == os.environ['GITHUB_SHA']
+    env = os.environ.copy()
+    for key in ['GH_TOKEN', 'GITHUB_TOKEN']:
+        env.pop(key, None)
+    env.update(json.loads((ROOT / 'eas.json').read_text())['build']['release-acceptance']['env'])
+    env['CI'] = '1'
+    env['SENTRY_DISABLE_AUTO_UPLOAD'] = 'true'
+    if reuse_run:
+        try:
+            app, architecture = reuse_app(reuse_run, source)
+        except Exception:
+            (PROOF / 'failure.json').write_text(json.dumps({'phase': 'reuse-app',
+                'reason': 'PINNED_ARTIFACT_VALIDATION_FAILED_NO_REBUILD_FALLBACK'}))
+            raise
+    else:
+        app, architecture = build_source_app(env, source)
+    bundle = app / 'main.jsbundle'
     inventory = json.loads(command(['xcrun', 'simctl', 'list', '--json'], timeout=110))
     runtimes = [runtime for runtime in inventory['runtimes']
                 if runtime.get('isAvailable') and runtime.get('version') == '18.6']
@@ -185,7 +312,8 @@ def check():
             data = Path(command(['xcrun', 'simctl', 'get_app_container', udid,
                 'com.pinegrass.ari.publictools.uitests.xctrunner', 'data']))
             original = data / 'Documents/AriPublicToolsProof'
-            for filename in ['native-proof.json','result-diagnostic.json','01-public-budget.png',
+            for filename in ['native-proof.json','result-diagnostic.json','input-diagnostic.json',
+                             'input-diagnostic.png','01-public-budget.png',
                              'diagnostic-01.png','diagnostic-02.png','diagnostic-03.png','diagnostic-04.png']:
                 source_file = original / filename
                 if source_file.is_file() and not source_file.is_symlink():
@@ -201,7 +329,8 @@ def check():
         shutil.copyfile(original / filename, PROOF / filename)
     (PROOF / 'source.json').write_text(json.dumps({'source': source,
         'bundleSha256': hashlib.sha256(bundle.read_bytes()).hexdigest(),
-        'environment': 'STAGING_ACCEPTANCE', 'otaEnabled': False, 'newSourceBuild': True,
+        'environment': 'STAGING_ACCEPTANCE', 'otaEnabled': False, 'newSourceBuild': reuse_run is None,
+        'appSource': REUSE_SOURCE if reuse_run else source, 'reusedFromRun': reuse_run,
         'exactProductionArchive': False, 'freshOAuth': 'NOT_EXERCISED',
         'device': 'iPhone 16 Pro', 'ios': '18.6', 'architecture':architecture}, indent=2))
 
@@ -209,5 +338,7 @@ def check():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=['check', 'cleanup'])
+    parser.add_argument('--reuse-run', choices=[REUSE_RUN], help='Verify and reuse only the pinned simulator app')
     args = parser.parse_args()
-    check() if args.action == 'check' else cleanup()
+    assert args.action == 'check' or args.reuse_run is None
+    check(args.reuse_run) if args.action == 'check' else cleanup()

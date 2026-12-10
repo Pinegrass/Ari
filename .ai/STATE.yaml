@@ -50,11 +50,12 @@
       "custom_channel_display": "USER_REPORTED_MISSING",
       "default_channel_ticket": "01a25fd1-cd33-7243-941c-41a18d640789",
       "default_channel_provider_receipt": "OK",
-      "default_channel_display_and_tap": "AWAITING_USER_REPLY",
+      "default_channel_display_and_tap": "USER_CONFIRMED_DISPLAY_AND_OPEN_PASS",
       "same_token_sha256_guard": true,
       "send_attempts_total": 4,
       "earlier_rejected_attempts": 2,
-      "further_sends": "NO_AUTOMATIC_RESEND"
+      "further_sends": "NO_AUTOMATIC_RESEND",
+      "tap_destination": "GENERIC_TEST_HAS_NO_ROUTE_PRESERVES_CURRENT_SCREEN_AS_EXPECTED"
     },
     "customer_jobs_and_outboxes": "OFF",
     "raw_tokens_or_private_key_in_artifacts": false,
@@ -118,15 +119,25 @@
     "native": {
       "latest_run": 48540605672,
       "harness_source": "b75f14c5f2145ceb5214df348d1354a0e68f142f",
-      "status": "DIAGNOSTIC_RUNNING",
+      "status": "REUSE_READY_TO_RUN_CORRECTED_INPUT_HARNESS",
       "runner": "macos-15_ARM_XCODE26_3_IOS18_6",
       "previous_run": 48533695740,
       "previous_app_compile": "PASS_1135_27_SECONDS",
       "previous_ui": "FAILED_FIRST_BUDGET_EXPECTED_800_00",
-      "observed_actual_value": "NOT_EXPORTED_BY_OLD_HARNESS",
-      "cause": "APP_VS_HARNESS_UNDETERMINED",
+      "observed_actual_value": "-USD 1,198.00",
+      "cause": "AUTOMATED_INPUT_DID_NOT_DELIVER_INTENDED_2000_ARITHMETIC_CORRECT_FOR_OBSERVED_INPUTS",
       "new_diagnostics": "SYNTHETIC_LABEL_INPUTS_PNG_BEFORE_ASSERT_AND_EXACT_APP_ARCHIVE",
-      "cleanup_previous": "PASS"
+      "cleanup_previous": "PASS",
+      "diagnostic_run": 48540605672,
+      "observed_inputs": {
+        "income": "2",
+        "expenses": "1200"
+      },
+      "harness_fix": "CHARACTER_ACKNOWLEDGEMENT_HITTABLE_FIELDS_SCROLL_ABOVE_KEYBOARD",
+      "reuse_safety_tests": 12,
+      "product_inputs_unchanged": true,
+      "pinned_app_archive_sha256": "e714b15e304bc039634b1191af4033469cc4c0cd079f9925b3217afeaf41a6b0",
+      "cleanup_diagnostic": "PASS"
     },
     "store_gate": "NO_RESUBMISSION_UNTIL_NATIVE_PUBLIC_UI_VERIFIED"
   },
@@ -147,8 +158,8 @@
     "private_step": "USER_CREATES_AND_UPLOADS_KEY_AFTER_FORM_PREPARED"
   },
   "browser_recovery": {
-    "status": "INITIALIZATION_OS3_AFTER_RESET_AND_USER_PANEL_REOPEN",
-    "next": "USER_QUIT_REOPEN_CODEX_AND_RETURN_CHAT_BROWSER",
+    "status": "ROOT_KERNEL_ASSET_OS3_AFTER_USER_CODEX_RESTART",
+    "next": "BOUNDED_HELPER_DIAGNOSIS_NO_NATIVE_OR_ALTERNATE_BROWSER_FALLBACK",
     "private_takeover_pending": false,
     "open_in_codex": "EXPO_CREDENTIALS_QUEUED",
     "fresh_entry": "ONE_CUA_GETBROWSER_IAB_THEN_READ_DOCS_AND_SANITIZED_TABS",

@@ -16,48 +16,134 @@ final class PublicToolsUITests: XCTestCase {
         ari.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label))
     }
 
+    private func observedInputs() -> [String: String] {
+        var inputs = [String: String]()
+        for key in ["income", "expenses", "target", "saved", "monthly", "total", "people"] {
+            let field = ari.textFields["public-input-\(key)"]
+            if field.exists { inputs[key] = field.value as? String ?? "" }
+        }
+        return inputs
+    }
+
+    private func inputDiagnostic(_ phase: String, key: String, expected: String, field: XCUIElement? = nil) throws {
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let diagnostic: [String: Any] = ["phase": phase, "key": key, "expectedValue": expected,
+            "actualValue": field?.exists == true ? field?.value as? String ?? "" : "<missing>",
+            "hittable": field?.exists == true && field?.isHittable == true,
+            "keyboardVisible": ari.keyboards.firstMatch.exists,
+            "inputs": observedInputs(), "syntheticGuestOnly": true]
+        try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+            .write(to: output.appendingPathComponent("input-diagnostic.json"))
+        try capture("input-diagnostic.png")
+    }
+
+    private func failInput(_ phase: String, key: String, expected: String, field: XCUIElement? = nil) throws -> Never {
+        // Write the bounded synthetic evidence before continueAfterFailure=false aborts.
+        try inputDiagnostic(phase, key: key, expected: expected, field: field)
+        XCTFail("Synthetic UI input failed: \(phase), \(key), expected \(expected)")
+        throw NSError(domain: "PublicToolsInput", code: 1)
+    }
+
+    private func scrollVisibleContent(up: Bool) throws {
+        let scroll = ari.scrollViews.allElementsBoundByIndex.first(where: {
+            $0.exists && !$0.frame.intersection(ari.frame).isEmpty
+        })
+        guard let scroll else { try failInput("no-visible-scroll-view", key: "", expected: "") }
+        var viewport = scroll.frame.intersection(ari.frame)
+        // Whole-app swipes can start on the keyboard. Both endpoints stay inside
+        // the visible ScrollView, above every visible keyboard intersection.
+        for keyboard in ari.keyboards.allElementsBoundByIndex where keyboard.exists {
+            let overlap = viewport.intersection(keyboard.frame)
+            if !overlap.isNull && !overlap.isEmpty {
+                viewport.size.height = max(0, min(viewport.maxY, keyboard.frame.minY) - viewport.minY)
+            }
+        }
+        let safe = viewport.insetBy(dx: 16, dy: 16)
+        guard safe.width > 40 && safe.height > 80 else {
+            try failInput("no-safe-scroll-region", key: "", expected: "")
+        }
+        let high = safe.minY + safe.height * 0.2
+        let low = safe.minY + safe.height * 0.8
+        let origin = ari.coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: safe.midX - ari.frame.minX,
+            dy: (up ? low : high) - ari.frame.minY))
+        let end = origin.withOffset(CGVector(dx: safe.midX - ari.frame.minX,
+            dy: (up ? high : low) - ari.frame.minY))
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
     private func tap(_ label: String) throws {
         for direction in [false, true] {
             for _ in 0..<8 {
                 if let element = matching(label).allElementsBoundByIndex.first(where: { $0.isHittable }) {
                     element.tap(); return
                 }
-                if direction { ari.swipeDown() } else { ari.swipeUp() }
+                try scrollVisibleContent(up: !direction)
             }
         }
-        XCTFail("Expected public action unavailable: \(label)")
-        throw NSError(domain: "PublicTools", code: 1)
+        try failInput("action-not-hittable", key: label, expected: "")
+    }
+
+    private func typeVerified(_ value: String, into field: XCUIElement, key: String) throws {
+        guard field.exists && field.isHittable else {
+            try failInput("field-not-hittable", key: key, expected: value, field: field)
+        }
+        let initial = field.value as? String ?? ""
+        // The currency search may expose its placeholder as the empty value;
+        // the first typed character must still equal the exact accumulated text.
+        guard initial.isEmpty || (field.placeholderValue != nil && initial == field.placeholderValue) else {
+            try failInput("field-not-empty", key: key, expected: "", field: field)
+        }
+        field.tap()
+        var expected = ""
+        for character in value {
+            guard field.isHittable else {
+                try failInput("field-no-longer-hittable", key: key, expected: expected, field: field)
+            }
+            // Exactly one normal UI type operation per character. Never repair,
+            // replace, or retry an input that the app did not actually receive.
+            field.typeText(String(character))
+            expected.append(character)
+            let predicate = NSPredicate { _, _ in field.value as? String == expected }
+            let expectation = XCTNSPredicateExpectation(predicate: predicate, object: nil)
+            guard XCTWaiter.wait(for: [expectation], timeout: 5) == .completed else {
+                try failInput("character-not-received", key: key, expected: expected, field: field)
+            }
+        }
+        try inputDiagnostic("input-complete", key: key, expected: value, field: field)
     }
 
     private func fill(_ key: String, _ value: String) throws {
         let field = ari.textFields["public-input-\(key)"]
+        _ = field.waitForExistence(timeout: 10)
         for _ in 0..<7 {
             if field.exists && field.isHittable { break }
-            ari.swipeUp()
+            try scrollVisibleContent(up: true)
         }
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap(); field.typeText(value)
+        try typeVerified(value, into: field, key: key)
+    }
+
+    private func expectEmpty(_ key: String) throws {
+        let field = ari.textFields["public-input-\(key)"]
+        try inputDiagnostic("expected-empty", key: key, expected: "", field: field)
+        XCTAssertTrue(field.exists)
+        XCTAssertEqual(field.value as? String, "")
     }
 
     private func result(_ expected: String) throws {
         try tap("Calculate")
         let value = ari.staticTexts["public-tools-result"]
-        XCTAssertTrue(value.waitForExistence(timeout: 10))
+        let exists = value.waitForExistence(timeout: 10)
         resultIndex += 1
-        let fields = ["income", "expenses", "target", "saved", "monthly", "total", "people"]
-        var inputs = [String: String]()
-        for key in fields {
-            let field = ari.textFields["public-input-\(key)"]
-            if field.exists { inputs[key] = field.value as? String ?? "" }
-        }
         // This entire test uses a fresh guest simulator and synthetic inputs.
         // Retain observed UI data before asserting so failures are diagnosable.
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let diagnostic: [String: Any] = ["case": resultIndex, "expectedSubstring": expected,
-            "actualLabel": value.label, "inputs": inputs, "syntheticGuestOnly": true]
+            "actualLabel": exists ? value.label : "<missing>", "inputs": observedInputs(), "syntheticGuestOnly": true]
         try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
             .write(to: output.appendingPathComponent("result-diagnostic.json"))
         try capture(String(format: "diagnostic-%02d.png", resultIndex))
+        XCTAssertTrue(exists)
         XCTAssertTrue(value.label.contains(expected), "Unexpected synthetic calculator result: \(value.label)")
         XCTAssertEqual(ari.secureTextFields.count, 0)
     }
@@ -105,12 +191,12 @@ final class PublicToolsUITests: XCTestCase {
 
         try tap("Choose currency")
         let search = ari.textFields.matching(NSPredicate(format: "label == %@", "Search currencies")).firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
-        search.tap(); search.typeText("JPY")
+        _ = search.waitForExistence(timeout: 10)
+        try typeVerified("JPY", into: search, key: "currency-search")
         let yen = ari.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "JPY —")).firstMatch
         XCTAssertTrue(yen.waitForExistence(timeout: 10)); yen.tap()
         XCTAssertFalse(ari.staticTexts["public-tools-result"].exists)
-        XCTAssertEqual(ari.textFields["public-input-total"].value as? String, "")
+        try expectEmpty("total")
         try tap("Budget calculator")
         try fill("income", "100")
         try fill("expenses", "25")
@@ -121,12 +207,12 @@ final class PublicToolsUITests: XCTestCase {
         XCTAssertTrue(matching("Continue with Ari").firstMatch.waitForExistence(timeout: 15))
         try openPublicTools()
         try tap("Budget calculator")
-        XCTAssertEqual(ari.textFields["public-input-income"].value as? String, "")
+        try expectEmpty("income")
         cases.append("optionalLoginAndReturnClears")
         ari.terminate(); ari.launch()
         try openPublicTools()
         try tap("Budget calculator")
-        XCTAssertEqual(ari.textFields["public-input-income"].value as? String, "")
+        try expectEmpty("income")
         cases.append("coldGuestLaunchWithoutInputs")
 
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)

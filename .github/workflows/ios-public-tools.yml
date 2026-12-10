@@ -1,12 +1,19 @@
-name: iOS public tools source build and native checks
+name: iOS public tools native checks
 
 on:
+  workflow_dispatch:
+    inputs:
+      reuse_pinned_app:
+        description: Reuse the exact hash-pinned synthetic guest simulator build
+        type: boolean
+        default: true
   push:
     branches: [codex/ari-public-guest-access]
     paths-ignore: ['.ai/**', 'docs/**', '*.md']
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ari-public-tools-native
@@ -24,13 +31,29 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          architecture: arm64
+      - name: Check archive safety and app identity guards without building
+        run: python3 -B -m unittest discover -s scripts/ios-public-tools -p test_reuse.py
       - uses: actions/setup-node@v7
+        if: github.event_name == 'workflow_dispatch' && !inputs.reuse_pinned_app
         with:
           node-version: 22.19.0
           cache: npm
       - run: npm ci
+        if: github.event_name == 'workflow_dispatch' && !inputs.reuse_pinned_app
         timeout-minutes: 8
+      - name: Check normal native UI using the exact pinned simulator app
+        if: github.event_name != 'workflow_dispatch' || inputs.reuse_pinned_app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ios-public-tools/run.py check --reuse-run 48540605672
+        timeout-minutes: 15
       - name: Build this source and check public tools through normal native UI
+        if: github.event_name == 'workflow_dispatch' && !inputs.reuse_pinned_app
         run: python3 scripts/ios-public-tools/run.py check
         timeout-minutes: 55
       - name: Delete only this job's simulator
