@@ -1,8 +1,9 @@
-# Active work — 10 December 2026
+# Active work - 10 December 2026
 
-1. Commit and run the corrected native harness against the exact pinned simulator artifact from run 48540605672. Preserve all six acceptance cases and arithmetic checks. No App Store submission until guest UI passes.
-2. Restore IAB helper access after persistent kernel-asset OS3; user already restarted Codex. No alternate/native browser or phone controls.
-3. Inspect Codemagic candidate 6b1a895dce9cbda866938be4 archive, actual build number, Apple processing and TestFlight group availability. Workflow success alone is insufficient. No duplicate paid build.
-4. Prepare Ari-only APNs upload form, then user privately registers/downloads/uploads key. Current draft unsaved; empty Expo iOS container ready.
-5. Android notification display and tapping to open PASS. Key-creation block restored, permanent policy role kept. No more sends or customer job activation.
-6. Keep test mapping and original sensitive candidate source local. Public branch redacted; cached old views not purged.
+1. Native guest tools acceptance DONE: six cases PASS in 48550564376, exact pinned simulator app, unchanged product source, cleanup PASS. See 60-HANDOFF and local proof.
+2. Android push DONE: user confirms display and tapping to open; GCP block restored/permanent role kept. No more sends or customer job activation.
+3. Recover IAB helper: root kernel-asset OS3 persists after user restart/final reset; fresh agent sees no enabled browsers. No alternate/native browser or phone controls.
+4. Verify exact Codemagic archive and tester assignment for iOS 1.3.0 (12). Apple processing VALID/beta approved confirmed via EAS CLI. User Home/reports/AI smoke reply pending.
+5. Prepare Ari-only APNs upload form, then user privately registers/downloads/uploads key. Current key draft unsaved, empty Expo iOS container ready.
+6. After final checks, resubmit build 12 with guest-access review notes. Build 11 still rejected; no new store submission/release yet.
+7. Keep original sensitive source/test mapping local. Current public branch redacted; cached old views not purged.
