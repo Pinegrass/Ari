@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
+import {Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import type {StackScreenProps} from '@react-navigation/stack';
 import ScreenShell from '../components/ScreenShell';
 import LanguageControl from '../components/LanguageControl';
@@ -25,7 +25,7 @@ export default function PublicToolsScreen({navigation}: Props) {
   const [fields, setFields] = useState(emptyToolFields);
   const [result, setResult] = useState<PublicToolResult | null>(null);
   const [invalid, setInvalid] = useState(false);
-  const clear = useCallback(() => {setFields(emptyToolFields()); setResult(null); setInvalid(false);}, []);
+  const clear = useCallback(() => {Keyboard.dismiss(); setFields(emptyToolFields()); setResult(null); setInvalid(false);}, []);
   useEffect(() => navigation.addListener('blur', clear), [navigation, clear]);
   const money = (amount: number) => new Intl.NumberFormat(language, {
     style:'currency', currency, currencyDisplay:'code', minimumFractionDigits:currencyMinorUnit(currency), maximumFractionDigits:currencyMinorUnit(currency),
@@ -36,6 +36,7 @@ export default function PublicToolsScreen({navigation}: Props) {
     : tool === 'savings' ? [['target',copy.target],['saved',copy.saved],['monthly',copy.monthly]]
     : [['total',copy.total],['people',copy.people]];
   const calculate = () => {
+    Keyboard.dismiss();
     const next = calculatePublicTool(tool, fields, currency, language);
     setResult(next); setInvalid(next === null);
   };

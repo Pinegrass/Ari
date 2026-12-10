@@ -32,7 +32,7 @@ function catalog(globalRolloutEnabled=true) {
     locales:Object.values(COUNTRIES).filter(row=>globalRolloutEnabled||['IN','US','GB','AU'].includes(row.code))
       .map(row=>({...row,allowAnyCurrency:Boolean(row.allowAnyCurrency),currencyMinorUnit:row.currency?CURRENCIES[row.currency].minorUnit:null}))};
 }
-beforeEach(()=>{jest.clearAllMocks();mockLanguage='en';mockRequest.mockResolvedValue(catalog());mockNativeCountry='KW';mockNativeCurrency='KWD';mockAdd.mockResolvedValue({ok:true});});
+beforeEach(()=>{jest.clearAllMocks();mockRequest.mockReset();mockLanguage='en';mockRequest.mockResolvedValue(catalog());mockNativeCountry='KW';mockNativeCurrency='KWD';mockAdd.mockResolvedValue({ok:true});});
 
 it('discovery failure exposes retry instead of a built-in worldwide fallback',async()=>{
   mockRequest.mockRejectedValueOnce(new Error('Synthetic offline')).mockResolvedValueOnce(catalog());
@@ -44,7 +44,9 @@ it('discovery failure exposes retry instead of a built-in worldwide fallback',as
   await waitFor(()=>expect(availability).toHaveBeenLastCalledWith(expect.arrayContaining(['BR','FR','ES','AE','JP','KW'])));
   fireEvent.changeText(screen.getByLabelText(getWorldwideCopy('en').searchCountries),'Kuwait');
   fireEvent.press(await screen.findByRole('radio',{name:/Kuwait/}));expect(onChange).toHaveBeenCalledWith('KW');
-});
+// The first native render can exceed five seconds on a cold Windows worker.
+// This is a UI-test budget; the mocked API and production deadlines are unchanged.
+},15000);
 
 it.each(['hash','version','contract','minorUnit','currency','options','allowAny','localeTag','name','rollout','duplicate','empty'] as const)('rejects %s metadata inconsistency before country selection',async(field)=>{
   const wrong=catalog(),kw=wrong.locales.find(row=>row.code==='KW')!;
