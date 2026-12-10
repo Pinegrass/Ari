@@ -1,0 +1,79 @@
+name: iOS public tools native checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      reuse_pinned_app:
+        description: Reuse the exact hash-pinned synthetic guest simulator build
+        type: boolean
+        default: true
+  push:
+    branches: [codex/ari-public-guest-access]
+    paths-ignore: ['.ai/**', 'docs/**', '*.md']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ari-public-tools-native
+  cancel-in-progress: false
+
+jobs:
+  public-tools:
+    if: github.repository == 'Pinegrass/Ari' && github.ref == 'refs/heads/codex/ari-public-guest-access'
+    runs-on: macos-15
+    timeout-minutes: 65
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          architecture: arm64
+      - name: Check archive safety and app identity guards without building
+        run: python3 -B -m unittest discover -s scripts/ios-public-tools -p test_reuse.py
+      - uses: actions/setup-node@v7
+        if: github.event_name == 'workflow_dispatch' && !inputs.reuse_pinned_app
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - run: npm ci
+        if: github.event_name == 'workflow_dispatch' && !inputs.reuse_pinned_app
+        timeout-minutes: 8
+      - name: Check normal native UI using the exact pinned simulator app
+        if: github.event_name != 'workflow_dispatch' || inputs.reuse_pinned_app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ios-public-tools/run.py check --reuse-run 48540605672
+        timeout-minutes: 15
+      - name: Build this source and check public tools through normal native UI
+        if: github.event_name == 'workflow_dispatch' && !inputs.reuse_pinned_app
+        run: python3 scripts/ios-public-tools/run.py check
+        timeout-minutes: 55
+      - name: Delete only this job's simulator
+        if: always()
+        run: python3 scripts/ios-public-tools/run.py cleanup
+        timeout-minutes: 2
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ari-public-tools-${{ github.run_id }}
+          path: ${{ runner.temp }}/ari-public-tools/proof/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Preserve the exact credential-free simulator app
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ari-public-simulator-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ari-public-tools/public-simulator-app.tgz
+            ${{ runner.temp }}/ari-public-tools/proof/source-build.json
+          if-no-files-found: ignore
+          retention-days: 1

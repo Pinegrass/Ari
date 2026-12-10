@@ -6,6 +6,7 @@ import type { StackScreenProps } from '@react-navigation/stack';
 import type { AuthStackParamList } from '../navigation/navigationTypes';
 import { color, font, onForest } from '../theme/tokens';
 import Icon from '../components/ui/Icon';
+import {publicToolsCopy} from '../i18n/publicToolsCopy';
 
 type Props = StackScreenProps<AuthStackParamList, 'Splash'>;
 
@@ -18,7 +19,8 @@ const FEATURES = [
 const { height } = Dimensions.get('window');
 
 export default function SplashScreen({ navigation }: Props) {
-  const { phrase } = useLanguage();
+  const { phrase, language } = useLanguage();
+  const publicCopy = publicToolsCopy(language);
   const logoScale = useRef(new Animated.Value(0.6)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
   const f0 = useRef(new Animated.Value(0)).current;
@@ -60,7 +62,7 @@ export default function SplashScreen({ navigation }: Props) {
 
   return (
     <View style={styles.root}>
-      <ScreenShell edges={['top', 'bottom']}>
+      <ScreenShell edges={['top', 'bottom']} backgroundColor={color.forest} scrollable contentContainerStyle={styles.content}>
         {/* Logo */}
         <Animated.View
           style={[
@@ -103,14 +105,18 @@ export default function SplashScreen({ navigation }: Props) {
             },
           ]}
         >
+          <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('PublicTools')}
+            activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={publicCopy.explore}>
+            <Text style={styles.primaryBtnText}>{publicCopy.explore}</Text>
+          </TouchableOpacity>
           <TouchableOpacity
-            style={styles.primaryBtn}
+            style={styles.secondaryBtn}
             onPress={() => navigation.navigate('Register')}
             activeOpacity={0.85}
             accessibilityLabel={phrase("Let’s Get Started")}
             accessibilityRole="button"
           >
-            <Text style={styles.primaryBtnText}>{phrase("Let’s Get Started")}</Text>
+            <Text style={styles.secondaryBtnText}>{phrase("Let’s Get Started")}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.secondaryBtn}
@@ -129,10 +135,11 @@ export default function SplashScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.forest },
+  content: { paddingHorizontal:24, flexGrow:1 },
   logoSection: {
     alignItems: 'center',
-    marginTop: height * 0.08,
-    marginBottom: 48,
+    marginTop: Math.min(height * 0.06, 40),
+    marginBottom: 32,
   },
   logoRing: {
     width: 90,
@@ -190,6 +197,7 @@ const styles = StyleSheet.create({
   },
   featureDesc: { fontFamily: font.body, fontSize: 13, color: onForest.muted },
   buttons: {
+    marginTop:24,
     paddingBottom: 16,
     gap: 12,
   },

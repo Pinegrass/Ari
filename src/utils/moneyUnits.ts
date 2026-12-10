@@ -41,7 +41,7 @@ export function decimalSeparator(localeTag: string): string {
 }
 
 /** Ungrouped localized input only: never guess whether a separator means thousands. */
-export function parseLocalizedMoneyInput(text: string, minorUnit: number, localeTag: string): number | null {
+export function parseLocalizedMoneyInput(text: string, minorUnit: number, localeTag: string, options: {allowZero?: boolean} = {}): number | null {
   let normalized = latinDigits(text.trim().replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ''));
   let separator: string;
   try { separator = decimalSeparator(localeTag); } catch { return null; }
@@ -51,7 +51,7 @@ export function parseLocalizedMoneyInput(text: string, minorUnit: number, locale
   }
   if (normalized.startsWith('.')) normalized = '0' + normalized;
   const units = toMinorUnits(normalized, minorUnit);
-  return units !== null && units > 0 ? fromMinorUnits(units, minorUnit) : null;
+  return units !== null && (units > 0 || options.allowZero && units === 0) ? fromMinorUnits(units, minorUnit) : null;
 }
 
 /** Stable remainder allocation conserves even zero- and three-decimal currencies. */

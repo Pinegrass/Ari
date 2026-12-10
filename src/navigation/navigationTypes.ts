@@ -3,6 +3,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 export type AuthStackParamList = {
   Splash: undefined;
   Login: undefined;
+  PublicTools: undefined;
   Register: { referralCode?: string } | undefined;
 };
 
