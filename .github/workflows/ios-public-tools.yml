@@ -44,3 +44,13 @@ jobs:
           path: ${{ runner.temp }}/ari-public-tools/proof/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Preserve the exact credential-free simulator app
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ari-public-simulator-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ari-public-tools/public-simulator-app.tgz
+            ${{ runner.temp }}/ari-public-tools/proof/source-build.json
+          if-no-files-found: ignore
+          retention-days: 1

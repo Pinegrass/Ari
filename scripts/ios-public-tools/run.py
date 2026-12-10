@@ -13,6 +13,7 @@ import platform
 import re
 import shutil
 import subprocess
+import tarfile
 import time
 import uuid
 
@@ -144,6 +145,18 @@ def check():
     assert expo.get('EXUpdatesEnabled') is False
     bundle = app / 'main.jsbundle'
     assert bundle.is_file()
+    # Preserve this credential-free app before any simulator launch. Test-only
+    # diagnostics can then reuse the exact built app instead of recompiling it.
+    archive = TEMP / 'public-simulator-app.tgz'
+    with tarfile.open(archive, 'w:gz') as output:
+        output.add(app, arcname=app.name)
+    (PROOF / 'source-build.json').write_text(json.dumps({'source':source,
+        'bundleSha256':hashlib.sha256(bundle.read_bytes()).hexdigest(),
+        'executableSha256':hashlib.sha256((app / info['CFBundleExecutable']).read_bytes()).hexdigest(),
+        'archiveSha256':hashlib.sha256(archive.read_bytes()).hexdigest(),
+        'architecture':architecture,'bundleIdentifier':info['CFBundleIdentifier'],
+        'environment':'STAGING_ACCEPTANCE','otaEnabled':False,
+        'status':'BUILD_COMPLETE_UI_NOT_YET_VERIFIED'},indent=2))
     inventory = json.loads(command(['xcrun', 'simctl', 'list', '--json'], timeout=110))
     runtimes = [runtime for runtime in inventory['runtimes']
                 if runtime.get('isAvailable') and runtime.get('version') == '18.6']
@@ -160,10 +173,25 @@ def check():
     command(['xcrun', 'simctl', 'install', udid, str(app)], timeout=120)
     harness = ROOT / 'scripts/ios-public-tools/Harness/AriNativeHarness.xcodeproj'
     native = TEMP / 'harness-build'
-    logged(['xcodebuild', '-project', str(harness), '-scheme', 'AriNativeHarness',
-            '-destination', f'platform=iOS Simulator,id={udid}', '-derivedDataPath', str(native),
-            'CODE_SIGNING_ALLOWED=NO', '-parallel-testing-enabled', 'NO',
-            '-maximum-concurrent-test-simulator-destinations', '1', 'test'], 'public-ui', 480, env)
+    try:
+        logged(['xcodebuild', '-project', str(harness), '-scheme', 'AriNativeHarness',
+                '-destination', f'platform=iOS Simulator,id={udid}', '-derivedDataPath', str(native),
+                'CODE_SIGNING_ALLOWED=NO', '-parallel-testing-enabled', 'NO',
+                '-maximum-concurrent-test-simulator-destinations', '1', 'test'], 'public-ui', 480, env)
+    finally:
+        # Only our own guest runner's explicit allowlist, even after an assertion.
+        # No customer app container, auth fixture, xcresult or OS log export.
+        try:
+            data = Path(command(['xcrun', 'simctl', 'get_app_container', udid,
+                'com.pinegrass.ari.publictools.uitests.xctrunner', 'data']))
+            original = data / 'Documents/AriPublicToolsProof'
+            for filename in ['native-proof.json','result-diagnostic.json','01-public-budget.png',
+                             'diagnostic-01.png','diagnostic-02.png','diagnostic-03.png','diagnostic-04.png']:
+                source_file = original / filename
+                if source_file.is_file() and not source_file.is_symlink():
+                    shutil.copyfile(source_file, PROOF / filename)
+        except (RuntimeError, OSError, subprocess.TimeoutExpired):
+            print('Owned guest runner proof unavailable; original native result is retained.', flush=True)
     data = Path(command(['xcrun', 'simctl', 'get_app_container', udid,
                          'com.pinegrass.ari.publictools.uitests.xctrunner', 'data']))
     original = data / 'Documents/AriPublicToolsProof'

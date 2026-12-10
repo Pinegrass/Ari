@@ -6,6 +6,7 @@ import XCTest
 final class PublicToolsUITests: XCTestCase {
     private let ari = XCUIApplication(bundleIdentifier: "com.pinegrass.ari")
     private var cases = [String]()
+    private var resultIndex = 0
     private var output: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("AriPublicToolsProof", isDirectory: true)
@@ -42,7 +43,22 @@ final class PublicToolsUITests: XCTestCase {
         try tap("Calculate")
         let value = ari.staticTexts["public-tools-result"]
         XCTAssertTrue(value.waitForExistence(timeout: 10))
-        XCTAssertTrue(value.label.contains(expected), "Unexpected calculator result")
+        resultIndex += 1
+        let fields = ["income", "expenses", "target", "saved", "monthly", "total", "people"]
+        var inputs = [String: String]()
+        for key in fields {
+            let field = ari.textFields["public-input-\(key)"]
+            if field.exists { inputs[key] = field.value as? String ?? "" }
+        }
+        // This entire test uses a fresh guest simulator and synthetic inputs.
+        // Retain observed UI data before asserting so failures are diagnosable.
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let diagnostic: [String: Any] = ["case": resultIndex, "expectedSubstring": expected,
+            "actualLabel": value.label, "inputs": inputs, "syntheticGuestOnly": true]
+        try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+            .write(to: output.appendingPathComponent("result-diagnostic.json"))
+        try capture(String(format: "diagnostic-%02d.png", resultIndex))
+        XCTAssertTrue(value.label.contains(expected), "Unexpected synthetic calculator result: \(value.label)")
         XCTAssertEqual(ari.secureTextFields.count, 0)
     }
 
