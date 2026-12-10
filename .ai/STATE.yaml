@@ -91,8 +91,9 @@
       "internal_testflight_state": "IN_BETA_TESTING",
       "external_testflight_state": "BETA_APPROVED",
       "testflight_group_assignment": "UNVERIFIED",
-      "store_status_receipt": "D:/Codex/Artifacts/Ari/2026-12-10/eas-ios-store-status.json",
-      "device_smoke": "USER_ASKED_BUILD12_HOME_REPORTS_AI_PENDING"
+      "store_status_receipt": "D:/Codex/Artifacts/Ari/2026-12-10/eas-ios-store-status-recheck.json",
+      "device_smoke": "USER_ASKED_BUILD12_HOME_REPORTS_AI_PENDING",
+      "latest_recheck": "BUILD12_VALID_INTERNAL_IN_BETA_TESTING_EXTERNAL_BETA_APPROVED"
     }
   },
   "public_tools": {
@@ -169,16 +170,20 @@
     "signing_material_transferred": false,
     "private_key_created_or_uploaded": false,
     "upload_form": "PENDING_IAB_RECOVERY",
-    "private_step": "USER_CREATES_AND_UPLOADS_KEY_AFTER_FORM_PREPARED"
+    "private_step": "USER_CREATES_AND_UPLOADS_KEY_AFTER_FORM_PREPARED",
+    "latest_metadata_recheck": "NO_PUSH_KEY_ASSIGNED_APPLE_TEAM_NULL"
   },
   "browser_recovery": {
-    "status": "ROOT_KERNEL_ASSET_OS3_PERSISTS_AFTER_USER_RESTART_AND_FINAL_RESET",
-    "next": "NEED_FRESH_WORKING_IAB_HELPER_BEFORE_PRIVATE_APNS_AND_FINAL_STORE_ACTIONS",
+    "status": "BROWSER_HELPER_STOPPED_NO_AUTOMATIC_RECONNECT_TRANSPORT_CLOSED",
+    "next": "USER_EXPLICIT_FRESH_RELEASE_CHAT_REQUEST_PENDING",
     "private_takeover_pending": false,
     "open_in_codex": "EXPO_CREDENTIALS_QUEUED",
     "fresh_entry": "ONE_CUA_GETBROWSER_IAB_THEN_READ_DOCS_AND_SANITIZED_TABS",
     "never_full_snapshot_asc_version_page": "REVIEW_PASSWORD_FIELD",
-    "fresh_agent": "KERNEL_STARTS_BUT_NO_ENABLED_BROWSERS_ROOT_TABS_NOT_VISIBLE"
+    "fresh_agent": "KERNEL_STARTS_BUT_NO_ENABLED_BROWSERS_ROOT_TABS_NOT_VISIBLE",
+    "diagnosis": "IDLE_BROWSER_ONLY_MCP_HELPER_PREDATED_USER_RESTART_KERNEL_ASSET_OS3_PERSISTED",
+    "repair_attempt": "STOPPED_VERIFIED_IDLE_BROWSER_ONLY_HELPER_NOT_BROWSER_OR_APP_PROCESS",
+    "webpages_or_private_fields_touched_this_resumption": false
   },
   "privacy_correction": {
     "personal_test_emails_in_candidate_notes": "REDACTED_CURRENT_BRANCH_AND_BRANCH_REFERENCES",
