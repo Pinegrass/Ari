@@ -97,8 +97,21 @@ final class PublicToolsUITests: XCTestCase {
         field.tap()
         var expected = ""
         for character in value {
-            guard field.isHittable else {
+            // Opening the keyboard can cover a field that was tappable before
+            // focus. Scroll normally above the keyboard without re-tapping or
+            // resending any character; keep exact value acknowledgement below.
+            for _ in 0..<7 {
+                if field.exists && field.isHittable { break }
+                try scrollVisibleContent(up: true)
+            }
+            guard field.exists && field.isHittable else {
                 try failInput("field-no-longer-hittable", key: key, expected: expected, field: field)
+            }
+            let observed = field.value as? String ?? ""
+            let emptyPlaceholder = expected.isEmpty && field.placeholderValue != nil
+                && observed == field.placeholderValue
+            guard observed == expected || emptyPlaceholder else {
+                try failInput("value-changed-before-character", key: key, expected: expected, field: field)
             }
             // Exactly one normal UI type operation per character. Never repair,
             // replace, or retry an input that the app did not actually receive.

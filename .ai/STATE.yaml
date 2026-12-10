@@ -79,14 +79,19 @@
       "provider": "Codemagic",
       "build_id": "6b1a895dce9cbda866938be4",
       "workflow_check": "SUCCESS",
-      "actual_build_number": "UNVERIFIED",
-      "archive_and_apple_processing": "UNVERIFIED_IAB_REQUIRED",
+      "actual_build_number": 12,
+      "archive_and_apple_processing": "APPLE_PROCESSING_VERIFIED_EXACT_ARCHIVE_UNVERIFIED",
       "exact_original_source_record": "D:/Codex/Artifacts/Ari/2026-12-10/release-candidate-source-and-redaction.json",
       "public_source_branch": "codex/ari-ios-public-tools-build12",
       "future_trigger": "MANUAL_ONLY",
       "max_minutes": 30,
       "future_source_gates": "EXPLICIT_FAIL_FAST",
-      "app_source": "37b963aac62905ff17c55176d964549718d584ac"
+      "app_source": "37b963aac62905ff17c55176d964549718d584ac",
+      "apple_processing": "VALID",
+      "internal_testflight_state": "IN_BETA_TESTING",
+      "external_testflight_state": "BETA_APPROVED",
+      "testflight_group_assignment": "UNVERIFIED",
+      "store_status_receipt": "D:/Codex/Artifacts/Ari/2026-12-10/eas-ios-store-status.json"
     }
   },
   "public_tools": {
@@ -117,27 +122,29 @@
       "moderate": 28
     },
     "native": {
-      "latest_run": 48540605672,
-      "harness_source": "b75f14c5f2145ceb5214df348d1354a0e68f142f",
-      "status": "REUSE_READY_TO_RUN_CORRECTED_INPUT_HARNESS",
+      "latest_run": 48548596755,
+      "harness_source": "5fb9db9c33523a210b01c276487cdc14bcf340b1",
+      "status": "THREE_CALCULATORS_PASS_FOCUSED_FIELD_KEYBOARD_SCROLL_CORRECTION_READY",
       "runner": "macos-15_ARM_XCODE26_3_IOS18_6",
-      "previous_run": 48533695740,
+      "previous_run": 48548596755,
       "previous_app_compile": "PASS_1135_27_SECONDS",
-      "previous_ui": "FAILED_FIRST_BUDGET_EXPECTED_800_00",
-      "observed_actual_value": "-USD 1,198.00",
-      "cause": "AUTOMATED_INPUT_DID_NOT_DELIVER_INTENDED_2000_ARITHMETIC_CORRECT_FOR_OBSERVED_INPUTS",
+      "previous_ui": "BUDGET_SAVINGS_MINOR_UNIT_SPLIT_PASS_THEN_JPY_INPUT_COVERED_BY_KEYBOARD",
+      "observed_actual_value": "USD 3.34 x 1 + USD 3.33 x 2",
+      "cause": "FOCUSED_JPY_INCOME_FIELD_COVERED_BY_KEYBOARD_BEFORE_TYPING",
       "new_diagnostics": "SYNTHETIC_LABEL_INPUTS_PNG_BEFORE_ASSERT_AND_EXACT_APP_ARCHIVE",
       "cleanup_previous": "PASS",
       "diagnostic_run": 48540605672,
       "observed_inputs": {
-        "income": "2",
-        "expenses": "1200"
+        "total": "10",
+        "people": "3"
       },
-      "harness_fix": "CHARACTER_ACKNOWLEDGEMENT_HITTABLE_FIELDS_SCROLL_ABOVE_KEYBOARD",
+      "harness_fix": "BOUNDED_VISIBLE_SCROLL_AFTER_KEYBOARD_FOCUS_NO_CHARACTER_RETRY",
       "reuse_safety_tests": 12,
       "product_inputs_unchanged": true,
       "pinned_app_archive_sha256": "e714b15e304bc039634b1191af4033469cc4c0cd079f9925b3217afeaf41a6b0",
-      "cleanup_diagnostic": "PASS"
+      "cleanup_diagnostic": "PASS",
+      "reuse_identity_checks": "PASS",
+      "native_swift_compile": "PASS"
     },
     "store_gate": "NO_RESUBMISSION_UNTIL_NATIVE_PUBLIC_UI_VERIFIED"
   },
