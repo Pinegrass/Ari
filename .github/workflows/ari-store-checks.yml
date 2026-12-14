@@ -2,7 +2,7 @@ name: Ari store source verification
 
 on:
   push:
-    branches: [codex/ari-store-launch-fix]
+    branches: [codex/ari-android-compile-check]
     paths-ignore: ['.ai/**', 'docs/**', '*.md']
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     env:
       APP_VARIANT: release-acceptance
       EXPO_NO_TELEMETRY: '1'
@@ -65,7 +65,7 @@ jobs:
         working-directory: android
         run: |
           set -euo pipefail
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2 --no-daemon
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2 --console=plain "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process --no-daemon
           test -s app/build/outputs/apk/release/app-release.apk
           unzip -tq app/build/outputs/apk/release/app-release.apk
           sha256sum app/build/outputs/apk/release/app-release.apk
