@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/react-native';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
+import { Platform } from 'react-native';
 
 const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN ?? '';
 let userContextRevision = 0;
@@ -38,11 +39,11 @@ export function scrubSentryEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
 function resolveRelease(): { release: string; dist?: string } {
   const slug = Constants.expoConfig?.slug ?? 'ari';
   const version = Constants.expoConfig?.version ?? '1.0.0';
-  // EAS injects the native build number on production/preview builds.
-  // Falls back to undefined in dev (Expo Go).
-  const buildNumber =
-    Constants.expoConfig?.ios?.buildNumber ??
-    Constants.expoConfig?.android?.versionCode?.toString();
+  // Codemagic stamps CFBundleVersion after prebuild. The embedded config
+  // can omit that number, and a downloaded manifest can report another.
+  const buildNumber = Platform.OS === 'ios'
+    ? Constants.platform?.ios?.buildNumber ?? Constants.expoConfig?.ios?.buildNumber
+    : Constants.expoConfig?.android?.versionCode?.toString();
   const release = buildNumber
     ? `${slug}@${version}+${buildNumber}`
     : `${slug}@${version}`;
@@ -64,8 +65,16 @@ export function initSentry() {
     return;
   }
 
-  const { release, dist } = resolveRelease();
+  try {
+    configureSentry();
+  } catch {
+    // An unavailable diagnostics SDK must not prevent root registration.
+    if (__DEV__) console.warn('[Sentry] Initialization unavailable');
+  }
+}
 
+function configureSentry() {
+  const { release, dist } = resolveRelease();
   Sentry.init({
     dsn: SENTRY_DSN,
     release,

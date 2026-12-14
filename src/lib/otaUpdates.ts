@@ -1,5 +1,5 @@
 import * as Updates from 'expo-updates';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { addBreadcrumb } from '../config/sentry';
 import { track } from './analytics';
 
@@ -17,11 +17,8 @@ interface OtaState {
   message: string;
 }
 
-// Whether a newer JS bundle has been downloaded and staged this session.
-// Once true, the update is applied either eagerly the next time the app is
-// backgrounded (see registerOtaReloadHandler) or on the next natural cold
-// start (expo-updates launches staged updates automatically) — never
-// mid-session, so an active user is not interrupted by a reload.
+// Android can apply staged updates in the background. On iOS let Expo
+// select the downloaded bundle on the next natural cold launch.
 let updateStaged = false;
 
 let currentState: OtaState = { status: 'idle', message: '' };
@@ -44,6 +41,11 @@ export function subscribeToOta(cb: (state: OtaState) => void): () => void {
 
 function isOtaEnabled(): boolean {
   return !__DEV__ && Updates.isEnabled;
+}
+
+export async function checkForStartupUpdate(): Promise<void> {
+  if (Platform.OS === 'ios') return; // Native ON_LOAD in app.json.
+  await checkAndApplyUpdate();
 }
 
 /**
@@ -115,16 +117,11 @@ export async function checkForUpdateManually(): Promise<OtaState> {
 }
 
 /**
- * Registers an AppState listener that applies a staged update by reloading
- * the moment the app goes to the background.
- *
- * This guarantees the user is never interrupted mid-session: by the time
- * reloadAsync runs they have already left the app, and they return to the
- * new bundle. If the app is killed before backgrounding, expo-updates applies
- * the staged update on the next cold launch anyway. Returns an unsubscribe
- * function (suitable as a useEffect cleanup).
+ * Keep Android's existing background reload. On iOS, tearing down React
+ * while a render transaction is pending can crash inside the scheduler.
  */
 export function registerOtaReloadHandler(): () => void {
+  if (Platform.OS !== 'android') return () => {};
   const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
     if (next !== 'background' || !updateStaged) return;
 

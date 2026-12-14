@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { View, Text, ActivityIndicator, TouchableOpacity, StyleSheet } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createStackNavigator } from '@react-navigation/stack';
 import { useAuth } from '../context/AuthContext';
 import { useBiometric } from '../hooks/useBiometric';
+import { useGuestOnboarding } from './useGuestOnboarding';
 import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
 import OnboardingScreen from '../screens/OnboardingScreen';
@@ -14,7 +14,6 @@ import type { RootStackParamList } from './navigationTypes';
 import {isMoneyProfileReady} from '../utils/moneyProfile';
 
 const Stack = createStackNavigator<RootStackParamList>();
-const ONBOARDING_KEY = 'ari_onboarding_done';
 
 function BiometricLockScreen({ onRetry }: { onRetry: () => void }) {
   return (
@@ -52,27 +51,10 @@ const lockStyles = StyleSheet.create({
 export default function RootNavigator() {
   const { user, loading } = useAuth();
   const { isAuthenticated, isChecking, authenticate } = useBiometric();
-  const [showOnboarding, setShowOnboarding] = useState(false);
-  const [onboardingChecked, setOnboardingChecked] = useState(false);
+  const onboarding = useGuestOnboarding(!loading && !user);
 
-  useEffect(() => {
-    let cancelled = false;
-    void AsyncStorage.getItem(ONBOARDING_KEY).then((val) => {
-      if (cancelled) return;
-      setShowOnboarding(!val && !user);
-      setOnboardingChecked(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
-
-  const completeOnboarding = async () => {
-    await AsyncStorage.setItem(ONBOARDING_KEY, 'true');
-    setShowOnboarding(false);
-  };
-
-  if (loading || !onboardingChecked || isChecking) {
+  // Biometric state protects account routes. A guest has no account to unlock.
+  if (loading || (user && isChecking) || onboarding.status === 'checking') {
     return (
       <View
         style={{
@@ -87,8 +69,8 @@ export default function RootNavigator() {
     );
   }
 
-  if (showOnboarding) {
-    return <OnboardingScreen onComplete={completeOnboarding} />;
+  if (onboarding.status === 'show') {
+    return <OnboardingScreen onComplete={onboarding.complete} />;
   }
 
   // Show biometric lock screen if user is logged in but not authenticated

@@ -33,6 +33,17 @@ beforeEach(() => {
   jest.mocked(getNotificationCapabilities).mockResolvedValue({ dailyServiceEnabled: false, genericCheckinOwner: 'device' });
 });
 
+test('a native foreground listener failure cannot abort app registration', () => {
+  jest.isolateModules(() => {
+    const native = jest.requireMock<typeof Notifications>('expo-notifications');
+    const handler = jest.mocked(native.setNotificationHandler);
+    handler.mockImplementationOnce(() => { throw new Error('Emitter unavailable'); });
+    expect(() => jest.requireActual('../useNotifications')).not.toThrow();
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(native.getPermissionsAsync).not.toHaveBeenCalled();
+  });
+});
+
 test('device owner schedules only own generic reminders and preserves bill identifiers', async () => {
   await refreshTomoCheckins();
   expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);

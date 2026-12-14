@@ -297,12 +297,15 @@ workflows:
       - <<: *install_deps
       - name: Verify mobile release source
         script: |
+          set -euo pipefail
           npm run typecheck
           npm test -- --runInBand
           node --test scripts/__tests__/verify-release-env.test.mjs
+          python3 -B -m unittest discover -s scripts/ios-symbols
           npm audit --audit-level=high
       - name: Verify production iOS environment
         script: |
+          set -euo pipefail
           EAS_BUILD_PROFILE=production PINEGRASS_BUILD_PLATFORM=ios node scripts/verify-release-env.mjs
       - <<: *prebuild_ios
       - <<: *diagnose_entitlements
@@ -316,10 +319,22 @@ workflows:
       - <<: *increment_build
       - <<: *list_schemes
       - <<: *build_ipa
+      - name: Retain native symbols matching the signed IPA
+        script: python3 scripts/ios-symbols/retain.py
     artifacts:
       - build/ios/ipa/*.ipa
+      - build/ios/symbols/Ari.dSYMs.zip
       - /tmp/xcodebuild_logs/*.log
       - /tmp/pinegrass_debug/*
+
+  # A manual TestFlight candidate. No push or tag may start this workflow.
+  ari-ios-launch-candidate:
+    <<: *ari_ios_build
+    name: Ari - iOS launch verification
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    publishing:
+      <<: *publish_block
 
   # Keep TestFlight upload explicit. The build-only candidate is safe to verify
   # while SMTP, client acceptance and the coordinated backend rollout are pending.

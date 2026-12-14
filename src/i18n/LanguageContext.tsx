@@ -13,10 +13,13 @@ const LanguageContext = createContext({ language: 'en' as Language, setLanguage:
 async function syncDirection(language: Language) {
   if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
   const rtl = language === 'ar';
-  if (I18nManager.isRTL === rtl) return;
+  // Changing iOS direction must not tear down the renderer during launch.
+  // The root and navigation direction follow our language immediately. Persist
+  // both values for next launch, even if a second change undoes the first.
+  if (Platform.OS === 'android' && I18nManager.isRTL === rtl) return;
   I18nManager.allowRTL(rtl);
   I18nManager.forceRTL(rtl);
-  await reloadAppAsync();
+  if (Platform.OS === 'android') await reloadAppAsync();
 }
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {

@@ -36,16 +36,21 @@ const REMINDER_MESSAGES = [
   { title: 'A calm check-in from Tomo', body: 'See what is on track and what—if anything—needs attention.' },
 ] as const;
 
-// Configure notification behavior
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
+// The native event emitter is optional during module evaluation, before the
+// root component can handle errors. No permission request belongs here.
+try {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    }),
+  });
+} catch {
+  if (__DEV__) console.warn('[Notifications] Foreground handler unavailable');
+}
 
 /**
  * Parse "HH:MM" -> { hour, minute }. Returns defaults if input is invalid;

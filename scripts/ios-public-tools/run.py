@@ -258,7 +258,10 @@ def build_source_app(env, source):
 def check(reuse_run=None):
     assert os.uname().sysname == 'Darwin'
     assert os.environ['GITHUB_REPOSITORY'] == 'Pinegrass/Ari'
-    assert os.environ['GITHUB_REF'] == 'refs/heads/codex/ari-public-guest-access'
+    ref = os.environ['GITHUB_REF']
+    assert ref in {'refs/heads/codex/ari-public-guest-access', 'refs/heads/codex/ari-store-launch-fix'}
+    if ref == 'refs/heads/codex/ari-store-launch-fix':
+        assert reuse_run is None, 'The store candidate needs a new simulator build'
     assert os.environ['GITHUB_RUN_ID'].isdigit()
     # No app credentials. The Actions download token never enters build/test children.
     assert not any(os.environ.get(key) for key in ['ARI_QA_EMAIL', 'ARI_QA_PASSWORD',
@@ -325,6 +328,7 @@ def check(reuse_run=None):
     original = data / 'Documents/AriPublicToolsProof'
     proof = json.loads((original / 'native-proof.json').read_text())
     assert proof['status'] == 'PASS' and len(proof['cases']) == 6
+    assert proof.get('backgroundResume') == 'PASS'
     for filename in ['native-proof.json', '01-public-budget.png']:
         shutil.copyfile(original / filename, PROOF / filename)
     (PROOF / 'source.json').write_text(json.dumps({'source': source,

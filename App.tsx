@@ -1,6 +1,6 @@
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, I18nManager, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -23,7 +23,8 @@ import { initSentry } from './src/config/sentry';
 import { initSslPinning } from './src/lib/sslPinning';
 import * as Notifications from 'expo-notifications';
 import { initAnalytics, track, trackNotificationOpen } from './src/lib/analytics';
-import { checkAndApplyUpdate, registerOtaReloadHandler } from './src/lib/otaUpdates';
+import { checkForStartupUpdate, registerOtaReloadHandler } from './src/lib/otaUpdates';
+import { useStartupFonts } from './src/hooks/useStartupFonts';
 import { reconcileBillReminders, resolveStartupBillNotification, isBillAccount, setBillAccount, verifiedBillCurrency, type BillNotificationData } from './src/lib/bills';
 import { readCachedUser } from './src/lib/accountProfileCache';
 import { secureStorage } from './src/lib/secureStorage';
@@ -42,7 +43,7 @@ import { AuthProvider } from './src/context/AuthContext';
 import { DataProvider } from './src/context/DataContext';
 import { PrivacyProvider } from './src/context/PrivacyContext';
 import { ThemeProvider } from './src/context/ThemeContext';
-import { LanguageProvider } from './src/i18n/LanguageContext';
+import { LanguageProvider, useLanguage } from './src/i18n/LanguageContext';
 import RootNavigator from './src/navigation/RootNavigator';
 import { useShareIntent } from 'expo-share-intent';
 import { getInitialSharedText, addShareIntentListener, sharedTextFromIntent } from './src/lib/shareIntentHandler';
@@ -210,13 +211,10 @@ function navigateToShare(text: string) {
 // foregrounding is tracked separately via the AppState listener below.
 initSentry();
 
-initAnalytics().then(() => track('app_opened', { source: 'cold' }));
+void initAnalytics().then(() => track('app_opened', { source: 'cold' })).catch(() => {});
 
-// Fire-and-forget OTA check on cold start. Never blocks the splash: if a newer
-// JS bundle exists it's downloaded in the background and applied when the app
-// is next backgrounded (see registerOtaReloadHandler) or on the next cold
-// launch. All failures are silent no-ops.
-checkAndApplyUpdate();
+// Native Expo Updates owns iOS cold launches. Never race its startup check.
+void checkForStartupUpdate().catch(() => {});
 
 // Re-derive bill/EMI reminders from persisted bills on every cold start. Local
 // notifications don't survive a reinstall or an OS purge, so reconciling here
@@ -227,14 +225,14 @@ void setBillAccount(null).catch(() => {});
 
 // Refresh the two low-pressure Tomo check-ins on cold start so legacy daily
 // reminders are migrated and copy rotates. No-op when check-ins are off.
-refreshTomoCheckins();
+void refreshTomoCheckins().catch(() => {});
 
 function App() {
   // Forest-on-cream design system uses Fraunces (display) + Inter (body).
   // Gate first render until both are ready so no Text flashes in the system
   // font. Hooks below must still run unconditionally — the early return sits
   // after every hook to respect the rules of hooks.
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Fraunces_400Regular,
     Fraunces_500Medium,
     Fraunces_600SemiBold,
@@ -244,6 +242,7 @@ function App() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
+  const fontsReady = useStartupFonts(fontsLoaded, fontError);
 
   // SSL pinning is initialized inside a useEffect (not at module level) so the
   // ErrorBoundary + native splash are already visible before the native module
@@ -319,19 +318,15 @@ function App() {
     return () => sub.remove();
   }, []);
 
-  // Certificate pinning is installed after React mounts so the ErrorBoundary +
-  // native splash are already shown before the native module initializes. If the
-  // SSL pinning module crashes iOS on first boot (rare: broken native module or
-  // New Architecture incompatibility), the user sees the splash — not a white
-  // flash. initSslPinning is fail-open on JS errors, but native SIGSEGV can't be
-  // caught by a JS try-catch, so deferring past mount is a defense-in-depth.
-  // The pinned hosts (Railway, Supabase) aren't contacted until the user logs in.
+  // Preserve the pinning gate independently of optional fonts and diagnostics.
   useEffect(() => {
-    initSslPinning().finally(() => setPinningReady(true));
+    let mounted = true;
+    const settled = () => { if (mounted) setPinningReady(true); };
+    void initSslPinning().then(settled, settled);
+    return () => { mounted = false; };
   }, []);
 
-  // Apply a staged OTA update when the app goes to background, so an active
-  // user is never interrupted mid-session by a reload.
+  // Only Android uses a background reload. iOS applies on the next cold launch.
   useEffect(() => registerOtaReloadHandler(), []);
 
   // Push taps: bill reminders open fast entry prefilled; all other typed
@@ -369,7 +364,7 @@ function App() {
   useEffect(() => {
     getInitialSharedText().then((text) => {
       if (text) navigateToShare(text);
-    });
+    }).catch(() => {});
     const sub = addShareIntentListener(navigateToShare);
     return () => sub.remove();
   }, []);
@@ -397,18 +392,26 @@ function App() {
     return () => sub.remove();
   }, []);
 
-  // Native splash stays up until fonts resolve and SSL pinning interceptor is
-  // installed. Fonts gate avoids a FOUT; pinning gate prevents AuthProvider's
-  // /auth/me call from racing the interceptor install.
-  if (!fontsLoaded || !pinningReady) return null;
+  if (!fontsReady || !pinningReady) return null;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <ErrorBoundary>
+    <ErrorBoundary>
+      <LanguageProvider>
+        <AppNavigation />
+      </LanguageProvider>
+    </ErrorBoundary>
+  );
+}
+
+function AppNavigation() {
+  const { language } = useLanguage();
+  const direction = language === 'ar' ? 'rtl' : 'ltr';
+  return (
+    <GestureHandlerRootView style={{ flex: 1, direction }}>
         <SafeAreaProvider>
           <NavigationContainer
             ref={navigationRef}
-            direction={I18nManager.isRTL ? 'rtl' : 'ltr'}
+            direction={direction}
             onReady={() => {
               if (_pendingShareText) {
                 navigateToShare(_pendingShareText);
@@ -433,7 +436,7 @@ function App() {
               }
             }}
           >
-            <LanguageProvider><ThemeProvider>
+            <ThemeProvider>
               <AuthProvider>
                 <PrivacyProvider>
                   <DataProvider>
@@ -443,10 +446,9 @@ function App() {
                   </DataProvider>
                 </PrivacyProvider>
               </AuthProvider>
-            </ThemeProvider></LanguageProvider>
+            </ThemeProvider>
           </NavigationContainer>
         </SafeAreaProvider>
-      </ErrorBoundary>
     </GestureHandlerRootView>
   );
 }

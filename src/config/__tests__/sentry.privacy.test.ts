@@ -4,6 +4,29 @@ import type * as Sentry from '@sentry/react-native';
 jest.mock('@sentry/react-native', () => ({ init: jest.fn() }));
 jest.mock('expo-constants', () => ({ expoConfig: {} }));
 
+beforeEach(() => { jest.clearAllMocks(); });
+
+it('uses the installed iOS build for diagnostics and tolerates SDK initialization failure', () => {
+  const disabled = process.env.EXPO_PUBLIC_SENTRY_DISABLED;
+  const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
+  process.env.EXPO_PUBLIC_SENTRY_DISABLED = 'false';
+  process.env.EXPO_PUBLIC_SENTRY_DSN = 'https://public@example.test/1';
+  try {
+    jest.isolateModules(() => {
+      const constants = jest.requireMock('expo-constants');
+      constants.platform = { ios: { buildNumber: '12' } };
+      constants.expoConfig = { slug: 'ari', version: '1.3.0', android: { versionCode: 78 } };
+      const { init } = jest.requireMock('@sentry/react-native');
+      init.mockImplementationOnce(() => { throw new Error('unavailable'); });
+      expect(jest.requireActual<typeof import('../sentry')>('../sentry').initSentry).not.toThrow();
+      expect(init).toHaveBeenCalledWith(expect.objectContaining({ release: 'ari@1.3.0+12', dist: '12' }));
+    });
+  } finally {
+    if (disabled === undefined) delete process.env.EXPO_PUBLIC_SENTRY_DISABLED; else process.env.EXPO_PUBLIC_SENTRY_DISABLED = disabled;
+    if (dsn === undefined) delete process.env.EXPO_PUBLIC_SENTRY_DSN; else process.env.EXPO_PUBLIC_SENTRY_DSN = dsn;
+  }
+});
+
 it('does not initialize telemetry for isolated acceptance artifacts', () => {
   const previous = process.env.EXPO_PUBLIC_SENTRY_DISABLED;
   const previousDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;

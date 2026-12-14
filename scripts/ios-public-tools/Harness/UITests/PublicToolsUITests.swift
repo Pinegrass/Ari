@@ -185,6 +185,15 @@ final class PublicToolsUITests: XCTestCase {
         try fill("income", "2000")
         try fill("expenses", "1200")
         try result("800.00")
+        // A lifecycle transition must preserve the running guest session.
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(ari.wait(for: .runningBackground, timeout: 10)
+            || ari.state == .runningBackgroundSuspended)
+        ari.activate()
+        XCTAssertTrue(ari.wait(for: .runningForeground, timeout: 10))
+        let restored = ari.staticTexts["public-tools-result"]
+        XCTAssertTrue(restored.waitForExistence(timeout: 10))
+        XCTAssertTrue(restored.label.contains("800.00"))
         try capture("01-public-budget.png")
         cases.append("signedOutBudget")
 
@@ -229,7 +238,7 @@ final class PublicToolsUITests: XCTestCase {
         cases.append("coldGuestLaunchWithoutInputs")
 
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        let proof: [String: Any] = ["status": "PASS", "cases": cases,
+        let proof: [String: Any] = ["status": "PASS", "cases": cases, "backgroundResume": "PASS",
             "freshOAuth": "NOT_EXERCISED", "accountCreated": false,
             "financialRecordsSaved": false, "environment": "STAGING_ACCEPTANCE"]
         try JSONSerialization.data(withJSONObject: proof, options: [.prettyPrinted, .sortedKeys])

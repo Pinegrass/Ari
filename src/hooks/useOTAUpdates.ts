@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import {
   checkAndApplyUpdate,
   checkForUpdateManually,
@@ -37,7 +37,7 @@ export function useOTAUpdates(): UseOTAUpdatesReturn {
     let mounted = true;
     getOtaMetadata().then((m) => {
       if (mounted) setMetadata(m);
-    });
+    }).catch(() => {});
 
     const unsubscribe = subscribeToOta((state) => {
       if (!mounted) return;
@@ -54,6 +54,9 @@ export function useOTAUpdates(): UseOTAUpdatesReturn {
   // Re-check for updates when the app comes to the foreground, but only if
   // we are not already in the middle of a check/download.
   useEffect(() => {
+    // iOS emits active during startup and around permission prompts. Let
+    // native ON_LOAD and the explicit About button own its update checks.
+    if (Platform.OS === 'ios') return;
     const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
       if (next !== 'active') return;
       if (status === 'checking' || status === 'downloading') return;

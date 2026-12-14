@@ -41,7 +41,14 @@ export function assertAuthAttempt(attempt: AuthAttempt): void {
 export async function loadLogoutFence(): Promise<boolean> {
   if (!fenceRead) fenceRead = (async () => {
     if (!checked) {
-      const [value, acknowledged] = await Promise.all([AsyncStorage.getItem(LOGOUT_FENCE_KEY), AsyncStorage.getItem(LOGOUT_ACK_KEY)]);
+      // A stalled device store must not block the signed-out route. Bound
+      // only the reads, before any state changes, so a late result cannot
+      // reactivate an unverified session or overwrite a subsequent login.
+      const [value, acknowledged] = await boundedCleanup(
+        Promise.all([AsyncStorage.getItem(LOGOUT_FENCE_KEY), AsyncStorage.getItem(LOGOUT_ACK_KEY)]),
+        'Sign-out status unavailable',
+        5000,
+      );
       if (value !== null && value !== acknowledged) { phase = 'signedout'; resetRequestSession(); }
       checked = true;
     }

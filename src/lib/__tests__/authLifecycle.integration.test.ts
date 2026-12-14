@@ -114,6 +114,21 @@ it('fails closed on a cold fence read error',async()=>{
  await expect(cold.loadLogoutFence()).rejects.toThrow('locked');
  expect(cold.authPhase()).toBe('signedout');
 });
+it('ends a stalled cold fence read signed out and ignores late storage completion', async () => {
+  jest.useFakeTimers();
+  let cold!: typeof lifecycle;
+  jest.isolateModules(() => { cold = jest.requireActual('../authLifecycle'); });
+  let finish!: (result: null) => void;
+  jest.mocked(AsyncStorage.getItem).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const outcome = expect(cold.loadLogoutFence()).rejects.toThrow('Sign-out status unavailable');
+  await jest.advanceTimersByTimeAsync(5000);
+  await outcome;
+  expect(cold.authPhase()).toBe('signedout');
+  finish(null);
+  await Promise.resolve();
+  expect(await cold.loadLogoutFence()).toBe(true);
+  expect(cold.authPhase()).toBe('signedout');
+});
 it('reports failed durable writes and permits a verified retry',async()=>{
  const out=lifecycle.beginLocalLogout();
  (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('disk full'));

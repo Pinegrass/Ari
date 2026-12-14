@@ -1,0 +1,71 @@
+name: Ari store source verification
+
+on:
+  push:
+    branches: [codex/ari-store-launch-fix]
+    paths-ignore: ['.ai/**', 'docs/**', '*.md']
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx eslint src App.tsx --ext .js,.jsx,.ts,.tsx
+      - run: npm test -- --ci --runInBand --silent
+      - run: node --test scripts/__tests__/verify-release-env.test.mjs
+      - run: python3 -B -m unittest discover -s scripts/ios-symbols
+      - run: npm audit --audit-level=high
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      APP_VARIANT: release-acceptance
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_SENTRY_DISABLED: 'true'
+      EXPO_PUBLIC_PAYWALL_ENABLED: 'false'
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - name: Set only the test endpoints for this compile
+        run: |
+          node - <<'NODE' >> "$GITHUB_ENV"
+          const env = require('./eas.json').build['release-acceptance'].env;
+          for (const key of ['EXPO_PUBLIC_API_URL','EXPO_PUBLIC_SUPABASE_URL']) {
+            const url = new URL(env[key]);
+            if (url.protocol !== 'https:' || !['ari-release-api-ari-release-staging-2026-11-28.up.railway.app','fzrlbodokgisxcyblmhm.supabase.co'].includes(url.host)) throw Error('Wrong environment');
+            console.log(key + '=' + url.href);
+          }
+          NODE
+      - run: npx expo prebuild --platform android --no-install
+      - name: Compile staging Android with no production signing or upload
+        working-directory: android
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2 --no-daemon
+          test -s app/build/outputs/apk/release/app-release.apk
+          unzip -tq app/build/outputs/apk/release/app-release.apk
+          sha256sum app/build/outputs/apk/release/app-release.apk
